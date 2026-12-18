@@ -55,3 +55,98 @@
   animation: fade-in-up 0.35s ease both;
 }
 
+
+/* ---- LP のイラスト用のゆるい動き ---------------------------------- */
+@keyframes doodle-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes doodle-twinkle {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(0.72) rotate(18deg);
+  }
+}
+
+@keyframes doodle-wiggle {
+  0%,
+  80%,
+  100% {
+    transform: rotate(0deg);
+  }
+  86% {
+    transform: rotate(-10deg);
+  }
+  93% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes doodle-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes doodle-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.doodle-float,
+.doodle-twinkle,
+.doodle-wiggle,
+.doodle-wave {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.doodle-float {
+  animation: doodle-float 3.6s ease-in-out infinite;
+}
+
+.doodle-twinkle {
+  animation: doodle-twinkle 2.8s ease-in-out infinite;
+}
+
+.doodle-wiggle {
+  animation: doodle-wiggle 3.2s ease-in-out infinite;
+}
+
+.doodle-wave {
+  /* 腕のつけ根（右下）を支点にふる */
+  transform-origin: 100% 100%;
+  animation: doodle-wave 1.4s ease-in-out infinite;
+}
+
+.doodle-pulse {
+  animation: doodle-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doodle-float,
+  .doodle-twinkle,
+  .doodle-wiggle,
+  .doodle-wave,
+  .doodle-pulse {
+    animation: none;
+  }
+}

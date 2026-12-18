@@ -101,6 +101,16 @@
   }
 }
 
+@keyframes doodle-sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
 @keyframes doodle-pulse {
   0%,
   100% {
@@ -114,7 +124,8 @@
 .doodle-float,
 .doodle-twinkle,
 .doodle-wiggle,
-.doodle-wave {
+.doodle-wave,
+.doodle-sway {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -137,6 +148,12 @@
   animation: doodle-wave 1.4s ease-in-out infinite;
 }
 
+.doodle-sway {
+  /* 穂先（下端の中央）を支点に、ゆらゆら */
+  transform-origin: 50% 100%;
+  animation: doodle-sway 2.6s ease-in-out infinite;
+}
+
 .doodle-pulse {
   animation: doodle-pulse 1.8s ease-in-out infinite;
 }
@@ -146,6 +163,7 @@
   .doodle-twinkle,
   .doodle-wiggle,
   .doodle-wave,
+  .doodle-sway,
   .doodle-pulse {
     animation: none;
   }

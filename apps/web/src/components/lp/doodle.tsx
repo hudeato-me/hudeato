@@ -23,17 +23,17 @@ export const DOODLE = {
 const EASE_DRAW = [0.65, 0, 0.35, 1] as const
 const EASE_POP = [0.34, 1.56, 0.64, 1] as const
 
-type Timing = { delay: number; instant: boolean }
+type Timing = { delay: number; instant: boolean; duration?: number }
 
 const drawVariants: Variants = {
   hidden: { pathLength: 0, opacity: 0 },
-  visible: ({ delay, instant }: Timing) => ({
+  visible: ({ delay, instant, duration = 0.7 }: Timing) => ({
     pathLength: 1,
     opacity: 1,
     transition: instant
       ? { duration: 0 }
       : {
-          pathLength: { delay, duration: 0.7, ease: EASE_DRAW },
+          pathLength: { delay, duration, ease: EASE_DRAW },
           opacity: { delay, duration: 0.01 },
         },
   }),
@@ -60,9 +60,9 @@ const fadeVariants: Variants = {
 type DoodleContextValue = { filterId: string; instant: boolean }
 const DoodleContext = createContext<DoodleContextValue>({ filterId: '', instant: false })
 
-function useTiming(delay: number): Timing {
+function useTiming(delay: number, duration?: number): Timing {
   const { instant } = useContext(DoodleContext)
-  return { delay, instant }
+  return { delay, instant, duration }
 }
 
 /**
@@ -100,17 +100,10 @@ export function Doodle({
         <defs>
           {/*
             線に手描きのゆらぎを与える。文字は崩したくないので Wobble の外に置く。
-            範囲を userSpaceOnUse で取るのは、水平線のように高さ 0 の図形でも領域がつぶれて消えないようにするため
+            範囲は包んだ図形の外接矩形基準。高さ（幅）0 の水平線・垂直線だけを包むと範囲がつぶれて消えるので、
+            そういう線は Wobble に入れない
           */}
-          <filter
-            id={filterId}
-            filterUnits="userSpaceOnUse"
-            x="-10%"
-            y="-10%"
-            width="120%"
-            height="120%"
-            colorInterpolationFilters="sRGB"
-          >
+          <filter id={filterId} x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
             <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed="4" />
             <feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
           </filter>
@@ -133,11 +126,14 @@ export function Ink({
   delay = 0,
   color = DOODLE.ink,
   width = 2.5,
+  duration,
 }: {
   d: string
   delay?: number
   color?: string
   width?: number
+  /** 描き終わるまでの秒数。長い線はゆっくり描く */
+  duration?: number
 }) {
   return (
     <motion.path
@@ -148,7 +144,7 @@ export function Ink({
       strokeLinecap="round"
       strokeLinejoin="round"
       variants={drawVariants}
-      custom={useTiming(delay)}
+      custom={useTiming(delay, duration)}
     />
   )
 }

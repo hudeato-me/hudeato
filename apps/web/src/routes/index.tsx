@@ -3,7 +3,7 @@ import { DrawingCanvas } from '~/components/lp/DrawingCanvas'
 import { CustomCursor } from '~/components/lp/CustomCursor'
 import { AccordionItem } from '~/components/lp/AccordionItem'
 import { FeatureSection } from '~/components/lp/FeatureSection'
-import { FudeMascot } from '~/components/lp/FudeMascot'
+import { HeroSwirl } from '~/components/lp/FudeMascot'
 import { HeroWords } from '~/components/lp/HeroWords'
 import { Phrases } from '~/components/lp/Phrases'
 import { PillarSection } from '~/components/lp/PillarSection'
@@ -40,7 +40,7 @@ function Home() {
         <section className="relative w-full max-w-2xl pt-28 md:pt-36">
           <div className="relative flex flex-col items-center py-12 md:py-10">
             <HeroWords />
-            <FudeMascot className="mb-2 h-28 w-auto md:h-32" />
+            <HeroSwirl className="mb-1 h-28 w-auto md:h-36" />
             <h1 className="text-5xl md:text-6xl font-bold text-slate-800 tracking-tight" style={{ fontFamily: 'Comfortaa, sans-serif' }}>
               hudeato.me
             </h1>

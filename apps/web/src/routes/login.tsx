@@ -9,15 +9,17 @@ export const Route = createFileRoute('/login')({
 function LoginPage() {
   const navigate = useNavigate()
   const [mode, setMode] = useState<'login' | 'signup'>('login')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    // Chrome の自動入力は onChange を経ずに値が入ることがあるため、送信時にフォームから直接読む
+    const formData = new FormData(e.currentTarget)
+    const email = String(formData.get('email') ?? '').trim()
+    const password = String(formData.get('password') ?? '')
+    const name = String(formData.get('name') ?? '').trim()
     setError('')
     setLoading(true)
 
@@ -106,10 +108,10 @@ function LoginPage() {
               </label>
               <input
                 id="name"
+                name="name"
                 type="text"
+                autoComplete="name"
                 placeholder="お名前"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-all duration-200"
               />
             </div>
@@ -121,10 +123,13 @@ function LoginPage() {
             </label>
             <input
               id="email"
+              name="email"
               type="email"
+              autoComplete="username"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
               required
               className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-all duration-200"
             />
@@ -137,10 +142,12 @@ function LoginPage() {
             <div className="relative flex items-center">
               <input
                 id="password"
+                name="password"
                 type={showPassword ? "text" : "password"}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                autoCapitalize="none"
+                spellCheck={false}
                 placeholder=""
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={8}
                 className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-all duration-200"

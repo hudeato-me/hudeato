@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { openAPI } from "better-auth/plugins";
 import { createDb } from "../../db";
 import { upstashSecondaryStorage } from "../redis/auth-storage";
+import { sessionOptions } from "./session-options";
 
 export interface BetterAuthConfigType {
 	tursoDatabaseUrl: string;
@@ -36,6 +37,7 @@ export const betterAuthConfig = (
 			upstashRedisRestUrl,
 			upstashRedisRestToken,
 		}),
+		session: sessionOptions,
 		emailAndPassword: {
 			enabled: true,
 		},

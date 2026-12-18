@@ -7,6 +7,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as authSchema from "../db/auth-schema";
+import { sessionOptions } from "../lib/auth/session-options";
 import * as wordSchema from "../db/word-schema";
 
 // auth + word(学習系含む) の全スキーマをマージし、テストでも全テーブルの
@@ -125,6 +126,7 @@ export function createTestContext(): TestContext {
 	const auth = betterAuth({
 		database: drizzleAdapter(db, { provider: "sqlite" }),
 		secondaryStorage: storage,
+		session: sessionOptions,
 		emailAndPassword: { enabled: true },
 		plugins: [openAPI()],
 		baseURL: "http://localhost/api/auth",

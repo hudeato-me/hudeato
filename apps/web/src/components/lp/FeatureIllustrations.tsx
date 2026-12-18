@@ -268,9 +268,7 @@ export function WordSetIllustration() {
           {leaning.label}
         </Label>
       </g>
-      <Wobble>
-        <Ink d={`M32 ${shelfY} H212`} width={3} delay={0} />
-      </Wobble>
+      <Ink d={`M32 ${shelfY} H212`} width={3} delay={0} />
       <Sparkle x={206} y={50} size={10} color={C.yellow} delay={1.3} />
       <Sparkle x={30} y={64} size={6} color={C.lilac} delay={1.45} twinkleDelay={0.7} />
     </Doodle>

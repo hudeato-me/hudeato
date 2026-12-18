@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 
 type FloatingWord = {
   text: string
@@ -21,6 +21,7 @@ const WORDS: FloatingWord[] = [
 ]
 
 export function HeroWords() {
+  const instant = useReducedMotion() ?? false
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0">
       {WORDS.map((word, index) => (
@@ -28,7 +29,9 @@ export function HeroWords() {
           key={word.text}
           initial={{ opacity: 0, scale: 0.6 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.5 + index * 0.09, duration: 0.6, ease: [0.34, 1.56, 0.64, 1] }}
+          transition={
+            instant ? { duration: 0 } : { delay: 0.5 + index * 0.09, duration: 0.6, ease: [0.34, 1.56, 0.64, 1] }
+          }
           className={`absolute ${word.position} ${word.mobile ? '' : 'hidden md:block'}`}
         >
           <span

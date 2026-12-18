@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { Phrases } from './Phrases'
 import { SectionHeading } from './SectionHeading'
 import { ForgettingCurveIllustration, NeighborWordsIllustration, OneWordIllustration } from './PillarIllustrations'
@@ -33,6 +33,7 @@ const PILLARS: Pillar[] = [
 ]
 
 export function PillarSection() {
+  const instant = useReducedMotion() ?? false
   return (
     <section aria-labelledby="pillars-heading" className="w-full">
       <SectionHeading id="pillars-heading" eyebrow="WHY HUDEATO" title="がんばらなくても、|続いていく。" />
@@ -41,9 +42,13 @@ export function PillarSection() {
           <motion.li
             key={title}
             initial={{ opacity: 0, y: 28 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+            {...(instant
+              ? { animate: { opacity: 1, y: 0 }, transition: { duration: 0 } }
+              : {
+                  whileInView: { opacity: 1, y: 0 },
+                  viewport: { once: true, amount: 0.3 },
+                  transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] },
+                })}
             className="grid items-center gap-8 md:grid-cols-2 md:gap-14"
           >
             <div className={`aspect-[7/5] rounded-[32px] p-5 md:p-7 ${tint} ${index % 2 === 1 ? 'md:order-last' : ''}`}>

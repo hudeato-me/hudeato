@@ -91,13 +91,26 @@ export function Doodle({
         aria-label={label}
         className={className}
         initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, amount: 0.35 }}
+        // 動きを減らす設定では、画面に入るのを待たず描き終えた状態をすぐに見せる
+        {...(instant
+          ? { animate: 'visible' }
+          : { whileInView: 'visible', viewport: { once: true, amount: 0.35 } })}
         overflow="visible"
       >
         <defs>
-          {/* 線に手描きのゆらぎを与える。文字は崩したくないので Wobble の外に置く */}
-          <filter id={filterId} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+          {/*
+            線に手描きのゆらぎを与える。文字は崩したくないので Wobble の外に置く。
+            範囲を userSpaceOnUse で取るのは、水平線のように高さ 0 の図形でも領域がつぶれて消えないようにするため
+          */}
+          <filter
+            id={filterId}
+            filterUnits="userSpaceOnUse"
+            x="-10%"
+            y="-10%"
+            width="120%"
+            height="120%"
+            colorInterpolationFilters="sRGB"
+          >
             <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed="4" />
             <feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
           </filter>

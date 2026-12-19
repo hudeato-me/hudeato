@@ -1,13 +1,19 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { authClient } from '~/lib/auth-client'
+import { pathAfterLogin, toSafeRedirectPath } from '~/lib/login-redirect'
 
 export const Route = createFileRoute('/login')({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
+    const redirect = toSafeRedirectPath(search.redirect)
+    return redirect ? { redirect } : {}
+  },
   component: LoginPage,
 })
 
 function LoginPage() {
-  const navigate = useNavigate()
+  const router = useRouter()
+  const { redirect } = Route.useSearch()
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -46,7 +52,8 @@ function LoginPage() {
           return
         }
       }
-      navigate({ to: '/dashboard' })
+      // ログイン前に開いていたページへ戻す
+      router.history.push(pathAfterLogin(redirect))
     } catch (err) {
       setError('エラーが発生しました。もう一度お試しください。')
       setLoading(false)

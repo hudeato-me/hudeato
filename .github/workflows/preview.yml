@@ -1,0 +1,65 @@
+name: Preview
+
+# PR ごとのプレビュー環境（infra/preview.run.ts）。
+# - PR を開く / push する: stage `pr-<番号>` を作成・更新し、URL を PR にコメントする
+# - PR を閉じる（マージ含む）: stage ごと削除する
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+# 同じ PR の実行は直列にする。デプロイ途中で取り消すと状態が中途半端に残るため cancel はしない。
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # プレビュー URL のコメントを書き込む・消すため
+  pull-requests: write
+  issues: write
+
+env:
+  ALCHEMY_STAGE: pr-${{ github.event.pull_request.number }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  TURSO_ORGANIZATION: ${{ vars.TURSO_ORGANIZATION }}
+  TURSO_API_TOKEN: ${{ secrets.TURSO_API_TOKEN }}
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  PREVIEW_ALLOWED_EMAILS: ${{ secrets.PREVIEW_ALLOWED_EMAILS }}
+  PREVIEW_UPSTASH_REDIS_REST_URL: ${{ secrets.PREVIEW_UPSTASH_REDIS_REST_URL }}
+  PREVIEW_UPSTASH_REDIS_REST_TOKEN: ${{ secrets.PREVIEW_UPSTASH_REDIS_REST_TOKEN }}
+  PREVIEW_GOOGLE_TTS_API_KEY: ${{ secrets.PREVIEW_GOOGLE_TTS_API_KEY }}
+
+jobs:
+  deploy:
+    name: deploy preview
+    # fork からの PR には secret を渡さない（プレビューも作らない）
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Deploy
+        working-directory: infra
+        run: pnpm exec alchemy deploy preview.run.ts --stage "$ALCHEMY_STAGE" --yes --no-input
+
+  destroy:
+    name: destroy preview
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Destroy
+        working-directory: infra
+        run: pnpm exec alchemy destroy preview.run.ts --stage "$ALCHEMY_STAGE" --yes --no-input

@@ -103,11 +103,11 @@ describe("saveReview のスケジュール更新", () => {
 		expect(logs).toHaveLength(2);
 	});
 
-	it("翌日の正解で、保存済みの状態から続けて 6 日後に延びる", async () => {
+	it("翌日の正解で、保存済みの状態から続けて 3 日後に延びる", async () => {
 		const returned = await review(meaningId, "correct", daysAfter(1));
 
-		expect(returned.intervalDays).toBe(6);
-		expect(returned.nextReviewAt).toEqual(daysAfter(1 + 6));
+		expect(returned.intervalDays).toBe(3);
+		expect(returned.nextReviewAt).toEqual(daysAfter(1 + 3));
 		expect(returned.reps).toBe(2);
 	});
 

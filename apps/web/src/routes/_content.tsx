@@ -12,25 +12,11 @@ import { useWordSets } from '~/hooks/use-words'
 import { ContentContext } from '~/lib/content-context'
 import type { WordSet, Session } from '~/types'
 
-// API の再起動中や一時的な通信失敗で、ログイン中なのにログイン画面へ飛ばさないよう、
-// ネットワークエラーと 5xx のときだけ少し待って取り直す。
-const SESSION_RETRY_DELAYS_MS = [300, 1000, 2000]
-
-async function fetchSessionRetryingTransientFailures() {
-    for (let attempt = 0; ; attempt++) {
-        const result = await authClient.getSession().catch(() => null)
-        const status = result?.error?.status
-        const isTransientFailure = result === null || (result.error && (!status || status >= 500))
-        if (!isTransientFailure || attempt >= SESSION_RETRY_DELAYS_MS.length) return result
-        await new Promise((resolve) => setTimeout(resolve, SESSION_RETRY_DELAYS_MS[attempt]))
-    }
-}
-
 export const Route = createFileRoute('/_content')({
     ssr: false,
     beforeLoad: async () => {
         // ログインしていない場合はログインページにリダイレクト
-        const result = await fetchSessionRetryingTransientFailures()
+        const result = await authClient.getSession().catch(() => null)
         if (!result?.data?.user) {
             throw redirect({ to: '/login' })
         }

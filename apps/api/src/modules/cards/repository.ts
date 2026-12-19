@@ -1,11 +1,12 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { StudyScope } from "@hudeato/schema";
-import { word, wordMeaning } from "../../db";
+import { reviewState, word, wordMeaning } from "../../db";
 import { Db } from "../../types/words-route-type";
 import {
 	answerableMeaning,
 	recalcMasteredInTx,
 	saveReviewInTx,
+	studyPriority,
 } from "../study/repository";
 
 // フラッシュカード(P3)のデッキ取得クエリを定義する。
@@ -14,25 +15,41 @@ import {
 // デッキ対象の単語を意味つきで取得する。
 // scope=all        … セット内の全ての言葉
 // scope=unmastered … 未習得(word.isMastered=false)の言葉のみ
-// userId / wordSetId スコープで必ず絞り、登録順(createdAt 昇順)で返す
-// （出題順の忘却曲線最適化は P4）。意味は slot 昇順。
-// 意味を1件も持たない単語はカードとして成立しないため、呼び出し元(service)で除外する。
+// userId / wordSetId スコープで必ず絞り、出題順（study/repository.ts の studyPriority）で返す。
+// 言葉の順位は、配下の意味のうち最も優先度が高いもので決める。意味は slot 昇順。
+// 表示できる意味を1件も持たない単語はカードとして成立しないため、対象に含めない。
 export const findCardDeckWords = async (
 	db: Db,
 	userId: string,
 	wordSetId: string,
 	scope: StudyScope,
 	limit: number,
+	now: Date = new Date(),
 ) => {
 	const conditions = [eq(word.userId, userId), eq(word.wordSetId, wordSetId)];
 	if (scope === "unmastered") {
 		conditions.push(eq(word.isMastered, false));
 	}
 
-	return db.query.word.findMany({
-		where: and(...conditions),
-		orderBy: [asc(word.createdAt)],
-		limit,
+	// まず出題順で先頭 limit 件の単語IDだけを決める（全件を取得して並べ替えない）
+	const orderedIds = await db
+		.select({ id: word.id })
+		.from(word)
+		.innerJoin(
+			wordMeaning,
+			and(eq(wordMeaning.wordId, word.id), answerableMeaning),
+		)
+		.leftJoin(reviewState, eq(reviewState.meaningId, wordMeaning.id))
+		.where(and(...conditions))
+		.groupBy(word.id)
+		.orderBy(sql`min(${studyPriority(now)})`, asc(word.createdAt))
+		.limit(limit);
+
+	if (orderedIds.length === 0) return [];
+	const deckWordIds = orderedIds.map((row) => row.id);
+
+	const words = await db.query.word.findMany({
+		where: and(eq(word.userId, userId), inArray(word.id, deckWordIds)),
 		columns: {
 			id: true,
 			text: true,
@@ -59,6 +76,10 @@ export const findCardDeckWords = async (
 			},
 		},
 	});
+
+	// IN 句の結果は順不同なので、決めた出題順に並べ直す
+	const position = new Map(deckWordIds.map((id, index) => [id, index]));
+	return words.sort((a, b) => position.get(a.id)! - position.get(b.id)!);
 };
 
 // ---------------------------------------------------------------------------

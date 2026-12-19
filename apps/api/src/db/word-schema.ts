@@ -131,7 +131,7 @@ export const wordMeaning = sqliteTable(
 
 // 意味ごとのレビュー状態（間隔反復のスケジューリング器）。
 // isRemembered が meaning 単位のため、間隔反復も word_meaning に対して 1:1 とする。
-// 実アルゴリズムは P4 で実装し、ここでは器だけ用意する。
+// 値の計算は modules/study/spaced-repetition.ts、保存は study/repository.ts が行う。
 export const reviewState = sqliteTable("review_state", {
   meaningId: text("meaning_id")
     .primaryKey()
@@ -146,6 +146,9 @@ export const reviewState = sqliteTable("review_state", {
   reps: integer("reps").default(0).notNull(),
   // 忘却回数
   lapses: integer("lapses").default(0).notNull(),
+  // 最後に「覚えていた」と答えた時刻。その後に忘れたら null に戻す。
+  // 出題順で「さっき正解したばかりの意味」を後ろへ回す判定に使う。
+  rememberedAt: integer("remembered_at", { mode: "timestamp_ms" }),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .notNull(),

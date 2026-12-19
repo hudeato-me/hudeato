@@ -31,6 +31,8 @@ function DashboardPage() {
         words: dashboardData?.totalWords ?? 0,
         mastered: dashboardData?.masteredWords ?? 0,
         streak: dashboardData?.streak ?? 0,
+        // 次回出題日が来ている言葉の数（一度も解いていない言葉は含まない）
+        due: dashboardData?.dueWords ?? 0,
     }
 
     const recentWords = dashboardData?.recentWords ?? []
@@ -41,6 +43,18 @@ function DashboardPage() {
                 <StatCard label="Words" value={stats.words} cardClass="bg-black/2" />
                 <StatCard label="Mastered" value={stats.mastered} cardClass="bg-black/4" />
                 <StatCard label="Streak" value={stats.streak} cardClass="bg-black/6" />
+            </section>
+
+            <section className="flex items-center justify-between rounded-3xl border border-black/5 bg-black/2 backdrop-blur-xl px-5 py-4">
+                <div>
+                    <div className="text-sm text-black/60">Review</div>
+                    <div className="mt-1 text-xs text-black/40">
+                        {stats.due > 0 ? '復習の日が来た言葉' : '復習の日が来た言葉はありません'}
+                    </div>
+                </div>
+                <div className={`text-[2.05rem] leading-none ${stats.due > 0 ? 'text-black/85' : 'text-black/30'}`}>
+                    {stats.due}
+                </div>
             </section>
 
             <Activity timestamps={dashboardData?.activityTimestamps ?? []} />

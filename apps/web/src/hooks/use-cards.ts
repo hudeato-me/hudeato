@@ -1,9 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	useIsMutating,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { client } from "~/lib/api-client";
 import { wordKeys } from "~/hooks/use-words";
 import type { CardScope, CardSwipeReq, CardsResponse } from "~/types";
 
-const CACHE_STALE_TIME = 5 * 60 * 1000;
+// スワイプ記録の mutation を識別するキー（送信中かどうかの判定に使う）
+const swipeMutationKey = ["cards", "swipe"] as const;
 // 1セッションで捌ける現実的な枚数（APIの既定値と揃える）
 const DECK_LIMIT = 30;
 
@@ -32,6 +38,8 @@ const fetchCardDeck = async (
 
 // カードデッキの取得。開始画面で範囲を選んでから取りに行くため、
 // 明示的に enabled を渡して制御する（scope ごとにキャッシュを分ける）。
+// デッキの中身はスワイプのたびに変わる（覚えた言葉は「未習得」から外れる）ので、
+// キャッシュを新しいものとして扱わず、始めるたびに必ず取り直す（staleTime: 0）。
 export const useCardDeck = (
 	wordSetId: string,
 	scope: CardScope,
@@ -41,7 +49,7 @@ export const useCardDeck = (
 		queryKey: cardKeys.deck(wordSetId, scope),
 		queryFn: () => fetchCardDeck(wordSetId, scope),
 		enabled: enabled && !!wordSetId,
-		staleTime: CACHE_STALE_TIME,
+		staleTime: 0,
 	});
 
 // 編集後に1枚分の最新内容を取り直すためのフック。
@@ -64,6 +72,7 @@ export const useRefetchCard = (wordSetId: string, scope: CardScope) => {
 export const useSwipeCard = (wordSetId: string, scope: CardScope) => {
 	const queryClient = useQueryClient();
 	return useMutation({
+		mutationKey: swipeMutationKey,
 		mutationFn: async (data: CardSwipeReq) => {
 			const res = await client.api.v1.cards[":setId"].swipe.$post({
 				param: { setId: wordSetId },
@@ -127,6 +136,12 @@ export const useSwipeCard = (wordSetId: string, scope: CardScope) => {
 		},
 	});
 };
+
+// スワイプの記録がまだサーバーへ送信中かどうか。
+// 最後の1枚を送った直後に次のデッキを取ると、その1枚が反映される前の内容が返るため、
+// 送信が終わるまでデッキの取得を待たせるのに使う。
+export const useIsSwipePending = () =>
+	useIsMutating({ mutationKey: swipeMutationKey }) > 0;
 
 // セッション終了時に呼ぶ無効化フック。isRemembered/isMastered がスワイプで変わるため、
 // 一覧・ダッシュボード・もう一方の scope のデッキを更新する。

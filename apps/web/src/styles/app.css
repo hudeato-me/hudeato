@@ -91,26 +91,6 @@
   }
 }
 
-@keyframes doodle-wave {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  50% {
-    transform: rotate(16deg);
-  }
-}
-
-@keyframes doodle-sway {
-  0%,
-  100% {
-    transform: rotate(-3deg);
-  }
-  50% {
-    transform: rotate(4deg);
-  }
-}
-
 @keyframes doodle-pulse {
   0%,
   100% {
@@ -123,9 +103,7 @@
 
 .doodle-float,
 .doodle-twinkle,
-.doodle-wiggle,
-.doodle-wave,
-.doodle-sway {
+.doodle-wiggle {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -142,18 +120,6 @@
   animation: doodle-wiggle 3.2s ease-in-out infinite;
 }
 
-.doodle-wave {
-  /* 腕のつけ根（右下）を支点にふる */
-  transform-origin: 100% 100%;
-  animation: doodle-wave 1.4s ease-in-out infinite;
-}
-
-.doodle-sway {
-  /* 穂先（下端の中央）を支点に、ゆらゆら */
-  transform-origin: 50% 100%;
-  animation: doodle-sway 2.6s ease-in-out infinite;
-}
-
 .doodle-pulse {
   animation: doodle-pulse 1.8s ease-in-out infinite;
 }
@@ -162,9 +128,23 @@
   .doodle-float,
   .doodle-twinkle,
   .doodle-wiggle,
-  .doodle-wave,
-  .doodle-sway,
   .doodle-pulse {
     animation: none;
+  }
+
+  /*
+    motion は initial（非表示）の状態をサーバー描画の HTML に焼き込む。
+    動きを減らす設定はサーバーでは分からないので、hydration を待たずに CSS で完成状態を見せる。
+    !important は motion がインラインで書く opacity / transform / stroke-dasharray を上書きするため
+  */
+  .lp-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .lp-draw {
+    opacity: 1 !important;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
   }
 }

@@ -74,7 +74,7 @@ export function FeatureSection() {
                   viewport: { once: true, amount: 0.3 },
                   transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: (index % 3) * 0.08 },
                 })}
-            className="group pointer-events-auto rounded-[28px] bg-white/80 p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-16px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/5 backdrop-blur-sm transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_20px_40px_-18px_rgba(15,23,42,0.25)]"
+            className="lp-reveal group pointer-events-auto rounded-[28px] bg-white/80 p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-16px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/5 backdrop-blur-sm transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_20px_40px_-18px_rgba(15,23,42,0.25)]"
           >
             <div className={`aspect-[4/3] rounded-[22px] px-4 py-3 ${tint}`}>
               <Illustration />

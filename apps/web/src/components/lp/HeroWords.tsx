@@ -32,7 +32,7 @@ export function HeroWords() {
           transition={
             instant ? { duration: 0 } : { delay: 0.5 + index * 0.09, duration: 0.6, ease: [0.34, 1.56, 0.64, 1] }
           }
-          className={`absolute ${word.position} ${word.mobile ? '' : 'hidden md:block'}`}
+          className={`lp-reveal absolute ${word.position} ${word.mobile ? '' : 'hidden md:block'}`}
         >
           <span
             className="doodle-float block"

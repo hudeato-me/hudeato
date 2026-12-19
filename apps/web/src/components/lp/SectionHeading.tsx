@@ -23,6 +23,7 @@ export function SectionHeading({ id, eyebrow, title }: { id: string; eyebrow: st
         <motion.path
           d="M3 7 q7.5 -6 15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0"
           fill="none"
+          className="lp-draw"
           stroke={DOODLE.pink}
           strokeWidth={3}
           strokeLinecap="round"

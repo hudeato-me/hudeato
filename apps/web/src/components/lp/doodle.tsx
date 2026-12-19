@@ -144,6 +144,7 @@ export function Ink({
       strokeLinecap="round"
       strokeLinejoin="round"
       variants={drawVariants}
+      className="lp-draw"
       custom={useTiming(delay, duration)}
     />
   )
@@ -178,6 +179,7 @@ export function Paint({
       strokeDasharray={dash}
       strokeLinecap="round"
       variants={popVariants}
+      className="lp-reveal"
       custom={useTiming(delay)}
     />
   )
@@ -222,6 +224,7 @@ export function Label({
       textAnchor={anchor}
       style={style}
       variants={fadeVariants}
+      className="lp-reveal"
       custom={useTiming(delay)}
     >
       {children}

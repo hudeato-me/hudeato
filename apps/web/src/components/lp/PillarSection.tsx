@@ -49,7 +49,7 @@ export function PillarSection() {
                   viewport: { once: true, amount: 0.3 },
                   transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] },
                 })}
-            className="grid items-center gap-8 md:grid-cols-2 md:gap-14"
+            className="lp-reveal grid items-center gap-8 md:grid-cols-2 md:gap-14"
           >
             <div className={`aspect-[7/5] rounded-[32px] p-5 md:p-7 ${tint} ${index % 2 === 1 ? 'md:order-last' : ''}`}>
               <Illustration />

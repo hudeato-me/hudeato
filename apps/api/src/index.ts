@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
 import { createDb } from "./db";
 import getAuth from "./lib/auth/auth";
+import { forwardRefreshedSessionCookie } from "./lib/auth/forward-refreshed-session-cookie";
 import { RedisParams } from "./lib/redis/redis";
 import { handleWordCompletionQueue } from "./modules/ai/completion";
 import { handlePolarWebhook } from "./polar";
@@ -34,7 +35,13 @@ const protectedMiddleware = createMiddleware<{
 	Variables: WordsRouteVariables;
 }>(async (c, next) => {
 	const auth = getAuth(c);
-	const session = await auth.api.getSession({ headers: c.req.raw.headers });
+	const session = forwardRefreshedSessionCookie(
+		c,
+		await auth.api.getSession({
+			headers: c.req.raw.headers,
+			returnHeaders: true,
+		}),
+	);
 	if (!session) {
 		return c.json({ error: "Unauthorized" }, 401);
 	}

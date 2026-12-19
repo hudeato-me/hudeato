@@ -2,6 +2,7 @@ import { and, asc, count, eq, ne, sql } from "drizzle-orm";
 import type { ReviewMode, ReviewResult, StudyScope } from "@hudeato/schema";
 import { reviewLog, reviewState, word, wordEmbedding, wordMeaning } from "../../db";
 import { Db } from "../../types/words-route-type";
+import { initialReviewSchedule, scheduleNextReview } from "./spaced-repetition";
 
 // 学習(クイズ/カード)が共用する出題対象・レビュー記録のSQLクエリを定義する。
 
@@ -67,11 +68,12 @@ const isPositiveResult = (result: ReviewResult) =>
 // 呼び出せるようにするため、外に切り出して名前を付けておく。
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-// レビュー結果を記録する最小版（トランザクション本体）。
-// review_log への追記 + review_state の upsert + word.lastReviewedAt 更新を行い、
-// 更新後の review_state を返す。呼び出し元が既にトランザクション内にいる場合
+// レビュー結果を記録する（トランザクション本体）。
+// review_log への追記 + review_state の更新（間隔反復の次回出題日の算出）+
+// word.lastReviewedAt 更新を行い、更新後の review_state を返す。
+// 呼び出し元が既にトランザクション内にいる場合
 // （例: quiz の回答記録で isRemembered/isMastered 更新と合成する場合）に使う。
-// 間隔反復の本アルゴリズムは P4 で実装する。
+// reviewedAt はレビューした時刻。省略時は現在時刻（テストで時刻を固定するための引数）。
 export const saveReviewInTx = async (
 	tx: Tx,
 	params: {
@@ -80,9 +82,10 @@ export const saveReviewInTx = async (
 		meaningId: string;
 		mode: ReviewMode;
 		result: ReviewResult;
+		reviewedAt?: Date;
 	},
 ) => {
-	const positive = isPositiveResult(params.result);
+	const reviewedAt = params.reviewedAt ?? new Date();
 
 	await tx.insert(reviewLog).values({
 		id: params.logId,
@@ -90,38 +93,43 @@ export const saveReviewInTx = async (
 		meaningId: params.meaningId,
 		mode: params.mode,
 		result: params.result,
+		reviewedAt,
 	});
 
-	// 正答→reps+1 / 誤答→lapses+1 & reps リセット の最小ロジック（meaning 単位）
-	await tx
+	// 今の状態から次のスケジュールを計算して保存する（meaning 単位）。
+	// 読んでから書くが、同じトランザクション内なので他の書き込みと混ざらない。
+	const current = await tx.query.reviewState.findFirst({
+		where: eq(reviewState.meaningId, params.meaningId),
+		columns: {
+			nextReviewAt: true,
+			intervalDays: true,
+			easeFactor: true,
+			reps: true,
+			lapses: true,
+		},
+	});
+	const next = scheduleNextReview(
+		current ?? initialReviewSchedule(),
+		isPositiveResult(params.result),
+		reviewedAt,
+	);
+
+	const [state] = await tx
 		.insert(reviewState)
-		.values({
-			meaningId: params.meaningId,
-			reps: positive ? 1 : 0,
-			lapses: positive ? 0 : 1,
-		})
+		.values({ meaningId: params.meaningId, ...next })
 		.onConflictDoUpdate({
 			target: reviewState.meaningId,
-			set: {
-				reps: positive ? sql`${reviewState.reps} + 1` : 0,
-				lapses: positive
-					? sql`${reviewState.lapses}`
-					: sql`${reviewState.lapses} + 1`,
-				updatedAt: new Date(),
-			},
-		});
+			set: { ...next, updatedAt: reviewedAt },
+		})
+		.returning();
 
 	// 既存の word.lastReviewedAt も更新しておく
 	await tx
 		.update(word)
-		.set({ lastReviewedAt: new Date() })
+		.set({ lastReviewedAt: reviewedAt })
 		.where(eq(word.id, params.wordId));
 
-	const state = await tx.query.reviewState.findFirst({
-		where: eq(reviewState.meaningId, params.meaningId),
-	});
-	// 直前に upsert しているため必ず存在する
-	return state!;
+	return state;
 };
 
 // 意味が入力済み（空文字・空白のみでない）の行に限定する条件。
@@ -156,7 +164,7 @@ export const recalcMasteredInTx = async (tx: Tx, wordId: string) => {
 	return isMastered;
 };
 
-// レビュー結果を記録する最小版。saveReviewInTx を1トランザクションで包むだけ。
+// レビュー結果を記録する。saveReviewInTx を1トランザクションで包むだけ。
 export const saveReview = async (
 	db: Db,
 	params: {
@@ -165,6 +173,7 @@ export const saveReview = async (
 		meaningId: string;
 		mode: ReviewMode;
 		result: ReviewResult;
+		reviewedAt?: Date;
 	},
 ) => {
 	return db.transaction((tx) => saveReviewInTx(tx, params));

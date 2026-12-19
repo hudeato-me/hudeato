@@ -1,5 +1,6 @@
 import { createAuthClient } from "better-auth/react";
+import { apiBaseUrl } from "~/lib/api-base-url";
 
 export const authClient = createAuthClient({
-	baseURL: typeof window !== "undefined" ? `http://${window.location.hostname}:8787` : "http://localhost:8787",
+	baseURL: apiBaseUrl,
 });

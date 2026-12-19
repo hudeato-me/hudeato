@@ -1,10 +1,9 @@
 import type { AppType } from "api";
 import { hc } from "hono/client";
+import { apiBaseUrl } from "~/lib/api-base-url";
 import { loginSearchFor } from "~/lib/login-redirect";
 
-const baseURL = typeof window !== "undefined" ? `http://${window.location.hostname}:8787` : "http://localhost:8787";
-
-export const client = hc<AppType>(baseURL, {
+export const client = hc<AppType>(apiBaseUrl, {
 	// webとapiでポートが違くてもbetter-authがCookieセッションを使えるように設定
 	init: { credentials: "include" },
 

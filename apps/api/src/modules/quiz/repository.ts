@@ -1,9 +1,20 @@
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { QuizDirection, QuizScope } from "@hudeato/schema";
-import { quizSession, word, wordEmbedding, wordMeaning, wordSet } from "../../db";
+import {
+	quizSession,
+	reviewState,
+	word,
+	wordEmbedding,
+	wordMeaning,
+	wordSet,
+} from "../../db";
 import { Db } from "../../types/words-route-type";
-import { recalcMasteredInTx, saveReviewInTx } from "../study/repository";
+import {
+	recalcMasteredInTx,
+	saveReviewInTx,
+	studyPriority,
+} from "../study/repository";
 
 // クイズ生成が使う出題候補(単語×意味)のSQLクエリを定義する。
 
@@ -18,7 +29,8 @@ export type QuizCandidate = {
 // クイズの出題候補(単語×意味)を取得する。
 // scope=all        … セット内の全ての意味
 // scope=unanswered … 未習得(word_meaning.isRemembered=false)の意味のみ
-// userId / wordSetId スコープで必ず絞り、登録順(word.createdAt昇順→slot昇順)で安定させる。
+// userId / wordSetId スコープで必ず絞り、出題順（study/repository.ts の studyPriority）で返す。
+// 同順位は登録順(word.createdAt昇順→slot昇順)で安定させる。
 // 意味が空文字の行は候補として不適切なため除外する。
 // テキストは trim して返し、選択肢の重複判定・表示が同じ正規化を共有できるようにする。
 export const findQuizCandidates = async (
@@ -26,6 +38,7 @@ export const findQuizCandidates = async (
 	userId: string,
 	wordSetId: string,
 	scope: QuizScope,
+	now: Date = new Date(),
 ): Promise<QuizCandidate[]> => {
 	const conditions = [
 		eq(word.userId, userId),
@@ -45,8 +58,9 @@ export const findQuizCandidates = async (
 		})
 		.from(word)
 		.innerJoin(wordMeaning, eq(wordMeaning.wordId, word.id))
+		.leftJoin(reviewState, eq(reviewState.meaningId, wordMeaning.id))
 		.where(and(...conditions))
-		.orderBy(asc(word.createdAt), asc(wordMeaning.slot));
+		.orderBy(studyPriority(now), asc(word.createdAt), asc(wordMeaning.slot));
 
 	return rows
 		.map((row) => ({

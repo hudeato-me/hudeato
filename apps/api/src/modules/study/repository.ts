@@ -1,4 +1,4 @@
-import { and, asc, count, eq, ne, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, eq, lte, ne, sql } from "drizzle-orm";
 import type { ReviewMode, ReviewResult, StudyScope } from "@hudeato/schema";
 import { reviewLog, reviewState, word, wordEmbedding, wordMeaning } from "../../db";
 import { Db } from "../../types/words-route-type";
@@ -6,15 +6,58 @@ import { initialReviewSchedule, scheduleNextReview } from "./spaced-repetition";
 
 // 学習(クイズ/カード)が共用する出題対象・レビュー記録のSQLクエリを定義する。
 
+// ---------------------------------------------------------------------------
+// 出題順（間隔反復）。クイズ・カード・出題対象の取得が同じ規則を共有する。
+// 順番はテーブルに持たず、review_state の値から出題のたびに計算する。
+//   1. まだ一度も解いていない意味（次回出題日が無い）… 言葉の登録順
+//   2. 次回出題日がある意味 … 次回出題日が早い順（期限が来ているかどうかは問わない）
+//   3. 直近に「覚えていた」と答えた意味 … 次回出題日が早い順で、いちばん後ろ
+// 3 を分けるのは、覚えたての意味は正解しても次回出題日が翌日と近く、
+// そのままだと同じ日の次の回でもまた先頭に出てしまうため。
+// 忘れた意味は remembered_at が null なので 2 に残り、同じ日にもう一度出る。
+// ---------------------------------------------------------------------------
+
+// 「直近に覚えていた」とみなす時間。日付の境目ではなく経過時間で判定する
+// （サーバーは利用者のタイムゾーンを知らないため）。
+export const RECENTLY_REMEMBERED_MS = 12 * 60 * 60 * 1000;
+
+// 上の 1〜3 の段を分けるための下駄。ミリ秒の時刻（13桁）より十分大きい値にする。
+// バインド値にすると実数として扱われうるので、整数のまま SQL に埋め込む。
+const PRIORITY_TIER = sql.raw("10000000000000000");
+
+// 意味1件の出題優先度（小さいほど先に出す）。
+// word と review_state を結合したクエリの中で使う（review_state は LEFT JOIN）。
+// 意味を持たない言葉（word_meaning も LEFT JOIN の場合）は 1 の段に入る。
+export const studyPriority = (now: Date) => {
+	const recentlyRememberedSince = now.getTime() - RECENTLY_REMEMBERED_MS;
+	return sql<number>`CASE
+		WHEN ${reviewState.nextReviewAt} IS NULL THEN ${word.createdAt}
+		WHEN ${reviewState.rememberedAt} >= ${recentlyRememberedSince}
+			THEN 2 * ${PRIORITY_TIER} + ${reviewState.nextReviewAt}
+		ELSE ${PRIORITY_TIER} + ${reviewState.nextReviewAt}
+	END`;
+};
+
+// 意味が入力済み（空文字・空白のみでない）の行に限定する条件。
+// 空欄の意味はクイズにもカードにも出題されないため、学習状態の集計対象から除外する。
+// SQLite の1引数 trim() は半角スペースしか削らないため、タブ・改行・復帰も
+// 明示して渡す（JS 側の String.prototype.trim() と判定を揃えるため）。
+export const answerableMeaning =
+	sql`trim(${wordMeaning.meaning}, ' ' || char(9) || char(10) || char(13)) <> ''`;
+
 // 出題対象の単語ID群を抽出する。
 // scope=all       … セット内の全ての言葉
 // scope=unmastered … 未習得(isMastered=false)の言葉のみ
-// userId スコープで必ず絞り、登録順(createdAt 昇順)で返す。
+// userId スコープで必ず絞り、出題順（上記）で返す。
+// 言葉の順位は、配下の意味のうち最も優先度が高いもので決める
+// （＝言葉の次回出題日は、配下の意味の次回出題日のうち最も早い日）。
+// 意味を持たない言葉も対象に含める（未着手として登録順に並ぶ）。
 export const findTargetWordIds = async (
 	db: Db,
 	userId: string,
 	wordSetId: string,
 	scope: StudyScope,
+	now: Date = new Date(),
 ): Promise<string[]> => {
 	const conditions = [eq(word.userId, userId), eq(word.wordSetId, wordSetId)];
 	if (scope === "unmastered") {
@@ -24,10 +67,40 @@ export const findTargetWordIds = async (
 	const rows = await db
 		.select({ id: word.id })
 		.from(word)
+		.leftJoin(
+			wordMeaning,
+			and(eq(wordMeaning.wordId, word.id), answerableMeaning),
+		)
+		.leftJoin(reviewState, eq(reviewState.meaningId, wordMeaning.id))
 		.where(and(...conditions))
-		.orderBy(asc(word.createdAt));
+		.groupBy(word.id)
+		.orderBy(sql`min(${studyPriority(now)})`, asc(word.createdAt));
 
 	return rows.map((r) => r.id);
+};
+
+// 期限が来ている（次回出題日が現在時刻以前の）言葉の数を数える。
+// ダッシュボードの「今日の復習」に使う。一度も解いていない言葉は含めない。
+// 言葉単位で数える（意味が複数期限切れでも 1 と数える）。
+export const countDueWords = async (
+	db: Db,
+	userId: string,
+	now: Date = new Date(),
+): Promise<number> => {
+	const [{ dueWords }] = await db
+		.select({ dueWords: countDistinct(word.id) })
+		.from(word)
+		.innerJoin(wordMeaning, eq(wordMeaning.wordId, word.id))
+		.innerJoin(reviewState, eq(reviewState.meaningId, wordMeaning.id))
+		.where(
+			and(
+				eq(word.userId, userId),
+				answerableMeaning,
+				lte(reviewState.nextReviewAt, now),
+			),
+		);
+
+	return dueWords;
 };
 
 // 指定の単語がそのユーザー・セットに属するか確認する（認可スコープ用）。
@@ -108,11 +181,16 @@ export const saveReviewInTx = async (
 			lapses: true,
 		},
 	});
-	const next = scheduleNextReview(
-		current ?? initialReviewSchedule(),
-		isPositiveResult(params.result),
-		reviewedAt,
-	);
+	const remembered = isPositiveResult(params.result);
+	const next = {
+		...scheduleNextReview(
+			current ?? initialReviewSchedule(),
+			remembered,
+			reviewedAt,
+		),
+		// 早すぎる正解で予定が変わらなくても、正解した時刻は残す（出題順の判定に使う）
+		rememberedAt: remembered ? reviewedAt : null,
+	};
 
 	const [state] = await tx
 		.insert(reviewState)
@@ -131,13 +209,6 @@ export const saveReviewInTx = async (
 
 	return state;
 };
-
-// 意味が入力済み（空文字・空白のみでない）の行に限定する条件。
-// 空欄の意味はクイズにもカードにも出題されないため、学習状態の集計対象から除外する。
-// SQLite の1引数 trim() は半角スペースしか削らないため、タブ・改行・復帰も
-// 明示して渡す（JS 側の String.prototype.trim() と判定を揃えるため）。
-export const answerableMeaning =
-	sql`trim(${wordMeaning.meaning}, ' ' || char(9) || char(10) || char(13)) <> ''`;
 
 // 単語の isMastered を配下 meaning の isRemembered から再計算し、word に反映する。
 // ルールは「入力済みの meaning が1件以上あり、全て isRemembered=true」→ true、それ以外 → false

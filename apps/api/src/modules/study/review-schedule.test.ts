@@ -83,6 +83,7 @@ describe("saveReview のスケジュール更新", () => {
 			easeFactor: 2.5,
 			reps: 1,
 			lapses: 0,
+			rememberedAt: start,
 		});
 	});
 
@@ -93,6 +94,8 @@ describe("saveReview のスケジュール更新", () => {
 		expect(returned.intervalDays).toBe(1);
 		expect(returned.nextReviewAt).toEqual(daysAfter(1));
 		expect(returned.reps).toBe(1);
+		// 予定は変わらなくても、正解した時刻は更新される（出題順の判定に使う）
+		expect(returned.rememberedAt).toEqual(soon);
 
 		const logs = await db.query.reviewLog.findMany({
 			where: eq(reviewLog.meaningId, meaningId),
@@ -119,6 +122,7 @@ describe("saveReview のスケジュール更新", () => {
 			easeFactor: 2.3,
 			reps: 0,
 			lapses: 1,
+			rememberedAt: null,
 		});
 	});
 

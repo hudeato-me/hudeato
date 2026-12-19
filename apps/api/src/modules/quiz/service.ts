@@ -128,8 +128,9 @@ export const pickDistractors = (
 const NEIGHBOR_DISTRACTOR_LIMIT = 10;
 
 // 指定範囲(scope)から4択クイズを生成する。
-// 1. 出題候補を単語単位でグループ化し、シャッフルして先頭 count 語を採用する。
-// 2. 各語につき eligible な意味から1つを正解として選ぶ。
+// 1. 出題候補を単語単位でグループ化し、出題順（間隔反復）の先頭 count 語を採用する。
+//    言葉の順位は、配下の意味のうち最も優先度が高いもので決まる。
+// 2. 各語につき、最も優先度が高い意味を正解として選ぶ。
 // 3. 正解語のベクトル近傍(上位10件)を優先してディストラクタを3件選ぶ
 //    (scope=unanswered でもディストラクタは all プールから選ぶ)。
 //    近傍が足りない・埋め込みが無い場合は残りの候補からランダムに補う。
@@ -138,6 +139,7 @@ export const generateQuiz = async (
 	db: Db,
 	params: QuizGenerationParams,
 	rng: () => number = Math.random,
+	now: Date = new Date(),
 ): Promise<QuizResponse> => {
 	const { userId, wordSetId, scope, direction, count } = params;
 
@@ -146,6 +148,7 @@ export const generateQuiz = async (
 		userId,
 		wordSetId,
 		scope,
+		now,
 	);
 	// scope=all のときはクエリを2重発行せず同じ結果を使い回す
 	const distractorPool =
@@ -154,16 +157,14 @@ export const generateQuiz = async (
 			: await findQuizCandidates(db, userId, wordSetId, "all");
 
 	const wordGroups = groupByWordId(targetCandidates);
-	const targetWordIds = shuffle(Array.from(wordGroups.keys()), rng).slice(
-		0,
-		count,
-	);
+	// 候補は出題順に並んでいるので、Map の挿入順がそのまま言葉の出題順になる
+	const targetWordIds = Array.from(wordGroups.keys()).slice(0, count);
 
 	const questions: QuizQuestion[] = [];
 	for (const wordId of targetWordIds) {
 		const meanings = wordGroups.get(wordId);
 		if (!meanings) continue;
-		const correct = meanings[Math.floor(rng() * meanings.length)];
+		const correct = meanings[0];
 		const correctText =
 			direction === "wordToMeaning" ? correct.meaningText : correct.wordText;
 

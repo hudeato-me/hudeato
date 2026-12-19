@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
 import { createDb } from "../db";
+import { forwardRefreshedSessionCookie } from "../lib/auth/forward-refreshed-session-cookie";
 import study from "../routes/study";
 import quiz from "../routes/quiz";
 import cards from "../routes/cards";
@@ -29,9 +30,13 @@ export function createStudyTestApp(ctx: TestContext) {
 	const protectedMiddleware = createMiddleware<{
 		Variables: WordsRouteVariables;
 	}>(async (c, next) => {
-		const session = await ctx.auth.api.getSession({
-			headers: c.req.raw.headers,
-		});
+		const session = forwardRefreshedSessionCookie(
+			c,
+			await ctx.auth.api.getSession({
+				headers: c.req.raw.headers,
+				returnHeaders: true,
+			}),
+		);
 		if (!session) {
 			return c.json({ error: "Unauthorized" }, 401);
 		}

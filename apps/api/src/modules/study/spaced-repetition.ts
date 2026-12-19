@@ -30,7 +30,7 @@ export type SpacedRepetitionConfig = {
 
 export const DEFAULT_SPACED_REPETITION_CONFIG: SpacedRepetitionConfig = {
 	firstIntervalDays: 1,
-	secondIntervalDays: 6,
+	secondIntervalDays: 3,
 	lapseIntervalDays: 1,
 	maxIntervalDays: 365,
 	initialEaseFactor: 2.5,

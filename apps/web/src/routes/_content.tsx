@@ -1,6 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
+import { ConnectionErrorScreen } from '~/components/ConnectionErrorScreen'
+import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
 import { Header } from '~/components/Header'
 import { Footer } from '~/components/Footer'
 import { AnimatedOutlet } from '~/components/AnimatedOutlet'
@@ -10,18 +12,26 @@ import { authClient } from '~/lib/auth-client'
 import { useQueryClient } from '@tanstack/react-query'
 import { useWordSets } from '~/hooks/use-words'
 import { ContentContext } from '~/lib/content-context'
-import type { WordSet, Session } from '~/types'
+import { loginSearchFor } from '~/lib/login-redirect'
+import { fetchSession, SessionUnavailableError } from '~/lib/session'
+import type { WordSet } from '~/types'
 
 export const Route = createFileRoute('/_content')({
     ssr: false,
-    beforeLoad: async () => {
-        // ログインしていない場合はログインページにリダイレクト
-        const result = await authClient.getSession().catch(() => null)
-        if (!result?.data?.user) {
-            throw redirect({ to: '/login' })
+    beforeLoad: async ({ location }) => {
+        // 未ログインのときだけログインページへ移す。確認に失敗したときは errorComponent に任せる
+        const session = await fetchSession()
+        if (!session) {
+            throw redirect({ to: '/login', search: loginSearchFor(location.href) })
         }
-        return { session: result.data as Session }
+        return { session }
     },
+    errorComponent: (props) =>
+        props.error instanceof SessionUnavailableError ? (
+            <ConnectionErrorScreen />
+        ) : (
+            <DefaultCatchBoundary {...props} />
+        ),
     pendingComponent: () => (
         <div className="min-h-screen flex items-center justify-center text-black/30 text-[0.95rem]">
             読み込み中...

@@ -9,6 +9,8 @@ export interface BetterAuthConfigType {
 	tursoAuthToken: string;
 
 	betterAuthBaseUrl: string;
+	// セッションの署名鍵。未指定なら better-auth が環境変数 BETTER_AUTH_SECRET を読む（ローカル開発）。
+	betterAuthSecret?: string;
 
 	upstashRedisRestUrl: string;
 	upstashRedisRestToken: string;
@@ -22,6 +24,7 @@ export const betterAuthConfig = (
 		tursoDatabaseUrl,
 		tursoAuthToken,
 		betterAuthBaseUrl,
+		betterAuthSecret,
 		upstashRedisRestUrl,
 		upstashRedisRestToken,
 		devAllowedOrigins,
@@ -41,6 +44,7 @@ export const betterAuthConfig = (
 		},
 		plugins: [openAPI()],
 		baseURL: betterAuthBaseUrl,
+		secret: betterAuthSecret,
 		trustedOrigins: (request) => {
 			const origin = request?.headers.get("origin")
 			if (!origin) return []

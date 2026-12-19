@@ -2,71 +2,92 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { DrawingCanvas } from '~/components/lp/DrawingCanvas'
 import { CustomCursor } from '~/components/lp/CustomCursor'
 import { AccordionItem } from '~/components/lp/AccordionItem'
+import { FeatureSection } from '~/components/lp/FeatureSection'
+import { HeroSwirl } from '~/components/lp/HeroSwirl'
+import { HeroWords } from '~/components/lp/HeroWords'
+import { Phrases } from '~/components/lp/Phrases'
+import { PillarSection } from '~/components/lp/PillarSection'
 
 function Home() {
   return (
-    <div className="relative min-h-screen bg-white font-sans text-slate-700 selection:bg-slate-100 overflow-hidden">
+    <div
+      className="relative min-h-screen bg-white font-sans text-slate-700 selection:bg-slate-100 overflow-hidden"
+      style={{ fontFamily: "'Inter', 'Zen Maru Gothic', system-ui, sans-serif" }}
+    >
       {/* --- 筆跡のエフェクト*/}
       <DrawingCanvas />
 
-      <header className="fixed top-0 left-0 right-0 z-50 px-6 py-4 flex items-center justify-between bg-white/20 backdrop-blur-2xl border-b border-white/40 transition-all duration-300 ring-1 ring-white/20">
-        <img src="/logo.png" alt="hudeato.me logo" className="h-16 object-contain" />
-        <div className="flex gap-3">
+      <header className="fixed top-0 left-0 right-0 z-50 px-4 py-3 md:px-6 md:py-4 flex items-center justify-between bg-white/20 backdrop-blur-2xl border-b border-white/40 transition-all duration-300 ring-1 ring-white/20">
+        <img src="/logo.png" alt="hudeato.me logo" className="h-12 object-contain md:h-16" />
+        <div className="flex gap-2 md:gap-3">
           <Link
             to="/login"
-            className="pointer-events-auto px-5 py-2 rounded-full text-sm font-medium border border-white/30 bg-white/10 text-slate-700 hover:bg-white/20 transition-colors"
+            className="pointer-events-auto whitespace-nowrap px-4 md:px-5 py-2 rounded-full text-sm font-medium border border-white/30 bg-white/10 text-slate-700 hover:bg-white/20 transition-colors"
           >
             ログイン
           </Link>
           <Link
             to="/login"
-            className="pointer-events-auto px-5 py-2 rounded-full text-sm font-medium bg-slate-800/90 text-white hover:bg-slate-700/90 transition-colors"
+            className="pointer-events-auto whitespace-nowrap px-4 md:px-5 py-2 rounded-full text-sm font-medium bg-slate-800/90 text-white hover:bg-slate-700/90 transition-colors"
           >
             登録
           </Link>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto flex max-w-2xl flex-col items-center px-6 pt-32 pb-24 md:pt-40">
-        
-        <h1 className="text-5xl md:text-6xl font-bold text-slate-800 tracking-tight mb-12" style={{ fontFamily: 'Comfortaa, sans-serif' }}>
-          hudeato.me
-        </h1>
+      <main className="relative z-10 flex flex-col items-center px-6 pb-24">
+        {/* --- Hero --- */}
+        <section className="relative w-full max-w-2xl pt-28 md:pt-36">
+          <div className="relative flex flex-col items-center py-12 md:py-10">
+            <HeroWords />
+            <HeroSwirl className="mb-1 h-28 w-auto md:h-36" />
+            <h1 className="text-5xl md:text-6xl font-bold text-slate-800 tracking-tight" style={{ fontFamily: 'Comfortaa, sans-serif' }}>
+              hudeato.me
+            </h1>
+            <p className="mt-5 text-base font-medium tracking-wide text-slate-600 md:text-lg">
+              出会った言葉を、記憶ごと集めよう。
+            </p>
+            <Link
+              to="/login"
+              className="pointer-events-auto relative mt-10 rounded-full border border-slate-300 bg-white/60 backdrop-blur-sm px-10 py-3 text-sm font-medium transition-all hover:bg-white/80 hover:border-slate-400 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-slate-200 focus:ring-offset-2"
+            >
+              はじめる
+            </Link>
+          </div>
+        </section>
 
-        <Link
-          to="/login"
-          className="pointer-events-auto relative rounded-full border border-slate-300 bg-white/60 backdrop-blur-sm px-10 py-3 text-sm font-medium transition-all hover:bg-white/80 hover:border-slate-400 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-slate-200 focus:ring-offset-2"
-        >
-          はじめる
-        </Link>
-
-        
-        <div className="mt-24 flex flex-col gap-10 text-center leading-loose text-slate-600 md:text-lg">
+        <div className="mt-20 flex w-full max-w-2xl flex-col gap-10 text-center leading-loose text-slate-600 md:text-lg">
           <p>
-            hudeato(ふであと)は、日常で出会った「言葉」を集めるための
-            <br className="hidden md:inline" />
-            シンプルな言葉収集アプリです。
+            <Phrases text="hudeato(ふであと)は、|日常で出会った|「言葉」を集めるための|シンプルな|言葉収集アプリです。" />
           </p>
 
           <p>
-            単語の意味を暗記するだけではありません。
+            <Phrases text="単語の意味を|暗記するだけでは|ありません。" />
             <br />
-            その言葉に出会った場所、その時の写真、空気感。
+            <Phrases text="その言葉に出会った場所、|その時の写真、|空気感。" />
             <br />
-            「記憶」ごと保存することで、
-            <br className="md:hidden" />
-            あなたの言葉たちを色鮮やかに残します。
+            <Phrases text="「記憶」ごと|保存することで、|あなたの言葉たちを|色鮮やかに残します。" />
           </p>
 
           <p>
-            あなたはただ、琴線に触れた言葉を入力するだけ。
+            <Phrases text="あなたはただ、|琴線に触れた言葉を|入力するだけ。" />
             <br />
-            あとのことは、AIが静かに補完します。
+            <Phrases text="あとのことは、|AIが静かに補完します。" />
           </p>
         </div>
 
+        {/* --- 機能 --- */}
+        <div className="mt-36 w-full max-w-5xl">
+          <FeatureSection />
+        </div>
+
+        {/* --- 特徴 --- */}
+        <div className="mt-40 w-full max-w-5xl">
+          <PillarSection />
+        </div>
+
         {/* --- Q&A Section --- */}
-        <div className="mt-32 w-full flex flex-col items-center">
+        <div className="mt-40 w-full max-w-2xl flex flex-col items-center">
           <h2 className="mb-8 text-xl tracking-widest text-slate-800 opacity-80">Q&A</h2>
           <div className="flex w-full flex-col gap-4">
             <AccordionItem
@@ -94,7 +115,7 @@ function Home() {
           </div>
         </div>
 
-        <div className="mt-32 w-full overflow-hidden rounded-3xl border border-white/40 bg-white/30 p-8 shadow-xl backdrop-blur-xl md:p-12 ring-1 ring-black/5">
+        <div className="mt-32 w-full max-w-2xl overflow-hidden rounded-3xl border border-white/40 bg-white/30 p-8 shadow-xl backdrop-blur-xl md:p-12 ring-1 ring-black/5">
           <div className="flex flex-col items-center justify-between gap-8 md:flex-row">
             <div className="flex-1 text-center md:text-left">
               <p className="mb-3 text-lg font-medium leading-relaxed text-slate-800">

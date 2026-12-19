@@ -97,6 +97,19 @@ describe("連続して覚えていた場合", () => {
 		expect(scheduleNextReview(long, true, start).intervalDays).toBe(365);
 	});
 
+	it("上限に達していても、期限どおりの正解で次回出題日は今から数え直す", () => {
+		const capped: ReviewSchedule = {
+			nextReviewAt: start,
+			intervalDays: 365,
+			easeFactor: 2.5,
+		};
+		const reviewedAt = daysAfter(start, 2);
+		const next = scheduleNextReview(capped, true, reviewedAt);
+		expect(next.intervalDays).toBe(365);
+		// 数え直さないと、期限切れのまま残り続ける
+		expect(next.nextReviewAt).toEqual(daysAfter(reviewedAt, 365));
+	});
+
 	it("係数が下限でも、間隔は必ず 1 日以上延びる", () => {
 		const config = { ...DEFAULT_SPACED_REPETITION_CONFIG, minEaseFactor: 1 };
 		const flat: ReviewSchedule = {
@@ -125,6 +138,29 @@ describe("忘れていた場合", () => {
 		const next = scheduleNextReview(grown, false, start);
 		expect(next.intervalDays).toBe(1);
 		expect(next.easeFactor).toBe(2.3);
+	});
+
+	it("忘れた言葉を同じ日にまた間違えても、係数はそれ以上下げない", () => {
+		const lapsed = scheduleNextReview(rememberOnSchedule(4), false, start);
+		expect(lapsed.easeFactor).toBe(2.3);
+
+		const oneHourLater = new Date(start.getTime() + 60 * 60 * 1000);
+		const again = scheduleNextReview({ ...lapsed, rememberedAt: null }, false, oneHourLater);
+		expect(again.easeFactor).toBe(2.3);
+		// 次回出題日は、最後に間違えた時刻から数え直す
+		expect(again.nextReviewAt).toEqual(daysAfter(oneHourLater, 1));
+	});
+
+	it("翌日にまた忘れていたら、係数をもう一段下げる", () => {
+		const lapsed = scheduleNextReview(rememberOnSchedule(4), false, start);
+		const nextDay = scheduleNextReview({ ...lapsed, rememberedAt: null }, false, lapsed.nextReviewAt!);
+		expect(nextDay.easeFactor).toBe(2.1);
+	});
+
+	it("正解直後の最初の誤答では係数を下げる", () => {
+		const first = rememberOnSchedule(1); // 間隔 1 日
+		const oneHourLater = new Date(start.getTime() + 60 * 60 * 1000);
+		expect(scheduleNextReview({ ...first, rememberedAt: start }, false, oneHourLater).easeFactor).toBe(2.3);
 	});
 
 	it("忘れ続けても係数は下限（1.3）を下回らない", () => {

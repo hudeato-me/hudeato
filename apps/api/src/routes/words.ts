@@ -198,7 +198,10 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 		async (c) => {
 			const { setId, wordId } = c.req.valid("param");
 			const { text, locationLabel, imageKey, meanings } = c.req.valid("json");
-			await updateWord(c.get("db"), c.get("userId"), setId, wordId, { text, locationLabel, imageKey }, meanings);
+			const found = await updateWord(c.get("db"), c.get("userId"), setId, wordId, { text, locationLabel, imageKey }, meanings);
+			if (!found) {
+				return c.json({ error: "Word not found", data: null } as const, 404);
+			}
 			return c.json({ error: null, data: { success: true } } as const);
 		}
 	)

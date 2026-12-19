@@ -100,22 +100,33 @@ const elapsedRatio = (
 // remembered: 覚えていたか（クイズの correct / カードの known が true）
 // now: レビューした時刻。次回出題日はここから数える
 export const scheduleNextReview = (
-	current: ReviewSchedule,
+	current: ReviewSchedule & { rememberedAt?: Date | null },
 	remembered: boolean,
 	now: Date,
 	config: SpacedRepetitionConfig = DEFAULT_SPACED_REPETITION_CONFIG,
 ): ReviewSchedule => {
 	if (!remembered) {
-		// 忘れていた: 間隔を短く戻して、以後の延び方も緩やかにする
+		// 忘れていた: 間隔を短く戻して、以後の延び方も緩やかにする。
+		// ただし、前回も忘れた言葉を期限前にまた間違えたときは、
+		// 係数をそれ以上下げない。忘れた言葉は同じ日にもう一度出題されるので、
+		// 下げ続けると数回の解き直しだけで下限まで落ち、二度と戻らなくなる。
+		const isRelearning =
+			current.rememberedAt === null &&
+			current.nextReviewAt !== null &&
+			current.intervalDays > 0 &&
+			current.intervalDays <= config.lapseIntervalDays &&
+			elapsedRatio(current.nextReviewAt, current.intervalDays, now) < 1;
 		return {
 			nextReviewAt: addDays(now, config.lapseIntervalDays),
 			intervalDays: config.lapseIntervalDays,
-			easeFactor: roundEaseFactor(
-				Math.max(
-					current.easeFactor + config.easeDeltaOnForgotten,
-					config.minEaseFactor,
-				),
-			),
+			easeFactor: isRelearning
+				? current.easeFactor
+				: roundEaseFactor(
+						Math.max(
+							current.easeFactor + config.easeDeltaOnForgotten,
+							config.minEaseFactor,
+						),
+					),
 		};
 	}
 
@@ -135,11 +146,26 @@ export const scheduleNextReview = (
 		};
 	}
 
-	// 予定どおりなら満額、早ければ空いた割合のぶんだけ延ばす
-	const intervalDays = Math.round(
-		fullIntervalWhenRemembered(current, easeFactor, config) *
-			elapsedRatio(current.nextReviewAt, current.intervalDays, now),
+	const fullIntervalDays = fullIntervalWhenRemembered(
+		current,
+		easeFactor,
+		config,
 	);
+	const ratio = elapsedRatio(current.nextReviewAt, current.intervalDays, now);
+
+	// 予定どおり（またはそれより遅い）: 満額延ばす。
+	// 間隔が上限に達していて延びない場合も、次回出題日は必ず今から数え直す
+	// （数え直さないと、期限切れのまま残り続ける）。
+	if (ratio >= 1) {
+		return {
+			nextReviewAt: addDays(now, fullIntervalDays),
+			intervalDays: fullIntervalDays,
+			easeFactor,
+		};
+	}
+
+	// 予定より早い: 空いた割合のぶんだけ延ばす
+	const intervalDays = Math.round(fullIntervalDays * ratio);
 
 	// 早すぎて今の間隔より延びない: 記憶の定着を確かめたことにならないので、予定はそのまま
 	if (intervalDays <= current.intervalDays) {

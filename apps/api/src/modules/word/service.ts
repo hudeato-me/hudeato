@@ -141,8 +141,10 @@ export const updateWord = async (
 		slot: number;
 	}>
 ) => {
+	// id は新しく増えた slot にだけ使われる（既存の slot は ID を保ったまま更新される）
 	const meaningsWithId = meanings.map((m) => ({ ...m, id: crypto.randomUUID() }));
-	await updateWordData(db, userId, wordSetId, wordId, data, meaningsWithId);
+	// 対象の言葉が見つからなければ false
+	return updateWordData(db, userId, wordSetId, wordId, data, meaningsWithId);
 };
 
 // 単語の削除

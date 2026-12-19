@@ -177,6 +177,7 @@ export const saveReviewInTx = async (
 			nextReviewAt: true,
 			intervalDays: true,
 			easeFactor: true,
+			rememberedAt: true,
 		},
 	});
 	const remembered = isPositiveResult(params.result);

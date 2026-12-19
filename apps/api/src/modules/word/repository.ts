@@ -1,8 +1,9 @@
-import { and, asc, count, desc, eq, like, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, like, sql } from "drizzle-orm";
 import { wordMeaning, wordSet } from "../../db";
 import { word } from "../../db";
 
 import { Db } from "../../types/words-route-type";
+import { recalcMasteredInTx } from "../study/repository";
 
 // SQLクエリの関数を定義
 
@@ -271,29 +272,57 @@ export const updateWordData = async (
 		slot: number;
 	}>
 ) => {
-	await db.transaction(async (tx) => {
+	return db.transaction(async (tx) => {
 		// まずWordデータ更新
-		await tx
+		const updated = await tx
 			.update(word)
 			.set({
 				text: data.text,
 				locationLabel: data.locationLabel ?? null,
 				imageKey: data.imageKey ?? null,
 			})
-			.where(and(eq(word.id, wordId), eq(word.userId, userId), eq(word.wordSetId, wordSetId)));
+			.where(and(eq(word.id, wordId), eq(word.userId, userId), eq(word.wordSetId, wordSetId)))
+			.returning({ id: word.id });
 
-		// 既存の意味を削除して洗い替え
-		await tx
-			.delete(wordMeaning)
+		// 自分のセットの言葉でなければ、意味には一切触れない
+		// （wordId だけで意味を書き換えると、他人の言葉の意味まで変えられてしまう）。
+		if (updated.length === 0) return false;
+
+		// 意味は slot で突き合わせて更新する（全削除→入れ直しにしない）。
+		// word_meaning.id には review_state / review_log（間隔反復の状態と履歴）と
+		// is_remembered がぶら下がっているため、ID を作り直すと、誤字を直しただけで
+		// その言葉の学習記録がすべて消えてしまう。
+		const existing = await tx
+			.select({ id: wordMeaning.id, slot: wordMeaning.slot })
+			.from(wordMeaning)
 			.where(eq(wordMeaning.wordId, wordId));
+		const existingIdBySlot = new Map(existing.map((m) => [m.slot, m.id]));
+		const incomingSlots = new Set(meanings.map((m) => m.slot));
 
-		if (meanings.length > 0) {
-			const meaningsWithWordId = meanings.map((m) => ({
-				...m,
-				wordId,
-			}));
-			await tx.insert(wordMeaning).values(meaningsWithWordId);
+		// 編集後に無くなった slot だけを消す
+		const removedIds = existing
+			.filter((m) => !incomingSlots.has(m.slot))
+			.map((m) => m.id);
+		if (removedIds.length > 0) {
+			await tx.delete(wordMeaning).where(inArray(wordMeaning.id, removedIds));
 		}
+
+		for (const { id, slot, ...fields } of meanings) {
+			const existingId = existingIdBySlot.get(slot);
+			if (existingId) {
+				// 既存の意味: ID と is_remembered はそのまま、内容だけ更新する
+				await tx
+					.update(wordMeaning)
+					.set(fields)
+					.where(eq(wordMeaning.id, existingId));
+			} else {
+				await tx.insert(wordMeaning).values({ ...fields, id, slot, wordId });
+			}
+		}
+
+		// 意味が増減すると「全ての意味を覚えたか」が変わりうるので、導出し直す
+		await recalcMasteredInTx(tx, wordId);
+		return true;
 	});
 };
 

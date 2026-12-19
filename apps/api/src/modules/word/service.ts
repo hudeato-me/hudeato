@@ -13,6 +13,7 @@ import {
 	updateWordData,
 	deleteWordById,
 } from "./repository";
+import { countDueWords } from "../study/repository";
 
 import type { CompletionStatus } from "@hudeato/schema";
 import { Db } from "../../types/words-route-type";
@@ -48,8 +49,9 @@ export const getDashboard = async (
 	userId: string,
 	wordSetId: string,
 ) => {
-	const [counts, recentWords, activityTimestamps] = await Promise.all([
+	const [counts, dueWords, recentWords, activityTimestamps] = await Promise.all([
 		countData(db, userId),
+		countDueWords(db, userId),
 		findWordsBySet(db, userId, wordSetId, { limit: 10 }),
 		getActivityTimestamps(db, userId),
 	]);
@@ -57,6 +59,8 @@ export const getDashboard = async (
 	const summary = {
 		totalWords: counts.total,
 		masteredWords: counts.mastered,
+		// 今日の復習: 次回出題日が来ている言葉の数（一度も解いていない言葉は含めない）
+		dueWords,
 		activityTimestamps,
 		recentWords: recentWords.map((item) => ({
 			id: item.id,
@@ -137,8 +141,10 @@ export const updateWord = async (
 		slot: number;
 	}>
 ) => {
+	// id は新しく増えた slot にだけ使われる（既存の slot は ID を保ったまま更新される）
 	const meaningsWithId = meanings.map((m) => ({ ...m, id: crypto.randomUUID() }));
-	await updateWordData(db, userId, wordSetId, wordId, data, meaningsWithId);
+	// 対象の言葉が見つからなければ false
+	return updateWordData(db, userId, wordSetId, wordId, data, meaningsWithId);
 };
 
 // 単語の削除

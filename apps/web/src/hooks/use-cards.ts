@@ -140,8 +140,13 @@ export const useSwipeCard = (wordSetId: string, scope: CardScope) => {
 // スワイプの記録がまだサーバーへ送信中かどうか。
 // 最後の1枚を送った直後に次のデッキを取ると、その1枚が反映される前の内容が返るため、
 // 送信が終わるまでデッキの取得を待たせるのに使う。
+// オフラインで保留になった記録（isPaused）は数えない。保留分はアプリを開き直しても
+// 残り続けることがあり、数えると「始める」を押しても永久に始まらなくなる。
 export const useIsSwipePending = () =>
-	useIsMutating({ mutationKey: swipeMutationKey }) > 0;
+	useIsMutating({
+		mutationKey: swipeMutationKey,
+		predicate: (mutation) => !mutation.state.isPaused,
+	}) > 0;
 
 // セッション終了時に呼ぶ無効化フック。isRemembered/isMastered がスワイプで変わるため、
 // 一覧・ダッシュボード・もう一方の scope のデッキを更新する。

@@ -26,9 +26,6 @@ export type SpacedRepetitionConfig = {
 	easeDeltaOnRemembered: number;
 	// 忘れていたときに係数へ足す値（負の値で、以後の延び方を緩やかにする）
 	easeDeltaOnForgotten: number;
-	// 予定の間隔に対して、この割合より早い「覚えていた」は予定を進めない。
-	// 同じ日に何周も解いただけで、間隔が何日も先へ延びるのを防ぐ
-	minElapsedRatioToAdvance: number;
 };
 
 export const DEFAULT_SPACED_REPETITION_CONFIG: SpacedRepetitionConfig = {
@@ -40,7 +37,6 @@ export const DEFAULT_SPACED_REPETITION_CONFIG: SpacedRepetitionConfig = {
 	minEaseFactor: 1.3,
 	easeDeltaOnRemembered: 0,
 	easeDeltaOnForgotten: -0.2,
-	minElapsedRatioToAdvance: 0.5,
 };
 
 // スケジューリングに使う状態（review_state の該当列と同じ意味）。
@@ -72,31 +68,14 @@ const roundEaseFactor = (value: number) => Math.round(value * 100) / 100;
 const addDays = (from: Date, days: number) =>
 	new Date(from.getTime() + days * DAY_MS);
 
-// 予定よりかなり早いレビューかどうか。
-// 前回のレビュー時刻は「次回出題日 − 間隔」から逆算する（別の列を持たずに済ませる）。
-const isTooEarlyToAdvance = (
-	current: ReviewSchedule,
-	now: Date,
-	config: SpacedRepetitionConfig,
-) => {
-	if (current.nextReviewAt === null || current.intervalDays <= 0) return false;
-	const intervalMs = current.intervalDays * DAY_MS;
-	const lastReviewedAtMs = current.nextReviewAt.getTime() - intervalMs;
-	const elapsedMs = now.getTime() - lastReviewedAtMs;
-	return elapsedMs < intervalMs * config.minElapsedRatioToAdvance;
-};
-
-// 覚えていたときの次の間隔（日）。
+// 予定どおり（またはそれより遅く）覚えていたときの次の間隔（日）。
 // 回数(reps)ではなく今の間隔から決める。P4 より前に記録された review_state は
 // reps だけ増えていて間隔が 0 のままなので、回数基準だと 0 × 係数 = 0 日になってしまう。
-const nextIntervalWhenRemembered = (
+const fullIntervalWhenRemembered = (
 	current: ReviewSchedule,
 	easeFactor: number,
 	config: SpacedRepetitionConfig,
 ) => {
-	if (current.nextReviewAt === null || current.intervalDays <= 0) {
-		return config.firstIntervalDays;
-	}
 	if (current.intervalDays < config.secondIntervalDays) {
 		return config.secondIntervalDays;
 	}
@@ -106,6 +85,21 @@ const nextIntervalWhenRemembered = (
 		current.intervalDays + 1,
 	);
 	return Math.min(grown, config.maxIntervalDays);
+};
+
+// 予定の間隔のうち、実際に空いた割合（0〜1）。
+// 期限前でも出題するため、早く解いたぶんだけ間隔の延びを小さくするのに使う。
+// 前回のレビュー時刻は「次回出題日 − 間隔」から逆算する（別の列を持たずに済ませる）。
+// 予定より遅れても 1 を超えない（遅れたぶんまで延ばすと、延びすぎる）。
+const elapsedRatio = (
+	nextReviewAt: Date,
+	intervalDays: number,
+	now: Date,
+) => {
+	const intervalMs = intervalDays * DAY_MS;
+	const lastReviewedAtMs = nextReviewAt.getTime() - intervalMs;
+	const ratio = (now.getTime() - lastReviewedAtMs) / intervalMs;
+	return Math.min(Math.max(ratio, 0), 1);
 };
 
 // レビュー結果を反映した次のスケジュールを返す。引数は書き換えない。
@@ -133,18 +127,34 @@ export const scheduleNextReview = (
 		};
 	}
 
-	// 覚えていたが予定よりかなり早い: 記憶の定着を確かめたことにならないので、予定はそのまま
-	if (isTooEarlyToAdvance(current, now, config)) {
-		return { ...current };
-	}
-
 	const easeFactor = roundEaseFactor(
 		Math.max(
 			current.easeFactor + config.easeDeltaOnRemembered,
 			config.minEaseFactor,
 		),
 	);
-	const intervalDays = nextIntervalWhenRemembered(current, easeFactor, config);
+
+	// 初めて、または P4 より前の状態: 最初の間隔から始める
+	if (current.nextReviewAt === null || current.intervalDays <= 0) {
+		return {
+			nextReviewAt: addDays(now, config.firstIntervalDays),
+			intervalDays: config.firstIntervalDays,
+			easeFactor,
+			reps: current.reps + 1,
+			lapses: current.lapses,
+		};
+	}
+
+	// 予定どおりなら満額、早ければ空いた割合のぶんだけ延ばす
+	const intervalDays = Math.round(
+		fullIntervalWhenRemembered(current, easeFactor, config) *
+			elapsedRatio(current.nextReviewAt, current.intervalDays, now),
+	);
+
+	// 早すぎて今の間隔より延びない: 記憶の定着を確かめたことにならないので、予定はそのまま
+	if (intervalDays <= current.intervalDays) {
+		return { ...current };
+	}
 
 	return {
 		nextReviewAt: addDays(now, intervalDays),

@@ -162,7 +162,7 @@ describe("忘れていた場合", () => {
 	});
 });
 
-describe("予定よりかなり早く覚えていた場合", () => {
+describe("予定より早く覚えていた場合", () => {
 	it("同じ日に解き直しても、予定を進めない", () => {
 		const first = rememberOnSchedule(1);
 		const oneHourLater = new Date(start.getTime() + 60 * 60 * 1000);
@@ -175,14 +175,31 @@ describe("予定よりかなり早く覚えていた場合", () => {
 		expect(scheduleNextReview(lapsed, true, soon)).toEqual(lapsed);
 	});
 
-	it("間隔の半分に達していれば、予定を進める", () => {
-		const second = rememberOnSchedule(2); // 間隔 6 日
+	it("空いた日数のぶんだけ延びる（間隔 6 日を 3 日後に正解 → 8 日後）", () => {
+		const second = rememberOnSchedule(2); // 間隔 6 日。予定どおりなら次は 15 日
 		const lastReviewedAt = daysAfter(second.nextReviewAt!, -6);
-		const justBeforeHalf = new Date(daysAfter(lastReviewedAt, 3).getTime() - 1);
-		const atHalf = daysAfter(lastReviewedAt, 3);
+		const reviewedAt = daysAfter(lastReviewedAt, 3);
 
-		expect(scheduleNextReview(second, true, justBeforeHalf)).toEqual(second);
-		expect(scheduleNextReview(second, true, atHalf).intervalDays).toBe(15);
+		const next = scheduleNextReview(second, true, reviewedAt);
+		// 15 日 × (3 / 6) = 7.5 → 8 日
+		expect(next.intervalDays).toBe(8);
+		expect(next.nextReviewAt).toEqual(daysAfter(reviewedAt, 8));
+		expect(next.reps).toBe(3);
+	});
+
+	it("延びが今の間隔以下なら、予定を進めない（間隔 6 日を 1 日後に正解）", () => {
+		const second = rememberOnSchedule(2);
+		const lastReviewedAt = daysAfter(second.nextReviewAt!, -6);
+		// 15 日 × (1 / 6) = 2.5 → 3 日。今の 6 日より短い
+		expect(
+			scheduleNextReview(second, true, daysAfter(lastReviewedAt, 1)),
+		).toEqual(second);
+	});
+
+	it("予定より遅れても、予定どおりのときと同じだけ延びる", () => {
+		const second = rememberOnSchedule(2);
+		const late = daysAfter(second.nextReviewAt!, 30);
+		expect(scheduleNextReview(second, true, late).intervalDays).toBe(15);
 	});
 });
 

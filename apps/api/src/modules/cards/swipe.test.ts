@@ -102,13 +102,13 @@ describe("recordCardSwipe", () => {
 		);
 	});
 
-	it("review_state が意味ごとに作られ、正答扱いで reps が加算される", async () => {
+	it("review_state が意味ごとに作られ、正答扱いで 1 日後に予定される", async () => {
 		const state = await db.query.reviewState.findFirst({
 			where: eq(reviewState.meaningId, multiMeaningId1),
 		});
 
-		expect(state!.reps).toBe(1);
-		expect(state!.lapses).toBe(0);
+		expect(state!.intervalDays).toBe(1);
+		expect(state!.easeFactor).toBe(2.5);
 	});
 
 	it("左スワイプ(remembered=false): 全ての意味が未習得に戻り isMastered=false になる", async () => {
@@ -129,12 +129,12 @@ describe("recordCardSwipe", () => {
 		});
 		expect(target!.isMastered).toBe(false);
 
-		// 忘却として lapses が加算され、reps はリセットされる
+		// 忘却として間隔が 1 日に戻り、係数が下がる
 		const state = await db.query.reviewState.findFirst({
 			where: eq(reviewState.meaningId, multiMeaningId1),
 		});
-		expect(state!.reps).toBe(0);
-		expect(state!.lapses).toBe(1);
+		expect(state!.intervalDays).toBe(1);
+		expect(state!.easeFactor).toBe(2.3);
 
 		const logs = await db.query.reviewLog.findMany({
 			where: eq(reviewLog.wordId, multiWordId),

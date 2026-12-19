@@ -179,8 +179,8 @@ describe("POST /api/v1/study/:setId/review", () => {
 		const body: Json = await res.json();
 		expect(body.success).toBe(true);
 		expect(body.reviewState.meaningId).toBe(myMeaningId);
-		expect(body.reviewState.reps).toBe(1);
-		expect(body.reviewState.lapses).toBe(0);
+		expect(body.reviewState.intervalDays).toBe(1);
+		expect(body.reviewState.easeFactor).toBe(2.5);
 
 		const logs = await db
 			.select()
@@ -192,10 +192,10 @@ describe("POST /api/v1/study/:setId/review", () => {
 		const state = await db.query.reviewState.findFirst({
 			where: eq(reviewState.meaningId, myMeaningId),
 		});
-		expect(state?.reps).toBe(1);
+		expect(state?.intervalDays).toBe(1);
 	});
 
-	it("誤答(wrong)で reps リセット・lapses 加算され、履歴が積み上がる", async () => {
+	it("誤答(wrong)で間隔が 1 日に戻って係数が下がり、履歴が積み上がる", async () => {
 		const res = await requestJson(
 			app,
 			"POST",
@@ -205,8 +205,8 @@ describe("POST /api/v1/study/:setId/review", () => {
 		);
 		expect(res.status).toBe(201);
 		const body: Json = await res.json();
-		expect(body.reviewState.reps).toBe(0);
-		expect(body.reviewState.lapses).toBe(1);
+		expect(body.reviewState.intervalDays).toBe(1);
+		expect(body.reviewState.easeFactor).toBe(2.3);
 
 		const logs = await db
 			.select()

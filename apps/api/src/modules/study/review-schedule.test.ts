@@ -23,7 +23,7 @@ const setId = "schedule-set";
 const wordId = "schedule-word";
 // 順に正解していく意味
 const meaningId = "schedule-meaning";
-// P4 より前の最小実装が残した状態（reps だけ増えていて、間隔と次回出題日が無い）
+// P4 より前の最小実装が残した状態（行はあるが、間隔と次回出題日が無い）
 const legacyMeaningId = "schedule-meaning-legacy";
 
 let logSeq = 0;
@@ -62,7 +62,7 @@ beforeAll(async () => {
 		{ id: meaningId, wordId, meaning: "潮", slot: 1 },
 		{ id: legacyMeaningId, wordId, meaning: "流れ", slot: 2 },
 	]);
-	await db.insert(reviewState).values({ meaningId: legacyMeaningId, reps: 5, lapses: 2 });
+	await db.insert(reviewState).values({ meaningId: legacyMeaningId });
 });
 
 afterAll(() => {
@@ -81,8 +81,6 @@ describe("saveReview のスケジュール更新", () => {
 			nextReviewAt: daysAfter(1),
 			intervalDays: 1,
 			easeFactor: 2.5,
-			reps: 1,
-			lapses: 0,
 			rememberedAt: start,
 		});
 	});
@@ -93,7 +91,6 @@ describe("saveReview のスケジュール更新", () => {
 
 		expect(returned.intervalDays).toBe(1);
 		expect(returned.nextReviewAt).toEqual(daysAfter(1));
-		expect(returned.reps).toBe(1);
 		// 予定は変わらなくても、正解した時刻は更新される（出題順の判定に使う）
 		expect(returned.rememberedAt).toEqual(soon);
 
@@ -108,7 +105,6 @@ describe("saveReview のスケジュール更新", () => {
 
 		expect(returned.intervalDays).toBe(3);
 		expect(returned.nextReviewAt).toEqual(daysAfter(1 + 3));
-		expect(returned.reps).toBe(2);
 	});
 
 	it("誤答で間隔が 1 日に戻り、係数が下がって保存される", async () => {
@@ -120,8 +116,6 @@ describe("saveReview のスケジュール更新", () => {
 			nextReviewAt: new Date(reviewedAt.getTime() + DAY_MS),
 			intervalDays: 1,
 			easeFactor: 2.3,
-			reps: 0,
-			lapses: 1,
 			rememberedAt: null,
 		});
 	});
@@ -139,14 +133,12 @@ describe("saveReview のスケジュール更新", () => {
 		);
 	});
 
-	it("P4 より前の状態は、正解で 1 日後から始まり回数を引き継ぐ", async () => {
+	it("P4 より前の状態は、正解で 1 日後から始まる", async () => {
 		const returned = await review(legacyMeaningId, "correct", start);
 
 		expect(returned).toMatchObject({
 			nextReviewAt: daysAfter(1),
 			intervalDays: 1,
-			reps: 6,
-			lapses: 2,
 		});
 	});
 });

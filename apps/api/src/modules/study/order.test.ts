@@ -93,14 +93,14 @@ beforeAll(async () => {
 
 	const longAgo = fromNow(-30 * DAY_MS);
 	await db.insert(reviewState).values([
-		{ meaningId: meaningOf(words.late), nextReviewAt: fromNow(10 * DAY_MS), intervalDays: 15, reps: 3, rememberedAt: fromNow(-5 * DAY_MS) },
-		{ meaningId: meaningOf(words.overdue), nextReviewAt: fromNow(-2 * DAY_MS), intervalDays: 6, reps: 2, rememberedAt: longAgo },
-		{ meaningId: meaningOf(words.justRemembered), nextReviewAt: fromNow(DAY_MS - HOUR_MS), intervalDays: 1, reps: 1, rememberedAt: fromNow(-HOUR_MS) },
-		{ meaningId: meaningOf(words.justForgotten), nextReviewAt: fromNow(DAY_MS - HOUR_MS), intervalDays: 1, lapses: 1, rememberedAt: null },
-		{ meaningId: multiLateMeaningId, nextReviewAt: fromNow(20 * DAY_MS), intervalDays: 38, reps: 4, rememberedAt: longAgo },
-		{ meaningId: multiEarlyMeaningId, nextReviewAt: fromNow(3 * DAY_MS), intervalDays: 6, reps: 2, rememberedAt: longAgo },
+		{ meaningId: meaningOf(words.late), nextReviewAt: fromNow(10 * DAY_MS), intervalDays: 15, rememberedAt: fromNow(-5 * DAY_MS) },
+		{ meaningId: meaningOf(words.overdue), nextReviewAt: fromNow(-2 * DAY_MS), intervalDays: 6, rememberedAt: longAgo },
+		{ meaningId: meaningOf(words.justRemembered), nextReviewAt: fromNow(DAY_MS - HOUR_MS), intervalDays: 1, rememberedAt: fromNow(-HOUR_MS) },
+		{ meaningId: meaningOf(words.justForgotten), nextReviewAt: fromNow(DAY_MS - HOUR_MS), intervalDays: 1, rememberedAt: null },
+		{ meaningId: multiLateMeaningId, nextReviewAt: fromNow(20 * DAY_MS), intervalDays: 38, rememberedAt: longAgo },
+		{ meaningId: multiEarlyMeaningId, nextReviewAt: fromNow(3 * DAY_MS), intervalDays: 6, rememberedAt: longAgo },
 		// 他人の期限切れ（件数に混ざらないことの確認用）
-		{ meaningId: "order-other-meaning", nextReviewAt: fromNow(-DAY_MS), intervalDays: 1, reps: 1, rememberedAt: longAgo },
+		{ meaningId: "order-other-meaning", nextReviewAt: fromNow(-DAY_MS), intervalDays: 1, rememberedAt: longAgo },
 	]);
 });
 

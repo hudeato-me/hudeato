@@ -45,10 +45,6 @@ export type ReviewSchedule = {
 	nextReviewAt: Date | null;
 	intervalDays: number;
 	easeFactor: number;
-	// 連続して覚えていた回数
-	reps: number;
-	// 忘れた回数（累計）
-	lapses: number;
 };
 
 // 一度もレビューしていない意味の初期状態。
@@ -58,8 +54,6 @@ export const initialReviewSchedule = (
 	nextReviewAt: null,
 	intervalDays: 0,
 	easeFactor: config.initialEaseFactor,
-	reps: 0,
-	lapses: 0,
 });
 
 // 浮動小数の誤差が積み重ならないよう、係数は小数第2位で丸めて持つ。
@@ -69,8 +63,8 @@ const addDays = (from: Date, days: number) =>
 	new Date(from.getTime() + days * DAY_MS);
 
 // 予定どおり（またはそれより遅く）覚えていたときの次の間隔（日）。
-// 回数(reps)ではなく今の間隔から決める。P4 より前に記録された review_state は
-// reps だけ増えていて間隔が 0 のままなので、回数基準だと 0 × 係数 = 0 日になってしまう。
+// 正解した回数ではなく、今の間隔から決める（早く解いて間隔が中途半端な値になっていても、
+// 同じ式で続きを計算できる）。
 const fullIntervalWhenRemembered = (
 	current: ReviewSchedule,
 	easeFactor: number,
@@ -112,7 +106,7 @@ export const scheduleNextReview = (
 	config: SpacedRepetitionConfig = DEFAULT_SPACED_REPETITION_CONFIG,
 ): ReviewSchedule => {
 	if (!remembered) {
-		// 忘れていた: 連続回数を 0 に戻し、間隔を短く戻して、以後の延び方も緩やかにする
+		// 忘れていた: 間隔を短く戻して、以後の延び方も緩やかにする
 		return {
 			nextReviewAt: addDays(now, config.lapseIntervalDays),
 			intervalDays: config.lapseIntervalDays,
@@ -122,8 +116,6 @@ export const scheduleNextReview = (
 					config.minEaseFactor,
 				),
 			),
-			reps: 0,
-			lapses: current.lapses + 1,
 		};
 	}
 
@@ -140,8 +132,6 @@ export const scheduleNextReview = (
 			nextReviewAt: addDays(now, config.firstIntervalDays),
 			intervalDays: config.firstIntervalDays,
 			easeFactor,
-			reps: current.reps + 1,
-			lapses: current.lapses,
 		};
 	}
 
@@ -160,7 +150,5 @@ export const scheduleNextReview = (
 		nextReviewAt: addDays(now, intervalDays),
 		intervalDays,
 		easeFactor,
-		reps: current.reps + 1,
-		lapses: current.lapses,
 	};
 };

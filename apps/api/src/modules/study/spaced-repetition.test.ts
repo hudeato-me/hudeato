@@ -33,8 +33,6 @@ describe("初回のレビュー", () => {
 			nextReviewAt: null,
 			intervalDays: 0,
 			easeFactor: 2.5,
-			reps: 0,
-			lapses: 0,
 		});
 	});
 
@@ -44,19 +42,15 @@ describe("初回のレビュー", () => {
 			nextReviewAt: daysAfter(start, 1),
 			intervalDays: 1,
 			easeFactor: 2.5,
-			reps: 1,
-			lapses: 0,
 		});
 	});
 
-	it("忘れていたら 1 日後に出題し、忘却回数を数えて係数を下げる", () => {
+	it("忘れていたら 1 日後に出題し、係数を下げる", () => {
 		const next = scheduleNextReview(initialReviewSchedule(), false, start);
 		expect(next).toEqual({
 			nextReviewAt: daysAfter(start, 1),
 			intervalDays: 1,
 			easeFactor: 2.3,
-			reps: 0,
-			lapses: 1,
 		});
 	});
 
@@ -75,10 +69,8 @@ describe("連続して覚えていた場合", () => {
 		expect(rememberOnSchedule(4).intervalDays).toBe(20);
 	});
 
-	it("連続回数が増え、係数と忘却回数は変わらない", () => {
+	it("覚えていても係数は変わらない", () => {
 		const schedule = rememberOnSchedule(4);
-		expect(schedule.reps).toBe(4);
-		expect(schedule.lapses).toBe(0);
 		expect(schedule.easeFactor).toBe(2.5);
 	});
 
@@ -101,8 +93,6 @@ describe("連続して覚えていた場合", () => {
 			nextReviewAt: start,
 			intervalDays: 300,
 			easeFactor: 2.5,
-			reps: 8,
-			lapses: 0,
 		};
 		expect(scheduleNextReview(long, true, start).intervalDays).toBe(365);
 	});
@@ -113,15 +103,13 @@ describe("連続して覚えていた場合", () => {
 			nextReviewAt: start,
 			intervalDays: 10,
 			easeFactor: 1,
-			reps: 3,
-			lapses: 5,
 		};
 		expect(scheduleNextReview(flat, true, start, config).intervalDays).toBe(11);
 	});
 });
 
 describe("忘れていた場合", () => {
-	it("間隔が延びていても 1 日に戻り、連続回数が 0 になる", () => {
+	it("間隔が延びていても 1 日に戻り、係数が下がる", () => {
 		const grown = rememberOnSchedule(4);
 		const reviewedAt = grown.nextReviewAt!;
 		const next = scheduleNextReview(grown, false, reviewedAt);
@@ -129,8 +117,6 @@ describe("忘れていた場合", () => {
 			nextReviewAt: daysAfter(reviewedAt, 1),
 			intervalDays: 1,
 			easeFactor: 2.3,
-			reps: 0,
-			lapses: 1,
 		});
 	});
 
@@ -138,7 +124,7 @@ describe("忘れていた場合", () => {
 		const grown = rememberOnSchedule(4);
 		const next = scheduleNextReview(grown, false, start);
 		expect(next.intervalDays).toBe(1);
-		expect(next.lapses).toBe(1);
+		expect(next.easeFactor).toBe(2.3);
 	});
 
 	it("忘れ続けても係数は下限（1.3）を下回らない", () => {
@@ -147,7 +133,6 @@ describe("忘れていた場合", () => {
 			schedule = scheduleNextReview(schedule, false, daysAfter(start, i));
 		}
 		expect(schedule.easeFactor).toBe(1.3);
-		expect(schedule.lapses).toBe(20);
 	});
 
 	it("忘れたあとは 1 → 3 日と積み直し、その先は下がった係数で延びる", () => {
@@ -157,8 +142,6 @@ describe("忘れていた場合", () => {
 		const second = scheduleNextReview(first, true, first.nextReviewAt!);
 		// 3 日 × 2.3 = 6.9 → 7 日（忘れる前は 3 → 8 日だった）
 		expect(second.intervalDays).toBe(7);
-		expect(second.reps).toBe(2);
-		expect(second.lapses).toBe(1);
 	});
 });
 
@@ -184,7 +167,6 @@ describe("予定より早く覚えていた場合", () => {
 		// 20 日 × (4 / 8) = 10 日
 		expect(next.intervalDays).toBe(10);
 		expect(next.nextReviewAt).toEqual(daysAfter(reviewedAt, 10));
-		expect(next.reps).toBe(4);
 	});
 
 	it("延びが今の間隔以下なら、予定を進めない（間隔 8 日を 1 日後に正解）", () => {
@@ -204,28 +186,22 @@ describe("予定より早く覚えていた場合", () => {
 });
 
 describe("P4 より前に記録された状態", () => {
-	// 以前の最小実装は reps / lapses だけを増やし、間隔と次回出題日は入れていなかった。
+	// 以前の最小実装は、間隔と次回出題日を入れていなかった（行はあるが未スケジュール）。
 	const legacy: ReviewSchedule = {
 		nextReviewAt: null,
 		intervalDays: 0,
 		easeFactor: 2.5,
-		reps: 5,
-		lapses: 2,
 	};
 
-	it("覚えていたら初回と同じ 1 日から始め、回数は引き継ぐ", () => {
+	it("覚えていたら初回と同じ 1 日から始める", () => {
 		const next = scheduleNextReview(legacy, true, start);
 		expect(next.intervalDays).toBe(1);
 		expect(next.nextReviewAt).toEqual(daysAfter(start, 1));
-		expect(next.reps).toBe(6);
-		expect(next.lapses).toBe(2);
 	});
 
-	it("忘れていたら 1 日後に出題し、忘却回数を足す", () => {
+	it("忘れていたら 1 日後に出題し、係数を下げる", () => {
 		const next = scheduleNextReview(legacy, false, start);
 		expect(next.intervalDays).toBe(1);
-		expect(next.reps).toBe(0);
-		expect(next.lapses).toBe(3);
 	});
 });
 

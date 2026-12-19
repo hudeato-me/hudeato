@@ -37,8 +37,6 @@ review_state
   next_review_at timestamp_ms  (nullable)  // 次回出題日
   interval_days  integer       default 0   // 現在の間隔
   ease_factor    real          default 2.5 // 難易度係数（SM-2系）
-  reps           integer       default 0   // 連続正解回数
-  lapses         integer       default 0   // 忘却回数
   created_at / updated_at
 
 // 新規: レビュー履歴（正誤・モード別の記録、分析と忘却曲線の入力）

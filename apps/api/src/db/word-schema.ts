@@ -142,10 +142,6 @@ export const reviewState = sqliteTable("review_state", {
   intervalDays: integer("interval_days").default(0).notNull(),
   // 難易度係数（SM-2系）
   easeFactor: real("ease_factor").default(2.5).notNull(),
-  // 連続正解回数
-  reps: integer("reps").default(0).notNull(),
-  // 忘却回数
-  lapses: integer("lapses").default(0).notNull(),
   // 最後に「覚えていた」と答えた時刻。その後に忘れたら null に戻す。
   // 出題順で「さっき正解したばかりの意味」を後ろへ回す判定に使う。
   rememberedAt: integer("remembered_at", { mode: "timestamp_ms" }),

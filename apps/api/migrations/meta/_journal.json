@@ -57,6 +57,13 @@
       "when": 1797672195297,
       "tag": "0007_review_state_remembered_at",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797683625130,
+      "tag": "0008_drop_review_state_reps_lapses",
+      "breakpoints": true
     }
   ]
 }

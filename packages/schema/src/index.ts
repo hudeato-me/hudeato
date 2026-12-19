@@ -72,8 +72,6 @@ export type StudyReviewRequest = z.infer<typeof StudyReviewRequestSchema>;
 // review_state の公開表現（レビュー後の最新状態）。meaning 単位。
 export const ReviewStateSchema = z.object({
 	meaningId: z.string(),
-	reps: z.number().int().nonnegative(),
-	lapses: z.number().int().nonnegative(),
 	intervalDays: z.number().int().nonnegative(),
 	easeFactor: z.number(),
 	nextReviewAt: z.number().nullable(),

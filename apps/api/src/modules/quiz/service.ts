@@ -225,8 +225,6 @@ export const recordQuizAnswer = async (
 	return {
 		reviewState: {
 			meaningId: reviewState.meaningId,
-			reps: reviewState.reps,
-			lapses: reviewState.lapses,
 			intervalDays: reviewState.intervalDays,
 			easeFactor: reviewState.easeFactor,
 			nextReviewAt: reviewState.nextReviewAt

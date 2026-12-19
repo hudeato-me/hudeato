@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useMemo, useState, useCallback } from 'react';
 import { useWord, useWordSets, useCreateWord, useUpdateWord, useCompleteWord } from '~/hooks/use-words';
-import { useWordEntryForm } from '~/hooks/word-entry/useWordEntryForm';
+import { createEmptyMeaning, toMeaningsPayload, useWordEntryForm } from '~/hooks/word-entry/useWordEntryForm';
 import { useWordAutoSave } from '~/hooks/word-entry/useWordAutoSave';
 import { useSwipeToClose } from '~/hooks/word-entry/useSwipeToClose';
 import { usePullToDelete } from '~/hooks/word-entry/usePullToDelete';
@@ -311,8 +311,8 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
         if (serverCompletionStatus === 'done' && existingData?.data) {
             const serverMeanings = existingData.data.meanings ?? [];
             setMeanings((prevMeanings) => {
-                const merged = prevMeanings.map((m, idx) => {
-                    const sm = serverMeanings[idx];
+                const merged = prevMeanings.map((m) => {
+                    const sm = serverMeanings.find((server) => server.id === m.id);
                     if (!sm) return m;
                     return {
                         ...m,
@@ -326,10 +326,11 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                     };
                 });
                 // AIが語義を追加した場合はフォームにも追加する
-                for (let i = prevMeanings.length; i < serverMeanings.length; i++) {
-                    const sm = serverMeanings[i];
+                const formIds = new Set(prevMeanings.map((m) => m.id));
+                for (const sm of serverMeanings) {
+                    if (formIds.has(sm.id) || merged.length >= 5) continue;
                     merged.push({
-                        id: Date.now() + i,
+                        id: sm.id,
                         meaning: sm.meaning ?? '',
                         partOfSpeech: sm.partOfSpeech ?? '',
                         phonetic: sm.phonetic ?? '',
@@ -346,17 +347,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                     text: word,
                     locationLabel: locationLabel || null,
                     imageKey: imageKey,
-                    meanings: merged.map((m, idx) => ({
-                        meaning: m.meaning || '意味なし',
-                        partOfSpeech: m.partOfSpeech || null,
-                        phonetic: m.phonetic || null,
-                        example: m.example || null,
-                        collocation: m.collocation || null,
-                        synonym: m.synonym || null,
-                        etymology: m.etymology || null,
-                        source: m.source || null,
-                        slot: idx + 1,
-                    })),
+                    meanings: toMeaningsPayload(merged),
                 });
                 return merged;
             });
@@ -385,61 +376,37 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
             setWord(data.text);
             setLocationLabel(data.locationLabel ?? '');
             setImageKey(data.imageKey ?? null);
-            // 意味の配列をセットする
-            if (data.meanings && data.meanings.length > 0) {
-                setMeanings(
-                    data.meanings.map((m: any, idx: number) => ({
-                        id: Date.now() + idx,
-                        meaning: m.meaning ?? '',
-                        partOfSpeech: m.partOfSpeech ?? '',
-                        phonetic: m.phonetic ?? '',
-                        example: m.example ?? '',
-                        collocation: m.collocation ?? '',
-                        synonym: m.synonym ?? '',
-                        etymology: m.etymology ?? '',
-                        source: m.source ?? '',
-                    }))
-                );
-            }
+            // 意味の配列をセットする（IDはサーバのものを引き継ぐ）
+            const initialMeanings = data.meanings.length > 0
+                ? data.meanings.map((m) => ({
+                    id: m.id,
+                    meaning: m.meaning ?? '',
+                    partOfSpeech: m.partOfSpeech ?? '',
+                    phonetic: m.phonetic ?? '',
+                    example: m.example ?? '',
+                    collocation: m.collocation ?? '',
+                    synonym: m.synonym ?? '',
+                    etymology: m.etymology ?? '',
+                    source: m.source ?? '',
+                }))
+                : [createEmptyMeaning()];
+            setMeanings(initialMeanings);
             // 自動保存を機能させるためにドロワーを開いた初期状態をlastSavedDataとして保存
             const initPayload = {
                 text: data.text,
                 locationLabel: data.locationLabel ?? null,
                 imageKey: data.imageKey ?? null,
-                meanings: data.meanings && data.meanings.length > 0
-                    ? data.meanings.map((m: any, idx: number) => ({
-                        meaning: m.meaning || '意味なし',
-                        partOfSpeech: m.partOfSpeech || null,
-                        phonetic: m.phonetic || null,
-                        example: m.example || null,
-                        collocation: m.collocation || null,
-                        synonym: m.synonym || null,
-                        etymology: m.etymology || null,
-                        source: m.source || null,
-                        slot: idx + 1,
-                    }))
-                    : [{ meaning: '意味なし', partOfSpeech: null, phonetic: null, example: null, collocation: null, synonym: null, etymology: null, source: null, slot: 1 }]
+                meanings: toMeaningsPayload(initialMeanings),
             };
             // 既存データの初期文字列としてRefに保持→自動保存でdiffを見るための比較用
             lastSavedData.current = JSON.stringify(initPayload);
             // 新しい単語を作成する場合
         } else if (!effectiveWordId && isOpen && !createdWordId) {
             // 新規作成用にリセット（かつ、内部で作成された直後でない場合）
-            let initialMeaning = {
-                id: Date.now(),
-                meaning: '',
-                partOfSpeech: '',
-                phonetic: '',
-                example: '',
-                collocation: '',
-                synonym: '',
-                etymology: '',
-                source: '',
-            };
             setWord('');
             setLocationLabel('');
             setImageKey(null);
-            setMeanings([initialMeaning]);
+            setMeanings([createEmptyMeaning()]);
             setActiveTab(0);
         }
     }, [effectiveWordId, existingData, isOpen, createdWordId]);

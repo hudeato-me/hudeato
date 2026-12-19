@@ -104,6 +104,7 @@ export const createWord = async (
 	wordSetId: string,
 	data: { text: string; locationLabel?: string | null; imageKey?: string | null },
 	meanings: Array<{
+		id?: string;
 		meaning: string;
 		partOfSpeech?: string | null;
 		phonetic?: string | null;
@@ -117,7 +118,7 @@ export const createWord = async (
 	options?: { completionStatus?: CompletionStatus }
 ) => {
 	const wordId = crypto.randomUUID();
-	const meaningsWithId = meanings.map((m) => ({ ...m, id: crypto.randomUUID() }));
+	const meaningsWithId = meanings.map((m) => ({ ...m, id: m.id ?? crypto.randomUUID() }));
 	await insertWord(db, userId, wordSetId, wordId, data, meaningsWithId, options?.completionStatus);
 	return { id: wordId };
 };
@@ -130,6 +131,7 @@ export const updateWord = async (
 	wordId: string,
 	data: { text: string; locationLabel?: string | null; imageKey?: string | null },
 	meanings: Array<{
+		id?: string;
 		meaning: string;
 		partOfSpeech?: string | null;
 		phonetic?: string | null;
@@ -141,8 +143,8 @@ export const updateWord = async (
 		slot: number;
 	}>
 ) => {
-	// id は新しく増えた slot にだけ使われる（既存の slot は ID を保ったまま更新される）
-	const meaningsWithId = meanings.map((m) => ({ ...m, id: crypto.randomUUID() }));
+	// id が既存の意味と一致すれば更新、一致しなければ新しい意味として追加される
+	const meaningsWithId = meanings.map((m) => ({ ...m, id: m.id ?? crypto.randomUUID() }));
 	// 対象の言葉が見つからなければ false
 	return updateWordData(db, userId, wordSetId, wordId, data, meaningsWithId);
 };

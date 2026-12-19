@@ -8,6 +8,7 @@ import { WordEntryDrawer } from '~/components/WordEntryDrawer'
 import {
     useCardDeck,
     useInvalidateAfterCards,
+    useIsSwipePending,
     useRefetchCard,
     useSwipeCard,
 } from '~/hooks/use-cards'
@@ -46,11 +47,17 @@ function CardsPage() {
     // 裏面から開く編集ドロワー
     const [editingWordId, setEditingWordId] = useState<string | null>(null)
 
+    const isSwipePending = useIsSwipePending()
     const {
         data: deckData,
         isFetching,
         isError,
-    } = useCardDeck(selectedWordSetId ?? '', scope, isDeckRequested && !!selectedWordSetId)
+    } = useCardDeck(
+        selectedWordSetId ?? '',
+        scope,
+        // 直前のスワイプがまだ送信中なら、記録が済むまで取得を待つ
+        isDeckRequested && !isSwipePending && !!selectedWordSetId,
+    )
     const { mutate: swipeCard } = useSwipeCard(selectedWordSetId ?? '', scope)
     const refetchCard = useRefetchCard(selectedWordSetId ?? '', scope)
 
@@ -62,8 +69,10 @@ function CardsPage() {
     }, [phase, setImmersive])
 
     // デッキが届いたら学習を開始する。0件なら開始画面のまま丁寧な空状態を出す。
+    // 前回のデッキがキャッシュに残っていても、取り直しが終わるまでは始めない
+    // （残っていたデッキで始めると、覚えた言葉がまた出てしまう）。
     useEffect(() => {
-        if (!isDeckRequested || !deckData) return
+        if (!isDeckRequested || !deckData || isFetching || isSwipePending) return
         setIsDeckRequested(false)
 
         if (deckData.cards.length === 0) {
@@ -72,9 +81,9 @@ function CardsPage() {
             return
         }
         startSession(deckData.cards)
-        // deckData の到着だけをトリガーにする
+        // 取り直したデッキの到着だけをトリガーにする
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [deckData, isDeckRequested])
+    }, [deckData, isDeckRequested, isFetching, isSwipePending])
 
     const startSession = (cards: Card[]) => {
         setDeck(cards)

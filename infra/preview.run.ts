@@ -18,8 +18,10 @@ import {
 } from "./src/constants.ts";
 import { prepareApiMigrations } from "./src/migrations.ts";
 
-// Workers の互換日付とフラグ。ローカル開発の apps/api/wrangler.toml と揃える。
-const apiCompatibility = { date: "2024-04-01", flags: ["nodejs_compat"] };
+// Workers の互換日付とフラグ。日付はローカル開発の apps/api/wrangler.toml と揃える。
+// Alchemy のバンドラ（新しい unenv）はネイティブの `process` を前提にするため、
+// この古い日付では nodejs_compat_v2 を明示しないと起動時に落ちる（wrangler の古い unenv は不要）。
+const apiCompatibility = { date: "2024-04-01", flags: ["nodejs_compat", "nodejs_compat_v2"] };
 
 // 任意の secret。未設定なら空文字を渡す（API 側は空なら機能を無効にする）。
 const optionalSecret = (name: string) =>

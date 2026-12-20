@@ -17,6 +17,9 @@ export function useSwipeToClose({ handleClose }: UseSwipeToCloseProps) {
 
     // ドロワー上部のつまみをつかんだ時に発火する処理
     const handlePointerDown = (e: React.PointerEvent) => {
+        // ヘッダー内のボタンから始まった操作はドラッグにしない。
+        // ここでキャプチャすると click の宛先がヘッダーに移り、ボタンが押せなくなる。
+        if ((e.target as Element).closest('button, a, input, textarea, select')) return;
         // キャプチャすることで、要素外まで指がずれてもドラッグされる
         e.currentTarget.setPointerCapture(e.pointerId);
         startY.current = e.clientY;

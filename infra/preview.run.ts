@@ -131,7 +131,8 @@ export default Alchemy.Stack(
 
 		// --- PR コメント ----------------------------------------------------
 		// 同じコメントを push のたびに書き換え、PR が閉じたら消す。
-		const commitSha = process.env.GITHUB_SHA?.slice(0, 7) ?? "local";
+		// GITHUB_SHA は pull_request イベントだと PR のマージコミットになるので、head の SHA を CI から渡す。
+		const commitSha = process.env.PREVIEW_COMMIT_SHA?.slice(0, 7) ?? "local";
 		yield* GitHub.Comment("PreviewComment", {
 			owner: githubOwner,
 			repository: githubRepository,

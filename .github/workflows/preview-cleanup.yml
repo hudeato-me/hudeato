@@ -45,23 +45,26 @@ jobs:
       # 古い実行の再実行で、開き直した PR のプレビューを消さないようにする
       - name: Check the PR is still closed
         id: pr
-        run: echo "state=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state)" >> "$GITHUB_OUTPUT"
+        # 取得に失敗したら step ごと失敗させる（状態不明のまま進めない）
+        run: |
+          state=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+          echo "state=$state" >> "$GITHUB_OUTPUT"
       # PR の head ではなく base ブランチ（信頼できるコード）を使う
       - uses: actions/checkout@v4
-        if: steps.pr.outputs.state != 'OPEN'
+        if: steps.pr.outputs.state == 'CLOSED' || steps.pr.outputs.state == 'MERGED'
         with:
           ref: ${{ github.event.pull_request.base.ref }}
           persist-credentials: false
       - uses: pnpm/action-setup@v4
-        if: steps.pr.outputs.state != 'OPEN'
+        if: steps.pr.outputs.state == 'CLOSED' || steps.pr.outputs.state == 'MERGED'
       - uses: actions/setup-node@v4
-        if: steps.pr.outputs.state != 'OPEN'
+        if: steps.pr.outputs.state == 'CLOSED' || steps.pr.outputs.state == 'MERGED'
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-        if: steps.pr.outputs.state != 'OPEN'
+        if: steps.pr.outputs.state == 'CLOSED' || steps.pr.outputs.state == 'MERGED'
       - name: Destroy
-        if: steps.pr.outputs.state != 'OPEN'
+        if: steps.pr.outputs.state == 'CLOSED' || steps.pr.outputs.state == 'MERGED'
         working-directory: infra
         run: pnpm exec alchemy destroy preview.run.ts --stage "$ALCHEMY_STAGE" --yes --no-input

@@ -47,7 +47,10 @@ jobs:
       # 古い実行の再実行で、閉じた PR のプレビューを作り直さないようにする
       - name: Check the PR is still open
         id: pr
-        run: echo "state=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state)" >> "$GITHUB_OUTPUT"
+        # 取得に失敗したら step ごと失敗させる（状態不明のまま進めない）
+        run: |
+          state=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+          echo "state=$state" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.pr.outputs.state == 'OPEN'
       - uses: pnpm/action-setup@v4

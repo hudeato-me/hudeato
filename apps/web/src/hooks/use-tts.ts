@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { client } from '~/lib/api-client'
-import type { QuizDirection } from '~/types'
 
-// Google Cloud TTS の言語パラメータ。将来、単語の言語自動判定に差し替える予定だが
-// (issue #90)、API の lang パラメータ設計自体はそのまま流用できる形にしておく。
+// Google Cloud TTS の言語パラメータ（当面は日・英の2言語）。
 export type TtsLang = 'en' | 'ja'
 
-// クイズの出題方向 → 読み上げ言語（wordToMeaning=プロンプトが英単語→en / meaningToWord=プロンプトが日本語の意味→ja）
-export const ttsLangForDirection = (direction: QuizDirection): TtsLang =>
-    direction === 'wordToMeaning' ? 'en' : 'ja'
+// ひらがな・カタカナ（半角含む）・漢字・々〆。1文字でも含めば日本語として読む。
+const JAPANESE_CHAR_PATTERN = /[\u3005\u3006\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff66-\uff9f]/
+
+// 読み上げるテキストの文字から言語を決める。
+// 出題方向では決めない（日本語の言葉を集めたセットでは、言葉の側も日本語になるため）。
+export const detectTtsLang = (text: string): TtsLang =>
+    JAPANESE_CHAR_PATTERN.test(text) ? 'ja' : 'en'
 
 // ===========================================================================
 // 音声トグル（学習機能全体で1つの状態。クイズ・カードで共有する）
@@ -77,9 +79,10 @@ export function useTtsPlayer() {
         audio.currentTime = 0
     }, [])
 
-    const play = useCallback(async (text: string, lang: TtsLang) => {
+    const play = useCallback(async (text: string) => {
         const trimmed = text.trim()
         if (!trimmed) return
+        const lang = detectTtsLang(trimmed)
 
         try {
             const cacheKey = `${lang}:${trimmed}`

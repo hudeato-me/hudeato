@@ -7,7 +7,7 @@ import {
 } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { BsX } from 'react-icons/bs'
-import { useCardAudioEnabled, ttsLangForCardFace } from '~/hooks/cards/use-card-audio'
+import { useCardAudioEnabled } from '~/hooks/cards/use-card-audio'
 import { useTtsPlayer } from '~/hooks/use-tts'
 import { haptic } from '~/lib/haptic'
 import type { Card, CardDirection } from '~/types'
@@ -169,7 +169,7 @@ function SwipeableCard({
     card: Card
     direction: CardDirection
     disabled: boolean
-    play: (text: string, lang: 'en' | 'ja') => Promise<void>
+    play: (text: string) => Promise<void>
     stop: () => void
     onEvaluate: (remembered: boolean) => void
     onEdit: () => void
@@ -187,7 +187,7 @@ function SwipeableCard({
             stop()
         } else {
             const face = flipped ? 'back' : 'front'
-            void play(speechTextOf(card, direction, face), ttsLangForCardFace(direction, face))
+            void play(speechTextOf(card, direction, face))
         }
         toggleAudio()
     }
@@ -215,7 +215,7 @@ function SwipeableCard({
     useEffect(() => {
         if (!audioEnabled) return
         const timer = setTimeout(() => {
-            void play(speechTextOf(card, direction, 'front'), ttsLangForCardFace(direction, 'front'))
+            void play(speechTextOf(card, direction, 'front'))
         }, FRONT_AUDIO_DELAY_MS)
         return () => clearTimeout(timer)
         // card/direction ごとに remount されるため、マウント時の1回でよい
@@ -225,7 +225,7 @@ function SwipeableCard({
     // 裏面: 反転した瞬間に再生する（遅延なし）
     useEffect(() => {
         if (!flipped || !audioEnabled) return
-        void play(speechTextOf(card, direction, 'back'), ttsLangForCardFace(direction, 'back'))
+        void play(speechTextOf(card, direction, 'back'))
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [flipped])
 

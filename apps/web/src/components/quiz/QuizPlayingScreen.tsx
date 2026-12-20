@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useAnimate } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BsVolumeMute, BsVolumeUp, BsX } from 'react-icons/bs'
-import { ttsLangForDirection, useTtsPlayer, useVoiceEnabled, type TtsLang } from '~/hooks/use-tts'
+import { useTtsPlayer, useVoiceEnabled } from '~/hooks/use-tts'
 import { haptic } from '~/lib/haptic'
 import { playQuizAnswerSound } from '~/lib/quiz-sound'
 import type { QuizDirection, QuizQuestion, QuizSessionItem, QuizTimeLimit } from '~/types'
@@ -108,7 +108,7 @@ function QuizQuestionCard({
     direction: QuizDirection
     voiceEnabled: boolean
     onToggleVoice: () => void
-    play: (text: string, lang: TtsLang) => void
+    play: (text: string) => void
     stop: () => void
     onAnswer: (item: QuizSessionItem) => void
 }) {
@@ -118,13 +118,12 @@ function QuizQuestionCard({
     const [skipped, setSkipped] = useState(false)
     const [locked, setLocked] = useState(false)
     const [scope, animate] = useAnimate<HTMLDivElement>()
-    const ttsLang = ttsLangForDirection(direction)
 
     // 音声トグルONなら問題表示と同時に自動再生する。回答後のフィードバック表示中は
     // 止めず、次の問題への遷移・アンマウント時（「やめる」等）に必ず止める。
     useEffect(() => {
         if (!voiceEnabled) return
-        play(question.prompt, ttsLang)
+        play(question.prompt)
         return () => stop()
         // question(=key)ごとにQuizQuestionCard自体がremountされるため、voiceEnabledの
         // 変化にだけ反応させればよい（下のタイマーeffectと同じ理由でquestion/play/stopは

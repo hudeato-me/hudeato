@@ -16,6 +16,7 @@ import {
 	previewTursoGroup,
 	repoRoot,
 } from "./src/constants.ts";
+import { prepareApiMigrations } from "./src/migrations.ts";
 
 // Workers の互換日付とフラグ。ローカル開発の apps/api/wrangler.toml と揃える。
 const apiCompatibility = { date: "2024-04-01", flags: ["nodejs_compat"] };
@@ -42,7 +43,7 @@ export default Alchemy.Stack(
 		// 本番のデータは使わない。空の DB を作り、apps/api のマイグレーションだけを流す。
 		const database = yield* Turso.Database("Database", {
 			group: previewTursoGroup,
-			migrations: path.join(repoRoot, "apps/api/migrations"),
+			migrations: prepareApiMigrations(),
 		});
 		const databaseToken = yield* Turso.DatabaseToken("DatabaseToken", {
 			database: database.name,

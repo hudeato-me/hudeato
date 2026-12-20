@@ -36,8 +36,12 @@ env:
 jobs:
   deploy:
     name: deploy preview
-    # fork からの PR には secret を渡さない（プレビューも作らない）
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # fork からの PR には secret を渡さない（プレビューも作らない）。
+    # 作成者がメンテナー以外（bot など）の PR でもプレビューは作らない。
+    # 一覧を変えるときは preview-cleanup.yml も合わせて変える。
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["syuya2036", "ssk-yt", "hudeato-me"]'), github.event.pull_request.user.login)
     runs-on: ubuntu-latest
     steps:
       # 古い実行の再実行で、閉じた PR のプレビューを作り直さないようにする

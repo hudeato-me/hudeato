@@ -35,8 +35,11 @@ env:
 jobs:
   destroy:
     name: destroy preview
-    # fork からの PR はプレビューを作っていないので何もしない
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # プレビューを作っていない PR（fork・メンテナー以外が作成）では何もしない。
+    # 一覧は preview.yml と揃える。
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["syuya2036", "ssk-yt", "hudeato-me"]'), github.event.pull_request.user.login)
     runs-on: ubuntu-latest
     steps:
       # 古い実行の再実行で、開き直した PR のプレビューを消さないようにする

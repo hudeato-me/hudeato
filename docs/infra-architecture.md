@@ -77,4 +77,5 @@ graph LR
 - Web と API は同一オリジン（Web が `/api/*` を API に中継）なので CORS・Cookie の問題が起きない。
 - DB は空の状態から `apps/api/migrations` を流して作る。本番・dev のデータは入らない。
 - 共有リソース（Turso の `preview` group、Access の GitHub IdP）は `infra/shared.run.ts` で管理し、`pnpm --filter infra deploy:shared` で手元から反映する。
+- CI に渡す Turso トークンは `preview` group だけを操作できる group-scoped token（DB の作成・削除・設定・接続トークン発行のみ）。PR のコードから dev DB には届かない。group 自体の作成・変更は shared スタックを手元から反映するときに組織のトークンで行う。
 - 状態は Cloudflare 上の Alchemy state store（`alchemy-state-store` Worker + Secrets Store）に保存される。

@@ -16,10 +16,12 @@ export default Alchemy.Stack(
 	},
 	Effect.gen(function* () {
 		// PR ごとの DB を作る group。東京リージョンに置き、API(Workers) との往復を短くする。
+		// group の削除保護を有効にすると中の DB も消せず、PR を閉じたときの削除が失敗するので無効にする。
+		// CI のトークンはこの group だけに絞った group-scoped token で、group 自体は消せない。
 		const tursoGroup = yield* Turso.Group("PreviewGroup", {
 			name: previewTursoGroup,
 			location: "aws-ap-northeast-1",
-			deleteProtection: true,
+			deleteProtection: false,
 		});
 
 		// Access で GitHub アカウントによるログインを使うための IdP。

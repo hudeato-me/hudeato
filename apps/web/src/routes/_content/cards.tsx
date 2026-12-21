@@ -48,6 +48,8 @@ function CardsPage() {
     const [totalCount, setTotalCount] = useState(0)
     const [isLoadingMore, setIsLoadingMore] = useState(false)
     const [hasLoadMoreError, setHasLoadMoreError] = useState(false)
+    // 続きが届いた回数。届いた続きが0枚でも次の先読みを判定し直すために数える
+    const [loadedPageCount, setLoadedPageCount] = useState(0)
     // デッキ全体の出題順（開始時に固定）と、そのうち中身を取りに行った件数
     const deckWordIdsRef = useRef<string[]>([])
     const requestedCountRef = useRef(0)
@@ -132,6 +134,7 @@ function CardsPage() {
             const cards = await fetchCardsByIds(selectedWordSetId, wordIds)
             if (session !== sessionRef.current) return
             setDeck((previous) => [...previous, ...cards])
+            setLoadedPageCount((count) => count + 1)
             // カードにならなかった単語（意味が空になった・消えた）は全体の枚数から引く
             setTotalCount((count) => count - (wordIds.length - cards.length))
         } catch (error) {
@@ -152,9 +155,11 @@ function CardsPage() {
         if (requestedCountRef.current >= deckWordIdsRef.current.length) return
         if (deck.length - currentIndex > PREFETCH_REMAINING) return
         void loadMoreCards()
-        // カードを進めたとき・続きが届いたときだけ判定する
+        // カードを進めたとき・続きが届いたときだけ判定する。
+        // 届いた続きが0枚（その間に言葉が消えた等）でもまだ先があれば次を取りに行けるよう、
+        // 枚数ではなく届いた回数で見る。
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [phase, currentIndex, deck.length])
+    }, [phase, currentIndex, loadedPageCount])
 
     // 続きを待っている間に全体の枚数が減り、もうめくるカードが無いと分かった場合は終える
     useEffect(() => {

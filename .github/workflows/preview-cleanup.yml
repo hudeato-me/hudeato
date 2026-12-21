@@ -1,0 +1,70 @@
+name: Preview cleanup
+
+# PR が閉じたら（マージ含む）プレビュー環境（stage `pr-<番号>`）を丸ごと削除する。
+# pull_request イベントはコンフリクト中の PR では発火しないため、pull_request_target を使う。
+# pull_request_target は secret を持つので、PR のコードは一切実行しない（base ブランチのコードで destroy する）。
+on:
+  pull_request_target:
+    types: [closed]
+
+# 同じ PR の作成・削除は直列にする（preview.yml と同じ group）。
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # プレビュー URL のコメントを消すため
+  pull-requests: write
+  issues: write
+
+env:
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+  ALCHEMY_STAGE: pr-${{ github.event.pull_request.number }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  TURSO_ORGANIZATION: ${{ vars.TURSO_ORGANIZATION }}
+  TURSO_API_TOKEN: ${{ secrets.TURSO_API_TOKEN }}
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  PREVIEW_ALLOWED_EMAILS: ${{ secrets.PREVIEW_ALLOWED_EMAILS }}
+  PREVIEW_UPSTASH_REDIS_REST_URL: ${{ secrets.PREVIEW_UPSTASH_REDIS_REST_URL }}
+  PREVIEW_UPSTASH_REDIS_REST_TOKEN: ${{ secrets.PREVIEW_UPSTASH_REDIS_REST_TOKEN }}
+  PREVIEW_GOOGLE_TTS_API_KEY: ${{ secrets.PREVIEW_GOOGLE_TTS_API_KEY }}
+
+jobs:
+  destroy:
+    name: destroy preview
+    # プレビューを作っていない PR（fork・メンテナー以外が作成）では何もしない。
+    # 一覧は preview.yml と揃える。
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["syuya2036", "ssk-yt", "hudeato-me"]'), github.event.pull_request.user.login)
+    runs-on: ubuntu-latest
+    steps:
+      # 古い実行の再実行で、開き直した PR のプレビューを消さないようにする
+      - name: Check the PR is still closed
+        id: pr
+        # 取得に失敗したら step ごと失敗させる（状態不明のまま進めない）
+        run: |
+          state=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+      # PR の head ではなく base ブランチ（信頼できるコード）を使う
+      - uses: actions/checkout@v4
+        if: steps.pr.outputs.state == 'CLOSED' || steps.pr.outputs.state == 'MERGED'
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        if: steps.pr.outputs.state == 'CLOSED' || steps.pr.outputs.state == 'MERGED'
+      - uses: actions/setup-node@v4
+        if: steps.pr.outputs.state == 'CLOSED' || steps.pr.outputs.state == 'MERGED'
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.pr.outputs.state == 'CLOSED' || steps.pr.outputs.state == 'MERGED'
+      - name: Destroy
+        if: steps.pr.outputs.state == 'CLOSED' || steps.pr.outputs.state == 'MERGED'
+        working-directory: infra
+        run: pnpm exec alchemy destroy preview.run.ts --stage "$ALCHEMY_STAGE" --yes --no-input

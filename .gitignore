@@ -38,3 +38,6 @@ bash.exe.stackdump
 
 # ローカルの dev サーバログ
 *.log
+
+# alchemy（ローカルの状態・ビルド成果物）
+.alchemy

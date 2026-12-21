@@ -1,0 +1,68 @@
+name: Preview
+
+# PR ごとのプレビュー環境（infra/preview.run.ts）を作成・更新し、URL を PR にコメントする。
+# 削除は preview-cleanup.yml（PR が閉じたとき）が行う。
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# 同じ PR の作成・削除は直列にする（preview-cleanup.yml と同じ group）。
+# デプロイ途中で取り消すと状態が中途半端に残るため cancel はしない。
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # プレビュー URL のコメントを書き込むため
+  pull-requests: write
+  issues: write
+
+env:
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+  ALCHEMY_STAGE: pr-${{ github.event.pull_request.number }}
+  PREVIEW_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  TURSO_ORGANIZATION: ${{ vars.TURSO_ORGANIZATION }}
+  TURSO_API_TOKEN: ${{ secrets.TURSO_API_TOKEN }}
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  PREVIEW_ALLOWED_EMAILS: ${{ secrets.PREVIEW_ALLOWED_EMAILS }}
+  PREVIEW_UPSTASH_REDIS_REST_URL: ${{ secrets.PREVIEW_UPSTASH_REDIS_REST_URL }}
+  PREVIEW_UPSTASH_REDIS_REST_TOKEN: ${{ secrets.PREVIEW_UPSTASH_REDIS_REST_TOKEN }}
+  PREVIEW_GOOGLE_TTS_API_KEY: ${{ secrets.PREVIEW_GOOGLE_TTS_API_KEY }}
+
+jobs:
+  deploy:
+    name: deploy preview
+    # fork からの PR には secret を渡さない（プレビューも作らない）。
+    # 作成者がメンテナー以外（bot など）の PR でもプレビューは作らない。
+    # 一覧を変えるときは preview-cleanup.yml も合わせて変える。
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["syuya2036", "ssk-yt", "hudeato-me"]'), github.event.pull_request.user.login)
+    runs-on: ubuntu-latest
+    steps:
+      # 古い実行の再実行で、閉じた PR のプレビューを作り直さないようにする
+      - name: Check the PR is still open
+        id: pr
+        # 取得に失敗したら step ごと失敗させる（状態不明のまま進めない）
+        run: |
+          state=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.pr.outputs.state == 'OPEN'
+      - uses: pnpm/action-setup@v4
+        if: steps.pr.outputs.state == 'OPEN'
+      - uses: actions/setup-node@v4
+        if: steps.pr.outputs.state == 'OPEN'
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.pr.outputs.state == 'OPEN'
+      - name: Deploy
+        if: steps.pr.outputs.state == 'OPEN'
+        working-directory: infra
+        run: pnpm exec alchemy deploy preview.run.ts --stage "$ALCHEMY_STAGE" --yes --no-input

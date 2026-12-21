@@ -5,6 +5,9 @@ import type { AiClient } from "../modules/ai/workers-ai";
 export type Bindings = {
 	TURSO_DATABASE_URL: string;
 	TURSO_AUTH_TOKEN: string;
+	// better-auth のセッション署名鍵。プレビュー環境では infra が生成して渡す。
+	// ローカル開発では未設定でもよく、その場合 better-auth が環境変数から読む。
+	BETTER_AUTH_SECRET?: string;
 	POLAR_ACCESS_TOKEN: string;
 	UPSTASH_REDIS_REST_URL: string;
 	UPSTASH_REDIS_REST_TOKEN: string;

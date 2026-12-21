@@ -210,6 +210,8 @@ function QuizQuestionCard({
             // backgroundColor だけ times を上書きし、残り30%(times: 0.7〜1)の間だけ
             // black/20→red に遷移させる（width と times を共有すると、backgroundColor に
             // 合わせて width の減少も残り30%まで足止めされてしまうため個別に指定する）。
+            // 個別指定は全体の duration / ease を引き継がないので、ここにも同じ値を書く
+            // （書かないと既定の短い時間で赤まで進み、出題直後から赤くなる）。
             barControlsRef.current = animate(
                 scope.current,
                 {
@@ -219,7 +221,11 @@ function QuizQuestionCard({
                 {
                     duration: timeLimitSeconds,
                     ease: 'linear',
-                    backgroundColor: { times: [0, 1 - TIMER_DANGER_RATIO, 1] },
+                    backgroundColor: {
+                        duration: timeLimitSeconds,
+                        ease: 'linear',
+                        times: [0, 1 - TIMER_DANGER_RATIO, 1],
+                    },
                 },
             )
         }

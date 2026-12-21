@@ -2,14 +2,19 @@ name: Preview
 
 # PR ごとのプレビュー環境（infra/preview.run.ts）を作成・更新し、URL を PR にコメントする。
 # 削除は preview-cleanup.yml（PR が閉じたとき）が行う。
+# マージ先の変更（edited）でも動かす。プレビューのワークフローを持たないブランチへ向けて作った PR を
+# main へ付け替えたとき、push や開き直しをしなくてもプレビューを作るため。
+# タイトル・本文の編集でも edited は来るが、それは concurrency と最初の step で無視する。
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
 
 # 同じ PR の作成・削除は直列にする（preview-cleanup.yml と同じ group）。
 # デプロイ途中で取り消すと状態が中途半端に残るため cancel はしない。
+# 待機中の実行は同じ group の新しい実行に置き換えられるので、タイトル・本文の編集は別 group に逃がし、
+# 待機中のデプロイや削除を消さないようにする。
 concurrency:
-  group: preview-${{ github.event.pull_request.number }}
+  group: preview-${{ github.event.pull_request.number }}${{ github.event.action == 'edited' && !github.event.changes.base && '-ignored-edit' || '' }}
   cancel-in-progress: false
 
 permissions:
@@ -44,25 +49,39 @@ jobs:
       contains(fromJSON('["syuya2036", "ssk-yt", "hudeato-me"]'), github.event.pull_request.user.login)
     runs-on: ubuntu-latest
     steps:
-      # 古い実行の再実行で、閉じた PR のプレビューを作り直さないようにする
-      - name: Check the PR is still open
+      # - タイトル・本文の編集では何もしない。job の if で skip にすると、同じコミットの
+      #   「deploy preview」チェックが success から skipped に置き換わって見えるため、step で止める。
+      # - 古い実行の再実行で、閉じた PR のプレビューを作り直さないようにする。
+      - name: Decide whether to deploy
         id: pr
-        # 取得に失敗したら step ごと失敗させる（状態不明のまま進めない）
+        env:
+          IS_TEXT_EDIT: ${{ github.event.action == 'edited' && !github.event.changes.base }}
+        # PR 状態の取得に失敗したら step ごと失敗させる（状態不明のまま進めない）
         run: |
+          if [ "$IS_TEXT_EDIT" = "true" ]; then
+            echo "タイトル・本文の編集なのでデプロイしない"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           state=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
-          echo "state=$state" >> "$GITHUB_OUTPUT"
+          if [ "$state" != "OPEN" ]; then
+            echo "PR が $state なのでデプロイしない"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-        if: steps.pr.outputs.state == 'OPEN'
+        if: steps.pr.outputs.deploy == 'true'
       - uses: pnpm/action-setup@v4
-        if: steps.pr.outputs.state == 'OPEN'
+        if: steps.pr.outputs.deploy == 'true'
       - uses: actions/setup-node@v4
-        if: steps.pr.outputs.state == 'OPEN'
+        if: steps.pr.outputs.deploy == 'true'
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-        if: steps.pr.outputs.state == 'OPEN'
+        if: steps.pr.outputs.deploy == 'true'
       - name: Deploy
-        if: steps.pr.outputs.state == 'OPEN'
+        if: steps.pr.outputs.deploy == 'true'
         working-directory: infra
         run: pnpm exec alchemy deploy preview.run.ts --stage "$ALCHEMY_STAGE" --yes --no-input

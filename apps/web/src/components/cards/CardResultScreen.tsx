@@ -1,10 +1,13 @@
 import { motion } from 'motion/react'
 import { BsCheck } from 'react-icons/bs'
+import { haptic } from '~/lib/haptic'
 
 interface CardResultScreenProps {
     totalCount: number
     masteredCount: number
     onRestart: () => void
+    // 開始画面（範囲と枚数を選ぶ画面）へ戻る
+    onBack: () => void
     isLoading: boolean
 }
 
@@ -13,6 +16,7 @@ export function CardResultScreen({
     totalCount,
     masteredCount,
     onRestart,
+    onBack,
     isLoading,
 }: CardResultScreenProps) {
     return (
@@ -35,14 +39,27 @@ export function CardResultScreen({
                 <p className="text-sm text-black/50">覚えた: {masteredCount}枚</p>
             </div>
 
-            <button
-                type="button"
-                disabled={isLoading}
-                onClick={onRestart}
-                className="h-13 px-8 rounded-full bg-black text-white text-[15px] font-medium active:scale-[0.98] transition-transform disabled:opacity-60"
-            >
-                {isLoading ? '準備中...' : 'もう一度'}
-            </button>
+            <div className="flex flex-col items-center gap-2">
+                <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={onRestart}
+                    className="h-13 px-8 rounded-full bg-black text-white text-[15px] font-medium active:scale-[0.98] transition-transform disabled:opacity-60"
+                >
+                    {isLoading ? '準備中...' : 'もう一度'}
+                </button>
+                {/* 終えたあとの出口。クイズ結果の同じボタンと見た目・文言を揃える */}
+                <button
+                    type="button"
+                    onClick={() => {
+                        haptic('light')
+                        onBack()
+                    }}
+                    className="h-12 px-6 rounded-full text-black/45 text-[14px] font-medium active:scale-[0.98] transition-transform"
+                >
+                    開始画面に戻る
+                </button>
+            </div>
         </div>
     )
 }

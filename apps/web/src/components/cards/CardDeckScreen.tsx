@@ -24,7 +24,10 @@ const CONTENT_HIDE_DISTANCE = 10
 const FRONT_AUDIO_DELAY_MS = 300
 
 interface CardDeckScreenProps {
+    // 中身を取得済みのカード（続きはめくっている裏で足されていく）
     cards: Card[]
+    // デッキ全体の枚数（まだ届いていないぶんも含む）。進捗の分母に使う。
+    totalCount: number
     currentIndex: number
     direction: CardDirection
     onDirectionChange: (direction: CardDirection) => void
@@ -43,6 +46,7 @@ interface CardDeckScreenProps {
 // タップ=反転 / 右=知っている / 左=まだ学習中 / 上=編集（上方向の判定を最優先）。
 export function CardDeckScreen({
     cards,
+    totalCount,
     currentIndex,
     direction,
     onDirectionChange,
@@ -67,7 +71,7 @@ export function CardDeckScreen({
                 <motion.div
                     className="h-full bg-black"
                     initial={false}
-                    animate={{ width: `${(completedCount / cards.length) * 100}%` }}
+                    animate={{ width: `${(completedCount / totalCount) * 100}%` }}
                     transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
                 />
             </div>
@@ -145,7 +149,7 @@ export function CardDeckScreen({
                     {unstudiedCount}
                 </div>
                 <span className="text-black/60 font-medium tabular-nums pointer-events-none">
-                    {completedCount} / {cards.length}
+                    {completedCount} / {totalCount}
                 </span>
                 <div className="h-12 w-12 rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center text-emerald-600 tabular-nums">
                     {masteredCount}

@@ -8,7 +8,7 @@ import { QuizSpinner } from './QuizSpinner'
 import type { QuizSessionItem } from '~/types'
 
 // フッターの出し分け。ライブ結果(その場でクイズを終えた直後)は
-// やり直す/次へ の2アクション + クイズをやめる、履歴結果(過去セッションの再表示)は「戻る」のみを出す。
+// やり直す/次へ の2アクション + 開始画面に戻る、履歴結果(過去セッションの再表示)は「戻る」のみを出す。
 type QuizResultFooter =
     | {
           mode: 'live'
@@ -149,7 +149,7 @@ export function QuizResultScreen({ wordSetId, items, footer }: QuizResultScreenP
                         }}
                         className="w-full h-12 rounded-full text-black/45 text-[14px] font-medium active:scale-[0.98] transition-transform"
                     >
-                        クイズをやめる
+                        開始画面に戻る
                     </button>
                 </section>
             ) : (

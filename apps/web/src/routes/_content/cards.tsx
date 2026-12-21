@@ -1,25 +1,30 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CardConfigScreen } from '~/components/cards/CardConfigScreen'
 import { CardDeckScreen } from '~/components/cards/CardDeckScreen'
 import { CardResultScreen } from '~/components/cards/CardResultScreen'
 import { WordEntryDrawer } from '~/components/WordEntryDrawer'
 import {
+    CARD_PAGE_SIZE,
+    fetchCardsByIds,
+    refetchCard,
     useCardDeck,
     useInvalidateAfterCards,
     useIsSwipePending,
-    useRefetchCard,
     useSwipeCard,
 } from '~/hooks/use-cards'
 import { useContentContext } from '~/lib/content-context'
 import { haptic } from '~/lib/haptic'
-import type { Card, CardDirection, CardScope } from '~/types'
+import type { Card, CardDirection, CardScope, CardsResponse } from '~/types'
 
 export const Route = createFileRoute('/_content/cards')({
     ssr: false,
     component: CardsPage,
 })
+
+// 残りがこの枚数を切ったら、続きのカードを先に取りに行く
+const PREFETCH_REMAINING = 20
 
 // 1ルート内ステートマシン（config → playing → result）。URLには載せない（quiz.tsx と同じ流儀）。
 type CardPhase = 'config' | 'playing' | 'result'
@@ -35,9 +40,19 @@ function CardsPage() {
     // 「始める」を押してからデッキを取りに行く（開始画面を開いただけでは取得しない）
     const [isDeckRequested, setIsDeckRequested] = useState(false)
 
-    // 学習中のデッキ。取得結果をこのstateに固定し、楽観更新やキャッシュの
-    // 無効化で手元のカードが入れ替わらないようにする。
+    // 学習中のデッキ（中身を取得済みのぶん）。取得結果をこのstateに固定し、楽観更新や
+    // キャッシュの無効化で手元のカードが入れ替わらないようにする。
+    // セットの言葉は全部めくるが、中身は CARD_PAGE_SIZE 枚ずつ、めくっている裏で足していく。
     const [deck, setDeck] = useState<Card[]>([])
+    // デッキ全体の枚数（まだ中身を取っていないぶんも含む）
+    const [totalCount, setTotalCount] = useState(0)
+    const [isLoadingMore, setIsLoadingMore] = useState(false)
+    const [hasLoadMoreError, setHasLoadMoreError] = useState(false)
+    // デッキ全体の出題順（開始時に固定）と、そのうち中身を取りに行った件数
+    const deckWordIdsRef = useRef<string[]>([])
+    const requestedCountRef = useRef(0)
+    // 開始・終了のたびに進める番号。前のセッションの取得結果を捨てるために使う。
+    const sessionRef = useRef(0)
     const [currentIndex, setCurrentIndex] = useState(0)
     // 評価済みの単語ID。同じ単語を重複してカウントしない（Setで持つ）。
     const [masteredWords, setMasteredWords] = useState<Set<string>>(new Set())
@@ -59,7 +74,6 @@ function CardsPage() {
         isDeckRequested && !isSwipePending && !!selectedWordSetId,
     )
     const { mutate: swipeCard } = useSwipeCard(selectedWordSetId ?? '', scope)
-    const refetchCard = useRefetchCard(selectedWordSetId ?? '', scope)
 
     // playingフェーズの間だけHeader/Footerを退場させる（没入モード）。
     // フェーズが変わった瞬間・アンマウント時には必ずOFFに戻す（クリーンアップ漏れ厳禁）。
@@ -80,17 +94,82 @@ function CardsPage() {
             setPhase('config')
             return
         }
-        startSession(deckData.cards)
+        startSession(deckData)
         // 取り直したデッキの到着だけをトリガーにする
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [deckData, isDeckRequested, isFetching, isSwipePending])
 
-    const startSession = (cards: Card[]) => {
-        setDeck(cards)
+    const startSession = (data: CardsResponse) => {
+        sessionRef.current += 1
+        deckWordIdsRef.current = data.wordIds
+        // 最初の応答に中身が入っているのは先頭 CARD_PAGE_SIZE 件ぶん
+        const requested = Math.min(CARD_PAGE_SIZE, data.wordIds.length)
+        requestedCountRef.current = requested
+        // 先頭ぶんのうちカードにならなかったものは、全体の枚数から引く
+        setTotalCount(data.wordIds.length - (requested - data.cards.length))
+        setIsLoadingMore(false)
+        setHasLoadMoreError(false)
+        setDeck(data.cards)
         setCurrentIndex(0)
         setMasteredWords(new Set())
         setUnstudiedWords(new Set())
         setPhase('playing')
+    }
+
+    // 続きのカードの中身を取りに行く。出題順は開始時に固定してあるので、
+    // 途中でスワイプの記録が進んでも、飛びや重複は起きない。
+    const loadMoreCards = async () => {
+        if (!selectedWordSetId || isLoadingMore) return
+        const start = requestedCountRef.current
+        const wordIds = deckWordIdsRef.current.slice(start, start + CARD_PAGE_SIZE)
+        if (wordIds.length === 0) return
+
+        const session = sessionRef.current
+        requestedCountRef.current = start + wordIds.length
+        setIsLoadingMore(true)
+        setHasLoadMoreError(false)
+        try {
+            const cards = await fetchCardsByIds(selectedWordSetId, wordIds)
+            if (session !== sessionRef.current) return
+            setDeck((previous) => [...previous, ...cards])
+            // カードにならなかった単語（意味が空になった・消えた）は全体の枚数から引く
+            setTotalCount((count) => count - (wordIds.length - cards.length))
+        } catch (error) {
+            if (session !== sessionRef.current) return
+            console.error('カードの続きの取得に失敗しました:', error)
+            // 取り直せるように、取りに行った件数を元に戻す
+            requestedCountRef.current = start
+            setHasLoadMoreError(true)
+        } finally {
+            if (session === sessionRef.current) setIsLoadingMore(false)
+        }
+    }
+
+    // 残りが少なくなったら続きを先に取る。失敗したあとは、次にカードを進めたとき
+    // （または手元のカードが尽きて出る「もう一度読み込む」）で取り直す。
+    useEffect(() => {
+        if (phase !== 'playing' || isLoadingMore) return
+        if (requestedCountRef.current >= deckWordIdsRef.current.length) return
+        if (deck.length - currentIndex > PREFETCH_REMAINING) return
+        void loadMoreCards()
+        // カードを進めたとき・続きが届いたときだけ判定する
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [phase, currentIndex, deck.length])
+
+    // 続きを待っている間に全体の枚数が減り、もうめくるカードが無いと分かった場合は終える
+    useEffect(() => {
+        if (phase !== 'playing' || isLoadingMore || hasLoadMoreError) return
+        if (requestedCountRef.current < deckWordIdsRef.current.length) return
+        if (currentIndex < deck.length) return
+        finishSession()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [phase, currentIndex, deck.length, isLoadingMore, hasLoadMoreError])
+
+    const finishSession = () => {
+        sessionRef.current += 1
+        // セッション終了: isRemembered/isMastered が変わるため一覧・ダッシュボードを更新
+        if (selectedWordSetId) invalidateAfterCards(selectedWordSetId)
+        setPhase('result')
     }
 
     // デッキ取得をキックする。開始画面の「始める」・空状態からの切り替え・
@@ -117,18 +196,20 @@ function CardsPage() {
             setUnstudiedWords(updater)
         }
 
-        if (currentIndex + 1 < deck.length) {
+        // まだ中身を取っていないカードが残っている間は、手元のぶんが尽きても進める
+        // （続きが届くまでは待ちの表示になる）
+        const hasMoreToLoad = requestedCountRef.current < deckWordIdsRef.current.length
+        if (currentIndex + 1 < deck.length || hasMoreToLoad || isLoadingMore) {
             setCurrentIndex((index) => index + 1)
             return
         }
 
-        // セッション終了: isRemembered/isMastered が変わるため一覧・ダッシュボードを更新
-        if (selectedWordSetId) invalidateAfterCards(selectedWordSetId)
-        setPhase('result')
+        finishSession()
     }
 
     const handleQuit = () => {
         haptic('light')
+        sessionRef.current += 1
         if (selectedWordSetId) invalidateAfterCards(selectedWordSetId)
         setPhase('config')
     }
@@ -142,7 +223,7 @@ function CardsPage() {
 
         invalidateAfterCards(selectedWordSetId)
         try {
-            const fresh = await refetchCard(wordId)
+            const fresh = await refetchCard(selectedWordSetId, wordId)
             if (!fresh) return
             setDeck((cards) =>
                 cards.map((card) => (card.wordId === wordId ? fresh : card)),
@@ -180,10 +261,49 @@ function CardsPage() {
                         />
                     </PhaseTransition>
                 )}
-                {phase === 'playing' && (
+                {phase === 'playing' && !deck[currentIndex] && (
+                    // 続きのカードが届く前に手元のぶんをめくり終えたときの待ち。
+                    // 没入モードで Header/Footer が無いので、出口もここに置く。
+                    <PhaseTransition key="loading-more">
+                        <div className="min-h-[calc(100dvh_-_1.25rem_-_1rem)] flex flex-col items-center justify-center gap-4 text-center">
+                            {hasLoadMoreError ? (
+                                <>
+                                    <p className="text-sm text-black/50">続きのカードを読み込めませんでした</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            haptic('light')
+                                            void loadMoreCards()
+                                        }}
+                                        className="h-12 px-6 rounded-full bg-black text-white text-[14px] font-medium active:scale-[0.98] transition-transform"
+                                    >
+                                        もう一度読み込む
+                                    </button>
+                                </>
+                            ) : (
+                                <div className="flex items-center gap-2 text-sm text-black/45">
+                                    <span
+                                        className="inline-block h-4 w-4 rounded-full border-2 border-black/15 border-t-black/50 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                    <span>続きのカードを準備中...</span>
+                                </div>
+                            )}
+                            <button
+                                type="button"
+                                onClick={handleQuit}
+                                className="h-12 px-6 rounded-full text-black/45 text-[14px] font-medium active:scale-[0.98] transition-transform"
+                            >
+                                開始画面に戻る
+                            </button>
+                        </div>
+                    </PhaseTransition>
+                )}
+                {phase === 'playing' && deck[currentIndex] && (
                     <PhaseTransition key="playing">
                         <CardDeckScreen
                             cards={deck}
+                            totalCount={totalCount}
                             currentIndex={currentIndex}
                             direction={direction}
                             onDirectionChange={setDirection}
@@ -201,9 +321,10 @@ function CardsPage() {
                 {phase === 'result' && (
                     <PhaseTransition key="result">
                         <CardResultScreen
-                            totalCount={deck.length}
+                            totalCount={totalCount}
                             masteredCount={masteredWords.size}
                             onRestart={() => requestDeck(scope)}
+                            onBack={() => setPhase('config')}
                             isLoading={isFetching}
                         />
                     </PhaseTransition>

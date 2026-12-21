@@ -292,11 +292,21 @@ export type QuizSessionDetail = z.infer<typeof QuizSessionDetailSchema>;
 // 出題範囲は P0 の StudyScopeSchema(all|unmastered) をそのまま使う。
 // ---------------------------------------------------------------------------
 
+// 単語帳はセットの言葉を全部めくる。ただし中身（意味・例文など）を一度に全部返すと
+// 大きなセットで応答が重くなるため、最初に「出題順の単語IDの並び」だけを全部返し、
+// 中身はこの枚数ずつ取りに行く。
+export const CARD_PAGE_SIZE = 100;
+
 // GET /cards/:setId のクエリ
 export const CardsQuerySchema = z.object({
 	scope: StudyScopeSchema.default("all"),
-	// 1デッキの最大枚数。1セッションで捌ける現実的な上限として既定30枚。
-	limit: z.coerce.number().int().min(1).max(100).default(30),
+	// 最初の応答に中身まで含める枚数（先頭から）。
+	limit: z.coerce
+		.number()
+		.int()
+		.min(1)
+		.max(CARD_PAGE_SIZE)
+		.default(CARD_PAGE_SIZE),
 });
 export type CardsQuery = z.infer<typeof CardsQuerySchema>;
 
@@ -312,12 +322,27 @@ export const CardSchema = z.object({
 });
 export type Card = z.infer<typeof CardSchema>;
 
-// GET /cards/:setId のレスポンス
+// GET /cards/:setId のレスポンス。
+// wordIds はデッキ全体の出題順（取得した時点で固定）。cards はその先頭 limit 枚ぶんの中身。
+// 続きの中身は POST /cards/:setId/batch で wordIds の順に取る。
 export const CardsResponseSchema = z.object({
 	scope: StudyScopeSchema,
+	wordIds: z.array(z.string()),
 	cards: z.array(CardSchema),
 });
 export type CardsResponse = z.infer<typeof CardsResponseSchema>;
+
+// POST /cards/:setId/batch のリクエスト。指定した単語IDのカードの中身を返す。
+export const CardsBatchRequestSchema = z.object({
+	wordIds: z.array(z.string().min(1)).min(1).max(CARD_PAGE_SIZE),
+});
+export type CardsBatchRequest = z.infer<typeof CardsBatchRequestSchema>;
+
+// レスポンス: 指定した順のカード。カードとして成立しない・見つからない単語は含まれない。
+export const CardsBatchResponseSchema = z.object({
+	cards: z.array(CardSchema),
+});
+export type CardsBatchResponse = z.infer<typeof CardsBatchResponseSchema>;
 
 // POST /cards/:setId/swipe のリクエスト。
 // remembered=true(右スワイプ:知っている) / false(左スワイプ:まだ知らない)。

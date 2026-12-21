@@ -2,20 +2,27 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import {
+	CardsBatchRequestSchema,
 	CardsQuerySchema,
 	CardSwipeRequestSchema,
+	type CardsBatchResponse,
 	type CardsResponse,
 	type CardSwipeResponse,
 } from "@hudeato/schema";
 import { Bindings, WordsRouteVariables } from "../types";
 import { findWordForUser } from "../modules/study/repository";
-import { generateCardDeck, recordCardSwipe } from "../modules/cards/service";
+import {
+	generateCardDeck,
+	loadCards,
+	recordCardSwipe,
+} from "../modules/cards/service";
 import { handleZodError } from "../utils/error-validator";
 
 // フラッシュカード(単語帳)API。
 // マウント: /api/v1/cards
 const cards = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
-	// カードデッキを取得（scope=all|unmastered）
+	// カードデッキを取得（scope=all|unmastered）。
+	// 出題順の単語IDを全部と、先頭 limit 枚ぶんの中身を返す。
 	.get(
 		"/:setId",
 		zValidator("param", z.object({ setId: z.string() }), handleZodError),
@@ -31,6 +38,24 @@ const cards = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 				limit,
 			);
 			return c.json(result satisfies CardsResponse);
+		},
+	)
+	// 指定した単語のカードの中身を取得（デッキの続き・編集後の取り直し）。
+	// 読み取りだが、ID を最大100件渡すため POST にしている。
+	.post(
+		"/:setId/batch",
+		zValidator("param", z.object({ setId: z.string() }), handleZodError),
+		zValidator("json", CardsBatchRequestSchema, handleZodError),
+		async (c) => {
+			const { setId } = c.req.valid("param");
+			const { wordIds } = c.req.valid("json");
+			const result = await loadCards(
+				c.get("db"),
+				c.get("userId"),
+				setId,
+				wordIds,
+			);
+			return c.json(result satisfies CardsBatchResponse);
 		},
 	)
 	// スワイプ結果を記録（右=知っている / 左=まだ知らない。単語単位で全意味に適用）

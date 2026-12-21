@@ -6,13 +6,10 @@ import {
 } from "@tanstack/react-query";
 import { client } from "~/lib/api-client";
 import { wordKeys } from "~/hooks/use-words";
-import type { CardScope, CardSwipeReq, CardsResponse } from "~/types";
+import type { Card, CardScope, CardSwipeReq, CardsResponse } from "~/types";
 
 // スワイプ記録の mutation を識別するキー（送信中かどうかの判定に使う）
 const swipeMutationKey = ["cards", "swipe"] as const;
-// 1セッションで捌ける現実的な枚数（APIの既定値と揃える）
-const DECK_LIMIT = 30;
-
 // カードのクエリキー（use-quiz.ts の流儀に合わせたファクトリ）
 export const cardKeys = {
 	all: ["cards"] as const,
@@ -20,20 +17,41 @@ export const cardKeys = {
 		["cards", "deck", wordSetId, scope] as const,
 };
 
-// デッキ取得の実処理。useQuery と、編集後の再取得（命令的な取得）で共有する。
+// デッキ取得の実処理。出題順の単語IDを全部と、先頭ぶんのカードの中身が返る。
 const fetchCardDeck = async (
 	wordSetId: string,
 	scope: CardScope,
 ): Promise<CardsResponse> => {
 	const res = await client.api.v1.cards[":setId"].$get({
 		param: { setId: wordSetId },
-		query: { scope, limit: DECK_LIMIT },
+		query: { scope },
 	});
 	if (!res.ok) {
 		const err = (await res.json()) as { error?: string };
 		throw new Error(err.error ?? `API Error: ${res.status}`);
 	}
 	return res.json();
+};
+
+// カードの中身を一度に取る枚数（API の CARD_PAGE_SIZE と揃える）
+export const CARD_PAGE_SIZE = 100;
+
+// 指定した単語のカードの中身を取得する（デッキの続き・編集後の取り直し）。
+// 渡した順で返る。カードとして成立しない・消えた単語は含まれない。
+// 一度に渡せるのは CARD_PAGE_SIZE 件まで。
+export const fetchCardsByIds = async (
+	wordSetId: string,
+	wordIds: string[],
+): Promise<Card[]> => {
+	const res = await client.api.v1.cards[":setId"].batch.$post({
+		param: { setId: wordSetId },
+		json: { wordIds },
+	});
+	if (!res.ok) {
+		const err = (await res.json()) as { error?: string };
+		throw new Error(err.error ?? `API Error: ${res.status}`);
+	}
+	return (await res.json()).cards;
 };
 
 // カードデッキの取得。開始画面で範囲を選んでから取りに行くため、
@@ -52,19 +70,10 @@ export const useCardDeck = (
 		staleTime: 0,
 	});
 
-// 編集後に1枚分の最新内容を取り直すためのフック。
-// 学習中のデッキは画面側の state に固定しているため、編集した単語だけを差し替える。
-// 対象がデッキから消えていた場合（削除など）は null を返す。
-export const useRefetchCard = (wordSetId: string, scope: CardScope) => {
-	const queryClient = useQueryClient();
-	return async (wordId: string) => {
-		const fresh = await queryClient.fetchQuery({
-			queryKey: cardKeys.deck(wordSetId, scope),
-			queryFn: () => fetchCardDeck(wordSetId, scope),
-			staleTime: 0,
-		});
-		return fresh.cards.find((card) => card.wordId === wordId) ?? null;
-	};
+// 編集後に1枚分の最新内容を取り直す。対象が消えていた場合（削除など）は null を返す。
+export const refetchCard = async (wordSetId: string, wordId: string) => {
+	const cards = await fetchCardsByIds(wordSetId, [wordId]);
+	return cards[0] ?? null;
 };
 
 // スワイプ結果の記録。カードは指を離した瞬間に次へ進むため、記録はバックグラウンドで送る。

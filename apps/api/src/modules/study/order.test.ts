@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { reviewState, user, word, wordMeaning, wordSet } from "../../db";
 import { createTestDb } from "../../test/helpers";
 import { createTestContext, type TestContext } from "../../test/setup";
-import { findCardDeckWords } from "../cards/repository";
+import {
+	findCardDeckWordIds,
+	findCardWordsByIds,
+} from "../cards/repository";
 import { generateQuiz } from "../quiz/service";
 import { countDueWords, findTargetWordIds } from "./repository";
 
@@ -116,13 +119,14 @@ describe("出題順", () => {
 	});
 
 	it("カード: 同じ順で、意味を持たない言葉は含めない", async () => {
-		const deck = await findCardDeckWords(db, userId, setId, "all", 100, now);
-		expect(deck.map((card) => card.id)).toEqual(expectedOrder);
+		const wordIds = await findCardDeckWordIds(db, userId, setId, "all", now);
+		expect(wordIds).toEqual(expectedOrder);
 	});
 
-	it("カード: 枚数の上限は出題順の先頭から数える", async () => {
-		const deck = await findCardDeckWords(db, userId, setId, "all", 3, now);
-		expect(deck.map((card) => card.id)).toEqual(expectedOrder.slice(0, 3));
+	it("カード: 中身は渡した ID の順で返る", async () => {
+		const wordIds = expectedOrder.slice(0, 3).reverse();
+		const deck = await findCardWordsByIds(db, userId, setId, wordIds);
+		expect(deck.map((card) => card.id)).toEqual(wordIds);
 	});
 
 	it("クイズ: 同じ順で出題し、意味が複数ある言葉は次回出題日が早い意味を出す", async () => {

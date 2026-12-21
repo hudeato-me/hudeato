@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { user, word, wordMeaning, wordSet } from "../../db";
 import { createTestDb } from "../../test/helpers";
 import { createTestContext, type TestContext } from "../../test/setup";
-import { generateCardDeck } from "./service";
+import { generateCardDeck, loadCards } from "./service";
 
 // ===========================================================================
 // カードデッキ生成（P3-1）
@@ -166,6 +166,17 @@ describe("generateCardDeck", () => {
 		expect(result.cards[0].wordId).toBe(multiWordId);
 	});
 
+	it("wordIds は limit に関係なくデッキ全体を出題順で返す", async () => {
+		const all = await generateCardDeck(db, userId, setId, "all", 30);
+		const capped = await generateCardDeck(db, userId, setId, "all", 1);
+
+		expect(capped.cards).toHaveLength(1);
+		expect(capped.wordIds).toEqual(all.wordIds);
+		expect(capped.wordIds.length).toBeGreaterThan(1);
+		// 先頭の中身は wordIds の先頭と一致する
+		expect(capped.cards[0].wordId).toBe(capped.wordIds[0]);
+	});
+
 	it("他ユーザーのセットは空デッキになる", async () => {
 		const result = await generateCardDeck(db, userId, otherSetId, "all", 30);
 
@@ -185,5 +196,38 @@ describe("generateCardDeck", () => {
 			.update(word)
 			.set({ isMastered: false })
 			.where(eq(word.id, multiWordId));
+	});
+});
+
+describe("loadCards", () => {
+	it("指定した順でカードの中身を返す", async () => {
+		const result = await loadCards(db, userId, setId, [
+			masteredWordId,
+			multiWordId,
+		]);
+
+		expect(result.cards.map((card) => card.wordId)).toEqual([
+			masteredWordId,
+			multiWordId,
+		]);
+	});
+
+	it("カードとして成立しない単語と、存在しない ID は含めない", async () => {
+		const result = await loadCards(db, userId, setId, [
+			emptyMeaningWordId,
+			noMeaningWordId,
+			"cards-word-missing",
+			multiWordId,
+		]);
+
+		expect(result.cards.map((card) => card.wordId)).toEqual([multiWordId]);
+	});
+
+	it("他ユーザーの単語や別セットの ID を渡しても返さない", async () => {
+		const otherUsers = await loadCards(db, userId, setId, ["cards-word-other"]);
+		const wrongSet = await loadCards(db, userId, otherSetId, [multiWordId]);
+
+		expect(otherUsers.cards).toEqual([]);
+		expect(wrongSet.cards).toEqual([]);
 	});
 });

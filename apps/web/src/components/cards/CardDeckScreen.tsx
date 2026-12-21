@@ -229,10 +229,16 @@ function SwipeableCard({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
-    // 裏面: 反転した瞬間に再生する（遅延なし）
+    // 裏返すたびに、見えた面を再生する（遅延なし）。表に戻したときも読み上げる。
+    // 最初の表示は上の遅延つきの再生に任せるため、マウント時は何もしない。
+    const hasFlippedRef = useRef(false)
     useEffect(() => {
-        if (!flipped || !audioEnabled) return
-        void play(speechTextOf(card, direction, 'back'))
+        if (!hasFlippedRef.current) {
+            if (!flipped) return
+            hasFlippedRef.current = true
+        }
+        if (!audioEnabled) return
+        void play(speechTextOf(card, direction, flipped ? 'back' : 'front'))
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [flipped])
 

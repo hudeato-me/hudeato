@@ -5,7 +5,7 @@ import {
     useTransform,
     type MotionValue,
 } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BsX } from 'react-icons/bs'
 import { useCardAudioEnabled } from '~/hooks/cards/use-card-audio'
 import { useTtsPlayer } from '~/hooks/use-tts'
@@ -179,6 +179,9 @@ function SwipeableCard({
     onEdit: () => void
 }) {
     const [flipped, setFlipped] = useState(false)
+    // この押下でドラッグしたか。マウスではドラッグを離したときにも click が飛ぶため、
+    // めくる・戻す操作を裏返しとして扱わないよう見分ける。
+    const didDragRef = useRef(false)
     // 全文シートを開いている間はカードのドラッグ・反転を止める
     const [isFullTextOpen, setIsFullTextOpen] = useState(false)
     const { enabled: audioEnabled, toggle: toggleAudio } = useCardAudioEnabled()
@@ -262,6 +265,12 @@ function SwipeableCard({
             drag={!disabled && !isFullTextOpen}
             dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
             dragElastic={0.7}
+            onPointerDownCapture={() => {
+                didDragRef.current = false
+            }}
+            onDragStart={() => {
+                didDragRef.current = true
+            }}
             onDragEnd={handleDragEnd}
             style={{ x, y, rotate }}
             initial={{ scale: 0.9, opacity: 0 }}
@@ -275,7 +284,7 @@ function SwipeableCard({
                 direction={direction}
                 flipped={flipped}
                 onFlip={() => {
-                    if (isFullTextOpen) return
+                    if (isFullTextOpen || didDragRef.current) return
                     haptic('light')
                     setFlipped((value) => !value)
                 }}

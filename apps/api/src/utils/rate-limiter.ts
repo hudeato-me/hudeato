@@ -3,6 +3,35 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { getRedis } from "../lib/redis/redis";
 import { Bindings, WordsRouteVariables } from "../types";
 
+// レート制限の枠。枠ごとに別々に数える。
+type RateLimitBucket = {
+    // Redis のキーの接頭辞（枠どうしが同じカウンタを使わないようにする）
+    prefix: string;
+    requestsPerMinute: number;
+};
+
+const DEFAULT_BUCKET: RateLimitBucket = {
+    prefix: "@upstash/ratelimit",
+    requestsPerMinute: 100,
+};
+
+// 単語帳のスワイプ記録の枠。
+// 1枚めくるたびに発音(表・裏)とスワイプ記録が飛ぶため、同じ枠で数えると
+// 発音が枠を使い切り、学習の記録が黙って落ちる。記録は軽い書き込みなので別に数える。
+// 指でめくる速さは速くても1分120枚ほどなので、余裕を持たせる。
+const CARD_SWIPE_BUCKET: RateLimitBucket = {
+    prefix: "ratelimit:card-swipe",
+    requestsPerMinute: 300,
+};
+
+const CARD_SWIPE_PATH_PATTERN = /\/v1\/cards\/[^/]+\/swipe$/;
+
+// リクエストがどの枠で数えられるかを決める。
+export const rateLimitBucketFor = (method: string, path: string): RateLimitBucket =>
+    method === "POST" && CARD_SWIPE_PATH_PATTERN.test(path)
+        ? CARD_SWIPE_BUCKET
+        : DEFAULT_BUCKET;
+
 export const rateLimiter = createMiddleware<{
     Bindings: Bindings;
     Variables: WordsRouteVariables;
@@ -13,10 +42,12 @@ export const rateLimiter = createMiddleware<{
     }
 
     const redis = getRedis(redisParams);
+    const bucket = rateLimitBucketFor(c.req.method, c.req.path);
     // レイトリミットを設ける関数を定義
     const ratelimit = new Ratelimit({
         redis: redis,
-        limiter: Ratelimit.slidingWindow(100, "1 m"),
+        prefix: bucket.prefix,
+        limiter: Ratelimit.slidingWindow(bucket.requestsPerMinute, "1 m"),
         ephemeralCache: new Map(),
     });
     // ユーザーIDを取得

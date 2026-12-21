@@ -8,6 +8,16 @@ import { client } from "~/lib/api-client";
 import { wordKeys } from "~/hooks/use-words";
 import type { Card, CardScope, CardSwipeReq, CardsResponse } from "~/types";
 
+// スワイプ記録が回数制限(429)で弾かれたことを表す。送り直しの対象を見分けるために使う。
+class SwipeRateLimitedError extends Error {
+	constructor() {
+		super("Too Many Requests");
+		this.name = "SwipeRateLimitedError";
+	}
+}
+// 送り直す回数。1・2・4・8秒と間を空け、合計15秒まで待つ。
+const SWIPE_RATE_LIMIT_RETRIES = 4;
+
 // スワイプ記録の mutation を識別するキー（送信中かどうかの判定に使う）
 const swipeMutationKey = ["cards", "swipe"] as const;
 // カードのクエリキー（use-quiz.ts の流儀に合わせたファクトリ）
@@ -87,12 +97,19 @@ export const useSwipeCard = (wordSetId: string, scope: CardScope) => {
 				param: { setId: wordSetId },
 				json: data,
 			});
+			// 429 はレート制限のミドルウェアが返すため、ルートの型には現れない
+			if ((res.status as number) === 429) throw new SwipeRateLimitedError();
 			if (!res.ok) {
 				const err = (await res.json()) as { error?: string };
 				throw new Error(err.error ?? `API Error: ${res.status}`);
 			}
 			return res.json();
 		},
+		// 回数制限で弾かれた記録は、少し待って送り直す（黙って捨てると学習の記録が消える）
+		retry: (failureCount, error) =>
+			error instanceof SwipeRateLimitedError &&
+			failureCount < SWIPE_RATE_LIMIT_RETRIES,
+		retryDelay: (attemptIndex) => 1000 * 2 ** attemptIndex,
 		onMutate: async (data) => {
 			const queryKey = cardKeys.deck(wordSetId, scope);
 			// 進行中の再取得が楽観更新のあとに解決して上書きするのを防ぐ

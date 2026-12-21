@@ -20,7 +20,7 @@ const setAOther = "set-answer-a-other";
 const setB = "set-answer-b";
 
 // 意味を1つだけ持つ単語。正解→isMastered=true、その後誤答→isRemembered/isMastered が
-// false に戻ることの確認、および reps/lapses が既存 saveReview と同じ挙動になることの確認に使う。
+// false に戻ることの確認、および review_state が study の saveReview と同じ挙動になることの確認に使う。
 const wordSingle = "word-answer-single";
 const meaningSingle = "meaning-answer-single";
 
@@ -113,8 +113,8 @@ describe("recordQuizAnswer", () => {
 		expect(result.isRemembered).toBe(true);
 		expect(result.isMastered).toBe(true);
 		expect(result.reviewState.meaningId).toBe(meaningSingle);
-		expect(result.reviewState.reps).toBe(1);
-		expect(result.reviewState.lapses).toBe(0);
+		expect(result.reviewState.intervalDays).toBe(1);
+		expect(result.reviewState.easeFactor).toBe(2.5);
 
 		const updatedWord = await db.query.word.findFirst({
 			where: eq(word.id, wordSingle),
@@ -137,7 +137,7 @@ describe("recordQuizAnswer", () => {
 		expect(logs[0].result).toBe("correct");
 	});
 
-	it("続けて誤答を記録すると isRemembered/isMastered が false に戻り、reps/lapses が既存 saveReview と同じ挙動になる", async () => {
+	it("続けて誤答を記録すると isRemembered/isMastered が false に戻り、間隔が 1 日に戻って係数が下がる", async () => {
 		const result = await recordQuizAnswer(db, {
 			wordId: wordSingle,
 			meaningId: meaningSingle,
@@ -146,8 +146,8 @@ describe("recordQuizAnswer", () => {
 
 		expect(result.isRemembered).toBe(false);
 		expect(result.isMastered).toBe(false);
-		expect(result.reviewState.reps).toBe(0);
-		expect(result.reviewState.lapses).toBe(1);
+		expect(result.reviewState.intervalDays).toBe(1);
+		expect(result.reviewState.easeFactor).toBe(2.3);
 
 		const updatedWord = await db.query.word.findFirst({
 			where: eq(word.id, wordSingle),
@@ -164,8 +164,8 @@ describe("recordQuizAnswer", () => {
 		const state = await db.query.reviewState.findFirst({
 			where: eq(reviewState.meaningId, meaningSingle),
 		});
-		expect(state?.reps).toBe(0);
-		expect(state?.lapses).toBe(1);
+		expect(state?.intervalDays).toBe(1);
+		expect(state?.easeFactor).toBe(2.3);
 	});
 
 	it("一部の意味だけ remembered な場合は isMastered=false のまま", async () => {

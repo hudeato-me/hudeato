@@ -1,8 +1,9 @@
-import { and, asc, count, desc, eq, like, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, like, sql } from "drizzle-orm";
 import { wordMeaning, wordSet } from "../../db";
 import { word } from "../../db";
 
 import { Db } from "../../types/words-route-type";
+import { recalcMasteredInTx } from "../study/repository";
 
 // SQLクエリの関数を定義
 
@@ -74,6 +75,7 @@ export const findWordById = async (db: Db, userId: string, wordSetId: string, wo
 			meanings: {
 				orderBy: [asc(wordMeaning.slot)],
 				columns: {
+					id: true,
 					meaning: true,
 					partOfSpeech: true,
 					phonetic: true,
@@ -271,29 +273,73 @@ export const updateWordData = async (
 		slot: number;
 	}>
 ) => {
-	await db.transaction(async (tx) => {
+	return db.transaction(async (tx) => {
 		// まずWordデータ更新
-		await tx
+		const updated = await tx
 			.update(word)
 			.set({
 				text: data.text,
 				locationLabel: data.locationLabel ?? null,
 				imageKey: data.imageKey ?? null,
 			})
-			.where(and(eq(word.id, wordId), eq(word.userId, userId), eq(word.wordSetId, wordSetId)));
+			.where(and(eq(word.id, wordId), eq(word.userId, userId), eq(word.wordSetId, wordSetId)))
+			.returning({ id: word.id });
 
-		// 既存の意味を削除して洗い替え
-		await tx
-			.delete(wordMeaning)
+		// 自分のセットの言葉でなければ、意味には一切触れない
+		// （wordId だけで意味を書き換えると、他人の言葉の意味まで変えられてしまう）。
+		if (updated.length === 0) return false;
+
+		// 意味は id で突き合わせて更新する（全削除→入れ直しにしない）。
+		// word_meaning.id には review_state / review_log（間隔反復の状態と履歴）と
+		// is_remembered がぶら下がっているため、ID を作り直すと、誤字を直しただけで
+		// その言葉の学習記録がすべて消えてしまう。
+		// slot は並び順でしかなく、途中の意味を消すと後ろが繰り上がる。slot で突き合わせると、
+		// 消した意味の学習記録が次の意味に付け替わるので使わない。
+		const existing = await tx
+			.select({ id: wordMeaning.id, slot: wordMeaning.slot })
+			.from(wordMeaning)
 			.where(eq(wordMeaning.wordId, wordId));
+		const incomingIds = new Set(meanings.map((m) => m.id));
 
-		if (meanings.length > 0) {
-			const meaningsWithWordId = meanings.map((m) => ({
-				...m,
-				wordId,
-			}));
-			await tx.insert(wordMeaning).values(meaningsWithWordId);
+		// 編集後に無くなった意味だけを消す
+		const removedIds = existing
+			.filter((m) => !incomingIds.has(m.id))
+			.map((m) => m.id);
+		if (removedIds.length > 0) {
+			await tx.delete(wordMeaning).where(inArray(wordMeaning.id, removedIds));
 		}
+
+		// 残った意味: ID と is_remembered はそのまま、内容と slot だけ更新する。
+		// (word_id, slot) は一意なので、移動先の slot が空いているものから順に動かす。
+		const currentSlots = new Map(
+			existing.filter((m) => incomingIds.has(m.id)).map((m) => [m.id, m.slot]),
+		);
+		let pending = meanings.filter((m) => currentSlots.has(m.id));
+		while (pending.length > 0) {
+			const next = pending.find(
+				(m) => ![...currentSlots].some(([id, slot]) => id !== m.id && slot === m.slot),
+			);
+			// 互いの slot を入れ替える並べ替えは、編集画面に無いため扱わない
+			if (!next) throw new Error("Swapping meaning slots is not supported");
+			const { id, ...fields } = next;
+			await tx
+				.update(wordMeaning)
+				.set(fields)
+				.where(and(eq(wordMeaning.id, id), eq(wordMeaning.wordId, wordId)));
+			currentSlots.set(id, next.slot);
+			pending = pending.filter((m) => m !== next);
+		}
+
+		// 新しい意味を追加する。他の言葉の意味の id が渡された場合は、
+		// 主キーの重複で失敗し、この編集全体が取り消される。
+		const added = meanings.filter((m) => !currentSlots.has(m.id));
+		if (added.length > 0) {
+			await tx.insert(wordMeaning).values(added.map((m) => ({ ...m, wordId })));
+		}
+
+		// 意味が増減すると「全ての意味を覚えたか」が変わりうるので、導出し直す
+		await recalcMasteredInTx(tx, wordId);
+		return true;
 	});
 };
 

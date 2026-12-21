@@ -1,23 +1,58 @@
 import { useState, useRef, useCallback } from 'react';
 
+// 意味のIDを発行する。サーバにもこのIDのまま保存される。
+// crypto.randomUUID は https / localhost 以外（LAN越しの http での実機確認など）では
+// 使えないため、その場合は同じ v4 形式を組み立てる。
+const createMeaningId = (): string => {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+};
+
+export const createEmptyMeaning = () => ({
+    // 学習記録（覚えた状態・復習の予定）はこのIDにぶら下がる。
+    // 並び順が変わっても同じ意味だと分かるよう、意味が消えるまで変えない。
+    id: createMeaningId(),
+    meaning: '',
+    partOfSpeech: '',
+    phonetic: '',
+    example: '',
+    collocation: '',
+    synonym: '',
+    etymology: '',
+    source: '',
+});
+
+export type MeaningForm = ReturnType<typeof createEmptyMeaning>;
+
+// フォームの意味を送信用の形にする。保存済みかどうかの比較（lastSavedData）にも
+// 同じ形が必要なため、必ずこの関数を通す。
+export const toMeaningsPayload = (
+    meanings: MeaningForm[],
+    { preserveBlanks = false }: { preserveBlanks?: boolean } = {}
+) =>
+    meanings.map((m, idx) => ({
+        id: m.id,
+        meaning: preserveBlanks ? m.meaning : (m.meaning || '意味なし'),
+        partOfSpeech: m.partOfSpeech || null,
+        phonetic: m.phonetic || null,
+        example: m.example || null,
+        collocation: m.collocation || null,
+        synonym: m.synonym || null,
+        etymology: m.etymology || null,
+        source: m.source || null,
+        slot: idx + 1,
+    }));
+
 export function useWordEntryForm() {
     const [word, setWord] = useState('');
     const [locationLabel, setLocationLabel] = useState('');
     const [imageKey, setImageKey] = useState<string | null>(null);
     // 複数のMeaningを配列で管理するState。初期状態は1つ。
-    const [meanings, setMeanings] = useState([
-        {
-            id: 1, // UI用ID
-            meaning: '',
-            partOfSpeech: '',
-            phonetic: '',
-            example: '',
-            collocation: '',
-            synonym: '',
-            etymology: '',
-            source: '',
-        },
-    ]);
+    const [meanings, setMeanings] = useState<MeaningForm[]>(() => [createEmptyMeaning()]);
     const [activeTab, setActiveTab] = useState(0);
 
     // スワイプをトリガーにすると処理が連続して走ってしまうため、スワイプ中かどうかの状態を管理する
@@ -28,20 +63,7 @@ export function useWordEntryForm() {
 
     // 新しい意味を追加する関数
     const addMeaning = () => {
-        setMeanings((prev) => [
-            ...prev,
-            {
-                id: Date.now(),
-                meaning: '',
-                partOfSpeech: '',
-                phonetic: '',
-                example: '',
-                collocation: '',
-                synonym: '',
-                etymology: '',
-                source: '',
-            },
-        ]);
+        setMeanings((prev) => [...prev, createEmptyMeaning()]);
     };
 
     const removeMeaning = (indexToRemove: number) => {
@@ -75,17 +97,7 @@ export function useWordEntryForm() {
             text: word,
             locationLabel: locationLabel || null,
             imageKey: imageKey,
-            meanings: meanings.map((m, idx) => ({
-                meaning: preserveBlanks ? m.meaning : (m.meaning || '意味なし'),
-                partOfSpeech: m.partOfSpeech || null,
-                phonetic: m.phonetic || null,
-                example: m.example || null,
-                collocation: m.collocation || null,
-                synonym: m.synonym || null,
-                etymology: m.etymology || null,
-                source: m.source || null,
-                slot: idx + 1,
-            })),
+            meanings: toMeaningsPayload(meanings, { preserveBlanks }),
         };
     }, [word, locationLabel, imageKey, meanings]);
 

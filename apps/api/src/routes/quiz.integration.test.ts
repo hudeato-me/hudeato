@@ -238,8 +238,8 @@ describe("POST /api/v1/quiz/:setId/answer", () => {
 		const body: Json = await res.json();
 		expect(body.success).toBe(true);
 		expect(body.reviewState.meaningId).toBe(answerMeaningId);
-		expect(body.reviewState.reps).toBe(1);
-		expect(body.reviewState.lapses).toBe(0);
+		expect(body.reviewState.intervalDays).toBe(1);
+		expect(body.reviewState.easeFactor).toBe(2.5);
 		expect(body.isRemembered).toBe(true);
 		// 意味が1件のみの単語のため、正解で isMastered=true になる
 		expect(body.isMastered).toBe(true);

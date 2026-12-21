@@ -12,7 +12,10 @@ import { handleZodError } from "../utils/error-validator";
 
 // 単語の意味 (WordMeaning) スキーマ
 // AI補完ON時は空欄を許容するため meaning は空文字も可（既定は空文字）。
+// id は意味そのものを指す識別子で、クライアントが意味を作るときに発行する。
+// 学習記録は id にぶら下がるため、並び順の slot ではなく id で同じ意味かどうかを判断する。
 const wordMeaningSchema = z.object({
+	id: z.string().min(1).max(64).optional(),
 	meaning: z.string().optional().default(""),
 	partOfSpeech: z.string().nullable().optional(),
 	phonetic: z.string().nullable().optional(),
@@ -37,6 +40,18 @@ const wordMutationSchema = z
 		completionPrompt: z.string().nullable().optional(),
 	})
 	.superRefine((val, ctx) => {
+		const ids = val.meanings.flatMap((m) => (m.id ? [m.id] : []));
+		if (
+			new Set(ids).size !== ids.length ||
+			new Set(val.meanings.map((m) => m.slot)).size !== val.meanings.length
+		) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["meanings"],
+				message: "meanings must have unique id and slot",
+			});
+			return;
+		}
 		if (val.autoComplete) return;
 		if (val.meanings.length === 0) {
 			ctx.addIssue({
@@ -198,7 +213,10 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 		async (c) => {
 			const { setId, wordId } = c.req.valid("param");
 			const { text, locationLabel, imageKey, meanings } = c.req.valid("json");
-			await updateWord(c.get("db"), c.get("userId"), setId, wordId, { text, locationLabel, imageKey }, meanings);
+			const found = await updateWord(c.get("db"), c.get("userId"), setId, wordId, { text, locationLabel, imageKey }, meanings);
+			if (!found) {
+				return c.json({ error: "Word not found", data: null } as const, 404);
+			}
 			return c.json({ error: null, data: { success: true } } as const);
 		}
 	)

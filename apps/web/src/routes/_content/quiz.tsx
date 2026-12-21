@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { QuizConfigScreen } from '~/components/quiz/QuizConfigScreen'
 import { QuizPlayingScreen } from '~/components/quiz/QuizPlayingScreen'
 import { QuizResultScreen } from '~/components/quiz/QuizResultScreen'
@@ -54,8 +54,13 @@ function QuizPage() {
     // 履歴表示中のセッションID
     const [historySessionId, setHistorySessionId] = useState<string | null>(null)
 
-    const { mutate: generateQuiz, isPending: isGenerating } = useGenerateQuiz()
-    const { mutate: submitAnswer } = useAnswerQuiz(selectedWordSetId ?? '')
+    const { mutate: generateQuiz, isPending: isCreating } = useGenerateQuiz()
+    const [waitingForAnswers, setWaitingForAnswers] = useState(false)
+    const isGenerating = waitingForAnswers || isCreating
+    const { mutateAsync: submitAnswer } = useAnswerQuiz(selectedWordSetId ?? '')
+    // 送信中の回答。出題順は直前までの回答結果で決まるため、
+    // 次のクイズを作る前に、これが済むのを待つ（待たないと、いま答えた言葉がまた出る）。
+    const pendingAnswers = useRef(new Set<Promise<unknown>>())
     const { mutate: saveQuizSession } = useSaveQuizSession(selectedWordSetId ?? '')
     const {
         data: historyDetail,
@@ -65,8 +70,8 @@ function QuizPage() {
 
     // クイズ生成をキックする。config画面の「開始」・空状態からの「すべてから出題する」・
     // 結果画面の「次の問題に進む」の3箇所から共通で呼ばれる。
-    const startQuiz = (targetScope: QuizScope) => {
-        if (!selectedWordSetId) return
+    const startQuiz = async (targetScope: QuizScope) => {
+        if (!selectedWordSetId || isGenerating) return
         haptic('medium')
         // iOS Safari は AudioContext の resume がユーザー操作中でないと効かないため、
         // クイズ生成(非同期)より先にこのタップの中で起こしておく。
@@ -75,6 +80,10 @@ function QuizPage() {
         setScope(targetScope)
         setEmptyState(null)
         setHasGenerateError(false)
+        // 失敗した回答があっても、クイズの生成は止めない
+        setWaitingForAnswers(true)
+        await Promise.allSettled(pendingAnswers.current)
+        setWaitingForAnswers(false)
         generateQuiz(
             { wordSetId: selectedWordSetId, scope: targetScope, direction, count },
             {
@@ -110,10 +119,14 @@ function QuizPage() {
 
     // 1問回答したときの処理。回答はバックグラウンドで送信し、画面は待たせない。
     const handleAnswer = (item: QuizSessionItem) => {
-        submitAnswer(
-            { wordId: item.wordId, meaningId: item.meaningId, correct: item.correct },
-            { onError: (err) => console.error('クイズ回答の記録に失敗しました:', err) },
-        )
+        const sending = submitAnswer({
+            wordId: item.wordId,
+            meaningId: item.meaningId,
+            correct: item.correct,
+        })
+            .catch((err) => console.error('クイズ回答の記録に失敗しました:', err))
+            .finally(() => pendingAnswers.current.delete(sending))
+        pendingAnswers.current.add(sending)
 
         const updatedAnswers = [...answers, item]
         setAnswers(updatedAnswers)

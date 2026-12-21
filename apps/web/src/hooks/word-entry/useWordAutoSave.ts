@@ -54,6 +54,11 @@ export function useWordAutoSave({
     const isOpenRef = useRef(isOpen);
     isOpenRef.current = isOpen;
 
+    // 閉じたら実行中の保存を切り離す（次に開いた別の単語が、前の単語のIDで保存されるのを防ぐ）
+    useEffect(() => {
+        if (!isOpen) inFlightSaveRef.current = null;
+    }, [isOpen]);
+
     // 変更監視＆オートセーブ
     useEffect(() => {
         // ドロワー未開閉、単語セット未選択、または単語未入力の場合はスキップ
@@ -74,18 +79,22 @@ export function useWordAutoSave({
 
         // 0.8秒待ってから保存する
         debounceTimerRef.current = setTimeout(() => {
+            const previousSave = inFlightSaveRef.current;
             const run = (async (): Promise<string | null> => {
                 console.log('[DEBUG] Executing debounced save for effectiveWordId:', effectiveWordId);
                 const payload = buildPayload();
-                let savedWordId: string | null = effectiveWordId ?? null;
+                // 新規作成の応答を待つ間に次の保存が来たら、作成を重ねず、作成された単語を更新する
+                // （二重に作成すると、同じ意味IDが重複して保存に失敗する）
+                const targetWordId = effectiveWordId ?? (await previousSave);
+                let savedWordId: string | null = targetWordId ?? null;
 
                 try {
                     // 既存の単語の更新である場合
-                    if (effectiveWordId) {
+                    if (targetWordId) {
                         // Update
                         console.log('[DEBUG] Calling updateWord API now');
                         // updateWordAsyncを呼び出して保存
-                        await updateWordAsync({ wordId: effectiveWordId, data: payload });
+                        await updateWordAsync({ wordId: targetWordId, data: payload });
                         console.log('[DEBUG] Auto-save (updateWord) SUCCESS');
                     } else {
                         // Create
@@ -142,6 +151,8 @@ export function useWordAutoSave({
             debounceTimerRef.current = null;
         }
 
+        const previousSave = inFlightSaveRef.current;
+
         // 即座にドロワーを閉じる（保存はバックグラウンドで実行）
         onClose();
 
@@ -158,11 +169,16 @@ export function useWordAutoSave({
         if (hasUnsavedChanges) {
             lastSavedData.current = currentData;
             const payload = buildPayload();
-            if (effectiveWordId) {
-                updateWordAsync({ wordId: effectiveWordId, data: payload }).catch(console.error);
-            } else {
-                createWordAsync(payload).catch(console.error);
-            }
+            const saveOnClose = async () => {
+                // 新規作成の応答待ちで閉じた場合は、作成された単語を更新する（二重に作成しない）
+                const targetWordId = effectiveWordId ?? (await previousSave);
+                if (targetWordId) {
+                    await updateWordAsync({ wordId: targetWordId, data: payload });
+                } else {
+                    await createWordAsync(payload);
+                }
+            };
+            saveOnClose().catch(console.error);
         }
     }, [onClose, wordSetId, word, buildPayload, effectiveWordId, updateWordAsync, createWordAsync]);
 

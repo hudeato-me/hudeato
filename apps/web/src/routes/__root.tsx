@@ -67,7 +67,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       queryClient,
       persister: asyncPersister,
       maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-      buster: 'v1',
+      // 保存済みデータの形を変えたら上げる（v2: 意味に id を追加。id の無い古いデータで
+      // 編集すると学習記録が消えるため、古い保存分は使わない）
+      buster: 'v2',
     })
   }, [])
 

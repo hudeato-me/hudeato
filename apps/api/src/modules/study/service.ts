@@ -36,8 +36,6 @@ export const recordReview = async (
 
 	return {
 		meaningId: state.meaningId,
-		reps: state.reps,
-		lapses: state.lapses,
 		intervalDays: state.intervalDays,
 		easeFactor: state.easeFactor,
 		nextReviewAt: state.nextReviewAt ? state.nextReviewAt.getTime() : null,

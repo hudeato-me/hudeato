@@ -100,7 +100,7 @@ export function Activity({ timestamps }: { timestamps: number[] }) {
         const cell = activityCells[0]
         if (cell) {
           shouldAddLabel = true
-          monthStr = cell.date.toLocaleString('en-US', { month: 'short' })
+          monthStr = `${cell.date.getMonth() + 1}月`
         }
       } else {
         // その月の1日目を含む列に月を表示
@@ -108,7 +108,7 @@ export function Activity({ timestamps }: { timestamps: number[] }) {
           const cell = activityCells[col * ACTIVITY_ROWS + row]
           if (cell && cell.date.getDate() === 1) {
             shouldAddLabel = true
-            monthStr = cell.date.toLocaleString('en-US', { month: 'short' })
+            monthStr = `${cell.date.getMonth() + 1}月`
             break
           }
         }
@@ -123,7 +123,7 @@ export function Activity({ timestamps }: { timestamps: number[] }) {
 
   return (
     <section className="rounded-3xl border border-black/5 bg-black/2 backdrop-blur-xl p-4">
-      <div className="text-black/55 text-[1rem] mb-3">Activity</div>
+      <div className="text-black/55 text-[1rem] mb-3">学習の記録</div>
       <div
         className="grid grid-cols-[40px_1fr] grid-rows-[auto_auto] gap-x-2 gap-y-2 items-start"
         style={{ '--cell-size': 'clamp(21px, 5.4vw, 26px)' } as Record<string, string>}
@@ -138,9 +138,9 @@ export function Activity({ timestamps }: { timestamps: number[] }) {
         </div>
 
         <div className="text-[11px] text-black/30 grid grid-rows-[repeat(7,var(--cell-size))] leading-none">
-          <p className="row-start-2 flex items-center">Mon</p>
-          <p className="row-start-4 flex items-center">Wed</p>
-          <p className="row-start-6 flex items-center">Fri</p>
+          <p className="row-start-2 flex items-center">月</p>
+          <p className="row-start-4 flex items-center">水</p>
+          <p className="row-start-6 flex items-center">金</p>
         </div>
         <div className="grid grid-flow-col grid-rows-[repeat(7,var(--cell-size))] gap-0">
           {activityCells.map((cell) => (

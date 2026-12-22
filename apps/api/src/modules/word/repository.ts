@@ -164,12 +164,13 @@ export const searchWords = async (
 };
 
 // WordSetの作成
-export const insertWordSet = async (db: Db, userId: string, id: string, name: string) => {
-	await db.insert(wordSet).values({
-		id,
-		userId,
-		name,
-	});
+export const insertWordSet = async (
+	db: Db,
+	userId: string,
+	id: string,
+	data: { name: string; presetId?: string; settings?: string },
+) => {
+	await db.insert(wordSet).values({ id, userId, ...data });
 };
 
 // WordSetの更新 (名前と設定)

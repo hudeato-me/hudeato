@@ -43,14 +43,6 @@ export type QuizSessionDetail = InferResponseType<typeof client.api.v1.quiz[":se
 export type QuizSessionItem = QuizSessionDetail["items"][number]
 export type QuizTimeLimit = QuizSessionCreateReq["timeLimitSeconds"]
 
-export interface FieldSetting {
-    key: string;
-    label: string;
-    type: 'text' | 'textarea';
-    visible: boolean;
-    order: number;
-}
-
 // フラッシュカード (GET /api/v1/cards/:setId)
 export type CardsQuery = InferRequestType<typeof client.api.v1.cards[":setId"]["$get"]>["query"]
 export type CardsResponse = InferResponseType<typeof client.api.v1.cards[":setId"]["$get"], 200>

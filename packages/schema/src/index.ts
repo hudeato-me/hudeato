@@ -334,3 +334,5 @@ export const CardSwipeResponseSchema = z.object({
 	isMastered: z.boolean(),
 });
 export type CardSwipeResponse = z.infer<typeof CardSwipeResponseSchema>;
+
+export * from "./word-set";

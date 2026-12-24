@@ -4,20 +4,8 @@ import { getImageKeysForSet, getWordSets, createWordSet, updateWordSet, removeWo
 import { deleteImage } from "../modules/upload/service";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
+import { WordSetCreateRequestSchema, WordSetUpdateRequestSchema } from "@hudeato/schema";
 import { handleZodError } from "../utils/error-validator";
-
-const wordSetSettingsItemSchema = z.object({
-	key: z.string(),
-	label: z.string(),
-	type: z.enum(["text", "textarea"]),
-	visible: z.boolean(),
-	order: z.number(),
-});
-
-const wordSetMutationSchema = z.object({
-	name: z.string().min(1, "セット名は1文字以上必要です").max(100),
-	settings: z.array(wordSetSettingsItemSchema).optional(),
-});
 
 const wordSets = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 
@@ -32,10 +20,12 @@ const wordSets = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }
 	// wordSet作成
 	.post(
 		"/",
-		zValidator("json", wordSetMutationSchema, handleZodError),
+		zValidator("json", WordSetCreateRequestSchema, handleZodError),
 		async (c) => {
-			const { name } = c.req.valid("json");
-			const result = await createWordSet(c.get("db"), c.get("userId"), name);
+			const result = await createWordSet(c.get("db"), c.get("userId"), c.req.valid("json"));
+			if (!result) {
+				return c.json({ error: "指定されたプリセットが見つかりません" } as const, 404);
+			}
 			return c.json({ error: null, data: result } as const, 201);
 		}
 	)
@@ -43,7 +33,7 @@ const wordSets = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }
 	.put(
 		"/:setId",
 		zValidator("param", z.object({ setId: z.string() }), handleZodError),
-		zValidator("json", wordSetMutationSchema, handleZodError),
+		zValidator("json", WordSetUpdateRequestSchema, handleZodError),
 		async (c) => {
 			const { setId } = c.req.valid("param");
 			const { name, settings } = c.req.valid("json");

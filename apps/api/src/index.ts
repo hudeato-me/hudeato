@@ -10,6 +10,7 @@ import { handlePolarWebhook } from "./polar";
 import { Bindings, WordsRouteVariables } from "./types";
 import words from "./routes/words";
 import dashboard from "./routes/dashboard";
+import presets from "./routes/presets";
 import wordSets from "./routes/word-sets";
 import upload from "./routes/upload";
 import study from "./routes/study";
@@ -108,6 +109,7 @@ app.post("/api/webhooks/polar", handlePolarWebhook);
 const api = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 	.use("*", protectedMiddleware)
 	.use("*", rateLimiter)
+	.route("/v1/presets", presets)
 	.route("/v1/sets", wordSets)
 	.route("/v1/sets/:setId/words", words)
 	.route("/v1/study", study)

@@ -64,6 +64,20 @@
       "when": 1797683625130,
       "tag": "0008_drop_review_state_reps_lapses",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797922086769,
+      "tag": "0009_word_set_preset",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797922087661,
+      "tag": "0010_seed_word_set_presets",
+      "breakpoints": true
     }
   ]
 }

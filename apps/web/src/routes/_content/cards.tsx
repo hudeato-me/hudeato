@@ -53,6 +53,9 @@ function CardsPage() {
     // デッキ全体の出題順（開始時に固定）と、そのうち中身を取りに行った件数
     const deckWordIdsRef = useRef<string[]>([])
     const requestedCountRef = useRef(0)
+    // 続きを取得中かどうか。isLoadingMore は次の描画まで変わらないので、
+    // 同じタイミングで動く終了判定が取得の開始を見落とさないよう ref でも持つ
+    const isLoadingMoreRef = useRef(false)
     // 開始・終了のたびに進める番号。前のセッションの取得結果を捨てるために使う。
     const sessionRef = useRef(0)
     const [currentIndex, setCurrentIndex] = useState(0)
@@ -109,6 +112,7 @@ function CardsPage() {
         requestedCountRef.current = requested
         // 先頭ぶんのうちカードにならなかったものは、全体の枚数から引く
         setTotalCount(data.wordIds.length - (requested - data.cards.length))
+        isLoadingMoreRef.current = false
         setIsLoadingMore(false)
         setHasLoadMoreError(false)
         setDeck(data.cards)
@@ -121,13 +125,14 @@ function CardsPage() {
     // 続きのカードの中身を取りに行く。出題順は開始時に固定してあるので、
     // 途中でスワイプの記録が進んでも、飛びや重複は起きない。
     const loadMoreCards = async () => {
-        if (!selectedWordSetId || isLoadingMore) return
+        if (!selectedWordSetId || isLoadingMoreRef.current) return
         const start = requestedCountRef.current
         const wordIds = deckWordIdsRef.current.slice(start, start + CARD_PAGE_SIZE)
         if (wordIds.length === 0) return
 
         const session = sessionRef.current
         requestedCountRef.current = start + wordIds.length
+        isLoadingMoreRef.current = true
         setIsLoadingMore(true)
         setHasLoadMoreError(false)
         try {
@@ -144,7 +149,10 @@ function CardsPage() {
             requestedCountRef.current = start
             setHasLoadMoreError(true)
         } finally {
-            if (session === sessionRef.current) setIsLoadingMore(false)
+            if (session === sessionRef.current) {
+                isLoadingMoreRef.current = false
+                setIsLoadingMore(false)
+            }
         }
     }
 
@@ -164,6 +172,8 @@ function CardsPage() {
     // 続きを待っている間に全体の枚数が減り、もうめくるカードが無いと分かった場合は終える
     useEffect(() => {
         if (phase !== 'playing' || isLoadingMore || hasLoadMoreError) return
+        // 直前の先読みが、この判定と同じタイミングで最後の続きを取りに行った場合は待つ
+        if (isLoadingMoreRef.current) return
         if (requestedCountRef.current < deckWordIdsRef.current.length) return
         if (currentIndex < deck.length) return
         finishSession()

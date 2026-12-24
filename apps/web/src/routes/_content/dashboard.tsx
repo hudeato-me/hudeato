@@ -40,14 +40,14 @@ function DashboardPage() {
     return (
         <div className="space-y-5">
             <section className="grid grid-cols-3 gap-3">
-                <StatCard label="Words" value={stats.words} cardClass="bg-black/2" />
-                <StatCard label="Mastered" value={stats.mastered} cardClass="bg-black/4" />
-                <StatCard label="Streak" value={stats.streak} cardClass="bg-black/6" />
+                <StatCard label="言葉" value={stats.words} cardClass="bg-black/2" />
+                <StatCard label="覚えた" value={stats.mastered} cardClass="bg-black/4" />
+                <StatCard label="連続日数" value={stats.streak} cardClass="bg-black/6" />
             </section>
 
             <section className="flex items-center justify-between rounded-3xl border border-black/5 bg-black/2 backdrop-blur-xl px-5 py-4">
                 <div>
-                    <div className="text-sm text-black/60">Review</div>
+                    <div className="text-sm text-black/60">復習</div>
                     <div className="mt-1 text-xs text-black/40">
                         {stats.due > 0 ? '復習の日が来た言葉' : '復習の日が来た言葉はありません'}
                     </div>
@@ -60,7 +60,7 @@ function DashboardPage() {
             <Activity timestamps={dashboardData?.activityTimestamps ?? []} />
 
             <section className="space-y-3">
-                <div className="text-[1rem] leading-none text-black/60 px-1">Recent Words</div>
+                <div className="text-[1rem] leading-none text-black/60 px-1">最近の言葉</div>
                 {wordSets.length === 0 ? (
                     <div className="text-sm text-black/45 px-1">単語セットを追加してください</div>
                 ) : isWordsLoading ? (

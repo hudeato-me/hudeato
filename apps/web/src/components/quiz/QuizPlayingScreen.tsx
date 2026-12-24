@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useAnimate } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BsVolumeMute, BsVolumeUp, BsX } from 'react-icons/bs'
-import { ttsLangForDirection, useTtsPlayer, useVoiceEnabled, type TtsLang } from '~/hooks/use-tts'
+import { useTtsPlayer, useVoiceEnabled } from '~/hooks/use-tts'
 import { haptic } from '~/lib/haptic'
 import { playQuizAnswerSound } from '~/lib/quiz-sound'
 import type { QuizDirection, QuizQuestion, QuizSessionItem, QuizTimeLimit } from '~/types'
@@ -108,7 +108,7 @@ function QuizQuestionCard({
     direction: QuizDirection
     voiceEnabled: boolean
     onToggleVoice: () => void
-    play: (text: string, lang: TtsLang) => void
+    play: (text: string) => void
     stop: () => void
     onAnswer: (item: QuizSessionItem) => void
 }) {
@@ -118,13 +118,12 @@ function QuizQuestionCard({
     const [skipped, setSkipped] = useState(false)
     const [locked, setLocked] = useState(false)
     const [scope, animate] = useAnimate<HTMLDivElement>()
-    const ttsLang = ttsLangForDirection(direction)
 
     // 音声トグルONなら問題表示と同時に自動再生する。回答後のフィードバック表示中は
     // 止めず、次の問題への遷移・アンマウント時（「やめる」等）に必ず止める。
     useEffect(() => {
         if (!voiceEnabled) return
-        play(question.prompt, ttsLang)
+        play(question.prompt)
         return () => stop()
         // question(=key)ごとにQuizQuestionCard自体がremountされるため、voiceEnabledの
         // 変化にだけ反応させればよい（下のタイマーeffectと同じ理由でquestion/play/stopは
@@ -211,6 +210,8 @@ function QuizQuestionCard({
             // backgroundColor だけ times を上書きし、残り30%(times: 0.7〜1)の間だけ
             // black/20→red に遷移させる（width と times を共有すると、backgroundColor に
             // 合わせて width の減少も残り30%まで足止めされてしまうため個別に指定する）。
+            // 個別指定は全体の duration / ease を引き継がないので、ここにも同じ値を書く
+            // （書かないと既定の短い時間で赤まで進み、出題直後から赤くなる）。
             barControlsRef.current = animate(
                 scope.current,
                 {
@@ -220,7 +221,11 @@ function QuizQuestionCard({
                 {
                     duration: timeLimitSeconds,
                     ease: 'linear',
-                    backgroundColor: { times: [0, 1 - TIMER_DANGER_RATIO, 1] },
+                    backgroundColor: {
+                        duration: timeLimitSeconds,
+                        ease: 'linear',
+                        times: [0, 1 - TIMER_DANGER_RATIO, 1],
+                    },
                 },
             )
         }

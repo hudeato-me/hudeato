@@ -1,6 +1,4 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import type { TtsLang } from '~/hooks/use-tts'
-import type { CardDirection } from '~/types'
 
 // ---------------------------------------------------------------------------
 // 単語帳の音声設定。
@@ -54,16 +52,4 @@ export function useCardAudioEnabled() {
     )
     const toggle = useCallback(() => setAudioEnabled(!audioEnabled), [])
     return { enabled, toggle }
-}
-
-// 出題方向と面から読み上げ言語を決める。
-// wordToMeaning: 表=単語(en) / 裏=意味(ja)
-// meaningToWord: 表=意味(ja) / 裏=単語(en)
-export const ttsLangForCardFace = (
-    direction: CardDirection,
-    face: CardFace,
-): TtsLang => {
-    const isWordSide =
-        direction === 'wordToMeaning' ? face === 'front' : face === 'back'
-    return isWordSide ? 'en' : 'ja'
 }

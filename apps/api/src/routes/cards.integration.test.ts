@@ -87,6 +87,7 @@ describe("GET /api/v1/cards/:setId", () => {
 		expect(res.status).toBe(200);
 		const body: Json = await res.json();
 		expect(body.scope).toBe("all");
+		expect(body.wordIds).toEqual([wordId]);
 		expect(body.cards).toHaveLength(1);
 		expect(body.cards[0].wordId).toBe(wordId);
 		expect(body.cards[0].text).toBe("ephemeral");
@@ -121,6 +122,69 @@ describe("GET /api/v1/cards/:setId", () => {
 			"GET",
 			`/api/v1/cards/${otherSetId}`,
 			cookie,
+		);
+
+		expect(res.status).toBe(200);
+		const body: Json = await res.json();
+		expect(body.cards).toEqual([]);
+	});
+});
+
+describe("POST /api/v1/cards/:setId/batch", () => {
+	it("未認証は401", async () => {
+		const res = await requestJson(
+			app,
+			"POST",
+			`/api/v1/cards/${setId}/batch`,
+			"",
+			{ wordIds: [wordId] },
+		);
+		expect(res.status).toBe(401);
+	});
+
+	it("正常系: 指定した単語のカードの中身が返る", async () => {
+		const res = await requestJson(
+			app,
+			"POST",
+			`/api/v1/cards/${setId}/batch`,
+			cookie,
+			{ wordIds: [wordId] },
+		);
+
+		expect(res.status).toBe(200);
+		const body: Json = await res.json();
+		expect(body.cards).toHaveLength(1);
+		expect(body.cards[0].wordId).toBe(wordId);
+		expect(body.cards[0].meanings[0].meaning).toBe("短命な");
+	});
+
+	it("wordIds が空・101件以上は400", async () => {
+		const empty = await requestJson(
+			app,
+			"POST",
+			`/api/v1/cards/${setId}/batch`,
+			cookie,
+			{ wordIds: [] },
+		);
+		const tooMany = await requestJson(
+			app,
+			"POST",
+			`/api/v1/cards/${setId}/batch`,
+			cookie,
+			{ wordIds: Array.from({ length: 101 }, (_, i) => `w${i}`) },
+		);
+
+		expect(empty.status).toBe(400);
+		expect(tooMany.status).toBe(400);
+	});
+
+	it("他ユーザーのセットを指定しても中身は返らない", async () => {
+		const res = await requestJson(
+			app,
+			"POST",
+			`/api/v1/cards/${otherSetId}/batch`,
+			cookie,
+			{ wordIds: [wordId] },
 		);
 
 		expect(res.status).toBe(200);

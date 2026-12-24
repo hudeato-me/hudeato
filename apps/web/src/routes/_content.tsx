@@ -64,6 +64,8 @@ function ContentLayout() {
                         {!immersive && (
                             <motion.div
                                 key="header"
+                                // ヘッダーと本文のあいだの余白（上端の pt-5 と揃える）
+                                className="mb-5"
                                 initial={{ opacity: 0, y: -8 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, y: -8 }}

@@ -17,14 +17,14 @@ interface WordEntryDrawerProps {
 
 // フィールド設定マップ: key -> { label, placeholder, fieldName, type }
 const FIELD_CONFIG: Record<string, { label: string; placeholder: string; fieldName: string; type: 'text' | 'textarea' }> = {
-    meaning: { label: 'Meaning', placeholder: 'Enter meaning...', fieldName: 'meaning', type: 'textarea' },
-    partOfSpeech: { label: 'Part of Speech', placeholder: 'e.g., noun', fieldName: 'partOfSpeech', type: 'text' },
-    phonetic: { label: 'Pronunciation', placeholder: 'e.g., /word/', fieldName: 'phonetic', type: 'text' },
-    example: { label: 'Example sentence', placeholder: 'Enter example sentence...', fieldName: 'example', type: 'textarea' },
-    collocation: { label: 'Collocation', placeholder: 'Enter collocations...', fieldName: 'collocation', type: 'text' },
-    synonym: { label: 'Synonyms', placeholder: 'Enter synonyms...', fieldName: 'synonym', type: 'text' },
-    etymology: { label: 'Etymology', placeholder: 'Enter etymology...', fieldName: 'etymology', type: 'text' },
-    source: { label: 'Source / Where you learned it', placeholder: 'Enter source...', fieldName: 'source', type: 'textarea' },
+    meaning: { label: '意味', placeholder: '意味を入力', fieldName: 'meaning', type: 'textarea' },
+    partOfSpeech: { label: '品詞', placeholder: '例: 名詞', fieldName: 'partOfSpeech', type: 'text' },
+    phonetic: { label: '発音', placeholder: '例: /wɜːrd/', fieldName: 'phonetic', type: 'text' },
+    example: { label: '例文', placeholder: '例文を入力', fieldName: 'example', type: 'textarea' },
+    collocation: { label: 'コロケーション', placeholder: 'よく一緒に使う言葉', fieldName: 'collocation', type: 'text' },
+    synonym: { label: '類義語', placeholder: '似た意味の言葉', fieldName: 'synonym', type: 'text' },
+    etymology: { label: '語源', placeholder: '語源を入力', fieldName: 'etymology', type: 'text' },
+    source: { label: '出典', placeholder: '本・記事・会話など、出会ったもの', fieldName: 'source', type: 'textarea' },
 };
 
 // デフォルトのフィールド順序
@@ -442,11 +442,14 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
         }
     }, [isOpen]);
 
+    // 意味カード1枚ぶんの送り幅。カードの幅（コンテナ幅 − 左右の余白 20px×2）に、
+    // カード間の gap 20px を足したもの。レイアウト側の px-5 / gap-5 と揃える。
+    const getMeaningCardPitch = (container: HTMLDivElement) => container.clientWidth - 20;
+
     const scrollToTab = (index: number) => {
         if (!scrollContainerRef.current) return;
-        const { clientWidth } = scrollContainerRef.current;
         scrollContainerRef.current.scrollTo({
-            left: index * clientWidth,
+            left: index * getMeaningCardPitch(scrollContainerRef.current),
             behavior: 'smooth',
         });
     };
@@ -454,9 +457,9 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
     // 横スクロールイベントを監視してアクティブなタブを更新
     const handleScroll = () => {
         if (!scrollContainerRef.current) return;
-        const { scrollLeft, clientWidth } = scrollContainerRef.current;
-        const index = Math.round(scrollLeft / clientWidth);
-        setActiveTab(index);
+        const { scrollLeft } = scrollContainerRef.current;
+        const index = Math.round(scrollLeft / getMeaningCardPitch(scrollContainerRef.current));
+        setActiveTab(Math.min(Math.max(index, 0), meanings.length - 1));
     };
 
     // 指を離した時 (touchend) のみ、追加アクションとハプティクス（振動）を発火する
@@ -558,8 +561,8 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                             </svg>
                         </button>
                         <div className="flex items-center gap-2">
-                            <div className="font-semibold text-gray-800 select-none">{effectiveWordId ? 'Edit Word' : 'New Word'}</div>
-                            {isSaving && <span className="text-xs text-gray-400 select-none">Saving...</span>}
+                            <div className="font-semibold text-gray-800 select-none">{effectiveWordId ? '言葉を編集' : '言葉を追加'}</div>
+                            {isSaving && <span className="text-xs text-gray-400 select-none">保存中...</span>}
                         </div>
                         {/* スペース埋め */}
                         <div className="w-10 flex justify-end"></div>
@@ -615,7 +618,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                 </svg>
                                 <span className="text-white font-bold tracking-wider text-xs pointer-events-none">
-                                    {overScroll > 300 ? 'RELEASE TO DELETE' : (!isPulling && overScroll > 50 ? 'TAP TO DELETE' : 'PULL TO DELETE')}
+                                    {overScroll > 300 ? '離して削除' : (!isPulling && overScroll > 50 ? 'タップして削除' : '引っぱって削除')}
                                 </span>
                             </div>
                         </button>
@@ -652,7 +655,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                     <div>
                         <input
                             type="text"
-                            placeholder="Enter word..."
+                            placeholder="言葉を入力"
                             value={word}
                             onChange={(e) => setWord(e.target.value)}
                             className="w-full border border-gray-200 rounded-2xl px-5 py-4 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all text-lg"
@@ -663,19 +666,24 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                     <div className="space-y-4">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <h3 className="font-semibold text-gray-800">Meanings</h3>
-                                <div className="flex items-center gap-1.5">
-                                    {meanings.map((_, idx) => (
-                                        <div
-                                            key={idx}
-                                            className={`h-1.5 rounded-full transition-all ${idx === activeTab ? 'w-4 bg-gray-800' : 'w-1.5 bg-gray-300'}`}
-                                        />
-                                    ))}
+                                <h3 className="font-semibold text-gray-800">意味</h3>
+                                {/* 位置の印と件数は、意味が複数あるときだけ出す（1件では何も伝えない） */}
+                                {meanings.length > 1 && (
+                                    <div className="flex items-center gap-1.5">
+                                        {meanings.map((_, idx) => (
+                                            <div
+                                                key={idx}
+                                                className={`h-1.5 rounded-full transition-all ${idx === activeTab ? 'w-4 bg-gray-800' : 'w-1.5 bg-gray-300'}`}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                            {meanings.length > 1 && (
+                                <div className="text-xs text-gray-400 font-medium tracking-wide">
+                                    {activeTab + 1} / {meanings.length}
                                 </div>
-                            </div>
-                            <div className="text-xs text-gray-400 font-medium tracking-wide">
-                                {activeTab + 1} / {meanings.length}
-                            </div>
+                            )}
                         </div>
 
                         {/* タブ ナビゲーション */}
@@ -687,7 +695,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                                     className={`text-sm tracking-wide whitespace-nowrap transition-colors relative pb-1 ${idx === activeTab ? 'text-gray-900 font-medium' : 'text-gray-400'
                                         }`}
                                 >
-                                    Meaning {idx + 1}
+                                    意味 {idx + 1}
                                     {idx === activeTab && (
                                         <span className="absolute left-0 right-0 -bottom-2 h-0.5 bg-gray-800 rounded-full" />
                                     )}
@@ -695,7 +703,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                             ))}
                             {meanings.length < 5 && (
                                 <button onClick={addMeaning} className="text-sm text-blue-500 whitespace-nowrap px-2 pb-1">
-                                    + Add
+                                    ＋ 追加
                                 </button>
                             )}
                         </div>
@@ -703,16 +711,18 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                         {/* 横スクロール Meaningコンテナ */}
                         <div
                             ref={scrollContainerRef}
-                            className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar pb-2 pt-2 -mx-5 px-5"
+                            // カードは本文と同じ幅で、カード同士を gap で離す。
+                            // scroll-px-5 が無いと左端の余白を無視して吸着し、カードが左へずれる。
+                            className="flex gap-5 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-2 pt-2 -mx-5 px-5 scroll-px-5"
                             onScroll={handleScroll}
                             onTouchEnd={handleHorizontalTouchEnd}
                             style={{ scrollBehavior: 'smooth' }}
                         >
                             {meanings.map((item, idx) => (
-                                <div key={item.id} className="w-full shrink-0 snap-start pr-5">
+                                <div key={item.id} className="w-full shrink-0 snap-start">
                                     <div className="border border-gray-100 bg-gray-50/50 rounded-3xl p-5 space-y-6">
                                         <div className="flex items-center justify-between">
-                                            <span className="text-sm text-gray-500 font-medium">Meaning {idx + 1}</span>
+                                            <span className="text-sm text-gray-500 font-medium">意味 {idx + 1}</span>
                                             {meanings.length > 1 && (
                                                 <button
                                                     onClick={() => removeMeaning(idx)}
@@ -747,7 +757,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                     <div className="space-y-6 pt-4 pb-[80px]">
                         {/* Location */}
                         <div className="space-y-2">
-                            <label className="text-gray-400 text-xs ml-1">Location</label>
+                            <label className="text-gray-400 text-xs ml-1">場所</label>
                             <div className="relative">
                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5">
@@ -757,7 +767,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                                 </div>
                                 <input
                                     type="text"
-                                    placeholder="Where did you learn this word?"
+                                    placeholder="この言葉に出会った場所"
                                     value={locationLabel}
                                     onChange={(e) => setLocationLabel(e.target.value)}
                                     className="w-full bg-white border border-gray-200 rounded-2xl pl-11 pr-4 py-4 outline-none focus:border-blue-400 transition-all text-sm"
@@ -767,7 +777,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
 
                         {/* Photo */}
                         <div className="space-y-2">
-                            <label className="text-gray-400 text-xs ml-1">Photo</label>
+                            <label className="text-gray-400 text-xs ml-1">写真</label>
                             <ImagePicker imageKey={imageKey} onChange={setImageKey} />
                         </div>
                     </div>

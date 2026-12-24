@@ -5,9 +5,9 @@ import {
     useTransform,
     type MotionValue,
 } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BsX } from 'react-icons/bs'
-import { useCardAudioEnabled, ttsLangForCardFace } from '~/hooks/cards/use-card-audio'
+import { useCardAudioEnabled } from '~/hooks/cards/use-card-audio'
 import { useTtsPlayer } from '~/hooks/use-tts'
 import { haptic } from '~/lib/haptic'
 import type { Card, CardDirection } from '~/types'
@@ -24,7 +24,10 @@ const CONTENT_HIDE_DISTANCE = 10
 const FRONT_AUDIO_DELAY_MS = 300
 
 interface CardDeckScreenProps {
+    // 中身を取得済みのカード（続きはめくっている裏で足されていく）
     cards: Card[]
+    // デッキ全体の枚数（まだ届いていないぶんも含む）。進捗の分母に使う。
+    totalCount: number
     currentIndex: number
     direction: CardDirection
     onDirectionChange: (direction: CardDirection) => void
@@ -43,6 +46,7 @@ interface CardDeckScreenProps {
 // タップ=反転 / 右=知っている / 左=まだ学習中 / 上=編集（上方向の判定を最優先）。
 export function CardDeckScreen({
     cards,
+    totalCount,
     currentIndex,
     direction,
     onDirectionChange,
@@ -67,7 +71,7 @@ export function CardDeckScreen({
                 <motion.div
                     className="h-full bg-black"
                     initial={false}
-                    animate={{ width: `${(completedCount / cards.length) * 100}%` }}
+                    animate={{ width: `${(completedCount / totalCount) * 100}%` }}
                     transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
                 />
             </div>
@@ -145,7 +149,7 @@ export function CardDeckScreen({
                     {unstudiedCount}
                 </div>
                 <span className="text-black/60 font-medium tabular-nums pointer-events-none">
-                    {completedCount} / {cards.length}
+                    {completedCount} / {totalCount}
                 </span>
                 <div className="h-12 w-12 rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center text-emerald-600 tabular-nums">
                     {masteredCount}
@@ -169,12 +173,15 @@ function SwipeableCard({
     card: Card
     direction: CardDirection
     disabled: boolean
-    play: (text: string, lang: 'en' | 'ja') => Promise<void>
+    play: (text: string) => Promise<void>
     stop: () => void
     onEvaluate: (remembered: boolean) => void
     onEdit: () => void
 }) {
     const [flipped, setFlipped] = useState(false)
+    // この押下でドラッグしたか。マウスではドラッグを離したときにも click が飛ぶため、
+    // めくる・戻す操作を裏返しとして扱わないよう見分ける。
+    const didDragRef = useRef(false)
     // 全文シートを開いている間はカードのドラッグ・反転を止める
     const [isFullTextOpen, setIsFullTextOpen] = useState(false)
     const { enabled: audioEnabled, toggle: toggleAudio } = useCardAudioEnabled()
@@ -187,7 +194,7 @@ function SwipeableCard({
             stop()
         } else {
             const face = flipped ? 'back' : 'front'
-            void play(speechTextOf(card, direction, face), ttsLangForCardFace(direction, face))
+            void play(speechTextOf(card, direction, face))
         }
         toggleAudio()
     }
@@ -215,17 +222,23 @@ function SwipeableCard({
     useEffect(() => {
         if (!audioEnabled) return
         const timer = setTimeout(() => {
-            void play(speechTextOf(card, direction, 'front'), ttsLangForCardFace(direction, 'front'))
+            void play(speechTextOf(card, direction, 'front'))
         }, FRONT_AUDIO_DELAY_MS)
         return () => clearTimeout(timer)
         // card/direction ごとに remount されるため、マウント時の1回でよい
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
-    // 裏面: 反転した瞬間に再生する（遅延なし）
+    // 裏返すたびに、見えた面を再生する（遅延なし）。表に戻したときも読み上げる。
+    // 最初の表示は上の遅延つきの再生に任せるため、マウント時は何もしない。
+    const hasFlippedRef = useRef(false)
     useEffect(() => {
-        if (!flipped || !audioEnabled) return
-        void play(speechTextOf(card, direction, 'back'), ttsLangForCardFace(direction, 'back'))
+        if (!hasFlippedRef.current) {
+            if (!flipped) return
+            hasFlippedRef.current = true
+        }
+        if (!audioEnabled) return
+        void play(speechTextOf(card, direction, flipped ? 'back' : 'front'))
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [flipped])
 
@@ -258,6 +271,12 @@ function SwipeableCard({
             drag={!disabled && !isFullTextOpen}
             dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
             dragElastic={0.7}
+            onPointerDownCapture={() => {
+                didDragRef.current = false
+            }}
+            onDragStart={() => {
+                didDragRef.current = true
+            }}
             onDragEnd={handleDragEnd}
             style={{ x, y, rotate }}
             initial={{ scale: 0.9, opacity: 0 }}
@@ -271,7 +290,7 @@ function SwipeableCard({
                 direction={direction}
                 flipped={flipped}
                 onFlip={() => {
-                    if (isFullTextOpen) return
+                    if (isFullTextOpen || didDragRef.current) return
                     haptic('light')
                     setFlipped((value) => !value)
                 }}

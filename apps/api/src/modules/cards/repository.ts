@@ -12,26 +12,24 @@ import {
 // フラッシュカード(P3)のデッキ取得クエリを定義する。
 // カードは単語1枚で、裏面に配下の全ての意味を並べるため、単語と意味をまとめて取得する。
 
-// デッキ対象の単語を意味つきで取得する。
+// デッキ全体の単語IDを出題順で取得する（中身は取らない）。
 // scope=all        … セット内の全ての言葉
 // scope=unmastered … 未習得(word.isMastered=false)の言葉のみ
 // userId / wordSetId スコープで必ず絞り、出題順（study/repository.ts の studyPriority）で返す。
-// 言葉の順位は、配下の意味のうち最も優先度が高いもので決める。意味は slot 昇順。
+// 言葉の順位は、配下の意味のうち最も優先度が高いもので決める。
 // 表示できる意味を1件も持たない単語はカードとして成立しないため、対象に含めない。
-export const findCardDeckWords = async (
+export const findCardDeckWordIds = async (
 	db: Db,
 	userId: string,
 	wordSetId: string,
 	scope: StudyScope,
-	limit: number,
 	now: Date = new Date(),
-) => {
+): Promise<string[]> => {
 	const conditions = [eq(word.userId, userId), eq(word.wordSetId, wordSetId)];
 	if (scope === "unmastered") {
 		conditions.push(eq(word.isMastered, false));
 	}
 
-	// まず出題順で先頭 limit 件の単語IDだけを決める（全件を取得して並べ替えない）
 	const orderedIds = await db
 		.select({ id: word.id })
 		.from(word)
@@ -42,14 +40,27 @@ export const findCardDeckWords = async (
 		.leftJoin(reviewState, eq(reviewState.meaningId, wordMeaning.id))
 		.where(and(...conditions))
 		.groupBy(word.id)
-		.orderBy(sql`min(${studyPriority(now)})`, asc(word.createdAt))
-		.limit(limit);
+		.orderBy(sql`min(${studyPriority(now)})`, asc(word.createdAt));
 
-	if (orderedIds.length === 0) return [];
-	const deckWordIds = orderedIds.map((row) => row.id);
+	return orderedIds.map((row) => row.id);
+};
+
+// 指定した単語を意味つきで取得し、渡された ID の順で返す（意味は slot 昇順）。
+// userId / wordSetId スコープで必ず絞るため、他人や別セットの ID を渡しても返らない。
+export const findCardWordsByIds = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+	wordIds: string[],
+) => {
+	if (wordIds.length === 0) return [];
 
 	const words = await db.query.word.findMany({
-		where: and(eq(word.userId, userId), inArray(word.id, deckWordIds)),
+		where: and(
+			eq(word.userId, userId),
+			eq(word.wordSetId, wordSetId),
+			inArray(word.id, wordIds),
+		),
 		columns: {
 			id: true,
 			text: true,
@@ -77,8 +88,8 @@ export const findCardDeckWords = async (
 		},
 	});
 
-	// IN 句の結果は順不同なので、決めた出題順に並べ直す
-	const position = new Map(deckWordIds.map((id, index) => [id, index]));
+	// IN 句の結果は順不同なので、渡された順に並べ直す
+	const position = new Map(wordIds.map((id, index) => [id, index]));
 	return words.sort((a, b) => position.get(a.id)! - position.get(b.id)!);
 };
 

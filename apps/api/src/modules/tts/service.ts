@@ -41,6 +41,7 @@ const GOOGLE_TTS_ENDPOINT = "https://texttospeech.googleapis.com/v1/text:synthes
 
 export type SynthesizeSpeechResult =
 	| { ok: true; audio: Uint8Array }
+	| { ok: false; status: 429; error: string }
 	| { ok: false; status: 503; error: string }
 	| { ok: false; status: 502; error: string };
 
@@ -52,6 +53,8 @@ export interface SynthesizeSpeechParams {
 	lang: TtsLang;
 	// テストでフェイクを注入するための依存注入。省略時はグローバルfetch。
 	fetchImpl?: typeof fetch;
+	// 有料の生成をしてよいかを、キャッシュに無かったときだけ確かめる。
+	allowSynthesis?: () => Promise<boolean>;
 }
 
 // 発音音声(MP3)を生成する。KVキャッシュ(MEANING_CACHEを共用)がヒットすれば
@@ -71,6 +74,9 @@ export async function synthesizeSpeech(
 
 	if (!apiKey) {
 		return { ok: false, status: 503, error: "TTS is not configured" };
+	}
+	if (params.allowSynthesis && !(await params.allowSynthesis())) {
+		return { ok: false, status: 429, error: "Too Many Requests" };
 	}
 
 	const { languageCode, voiceName } = VOICE_CONFIG[lang];

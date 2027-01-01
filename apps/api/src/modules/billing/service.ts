@@ -64,6 +64,10 @@ export const getBillingMe = async (
 // ---------------------------------------------------------------------------
 
 const PLANS_CACHE_TTL_SECONDS = 60 * 60;
+// 取れなかった結果を覚えておく長さ（KV の TTL の下限）
+const PLANS_FAILURE_CACHE_TTL_SECONDS = 60;
+// 同時に届いた分は、1回の問い合わせを分け合う
+const pendingPlans = new WeakMap<Bindings["MEANING_CACHE"], Promise<BillingPlans>>();
 
 // 表示できる形（定額・1単位ごとの定期払い）でなければ null。
 // 間隔が「3か月ごと」のような商品は、間隔の単位だけを出すと価格を偽るので出さない。
@@ -87,26 +91,57 @@ export const getBillingPlans = async (env: Bindings): Promise<BillingPlans> => {
 	if (!config) return { pro: null };
 
 	const key = `billing:plans:${config.proProductId}`;
-	const cached = BillingPlansSchema.safeParse(
-		await env.MEANING_CACHE.get(key, "json"),
-	);
-	if (cached.success) return cached.data;
+	const cached = await readPlansCache(env, key);
+	if (cached) return cached;
 
+	let pending = pendingPlans.get(env.MEANING_CACHE);
+	if (!pending) {
+		pending = fetchPlans(env, config, key).finally(() =>
+			pendingPlans.delete(env.MEANING_CACHE),
+		);
+		pendingPlans.set(env.MEANING_CACHE, pending);
+	}
+	return pending;
+};
+
+const readPlansCache = async (env: Bindings, key: string) => {
+	try {
+		const cached = BillingPlansSchema.safeParse(
+			await env.MEANING_CACHE.get(key, "json"),
+		);
+		return cached.success ? cached.data : null;
+	} catch (error) {
+		logError("kv.billing_plans.read_failed", error);
+		return null;
+	}
+};
+
+const fetchPlans = async (
+	env: Bindings,
+	config: BillingConfig,
+	key: string,
+): Promise<BillingPlans> => {
+	let plans: BillingPlans = { pro: null };
 	try {
 		const product = await createPolarClient(config).products.get({
 			id: config.proProductId,
 		});
-		const plans: BillingPlans = { pro: toProPrice(product) };
-		if (plans.pro) {
-			await env.MEANING_CACHE.put(key, JSON.stringify(plans), {
-				expirationTtl: PLANS_CACHE_TTL_SECONDS,
-			});
-		}
-		return plans;
+		plans = { pro: toProPrice(product) };
 	} catch (error) {
 		logPolarError("products.get", error);
-		return { pro: null };
 	}
+	// ログインなしで呼べるので、取れなかった結果も少しだけ覚える。
+	// 覚えないと、Polar が落ちている間の連打がそのまま問い合わせになる。
+	try {
+		await env.MEANING_CACHE.put(key, JSON.stringify(plans), {
+			expirationTtl: plans.pro
+				? PLANS_CACHE_TTL_SECONDS
+				: PLANS_FAILURE_CACHE_TTL_SECONDS,
+		});
+	} catch (error) {
+		logError("kv.billing_plans.write_failed", error);
+	}
+	return plans;
 };
 
 // ---------------------------------------------------------------------------

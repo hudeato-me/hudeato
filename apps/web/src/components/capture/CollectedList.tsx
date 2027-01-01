@@ -5,6 +5,7 @@ import { Button } from '~/components/ui/Button'
 import { InkWaiting } from '~/components/ui/InkWaiting'
 import { isWriting, useCompletion, useCompletionStream } from '~/hooks/use-completion-stream'
 import { useWord } from '~/hooks/use-words'
+import { RATE_LIMITED_MESSAGE } from '~/lib/api-error'
 import { captureFlightId, type CaptureRow, type CaptureSession } from './use-capture-session'
 
 /** この面で集めた言葉。新しい順に並び、意味がその場で書かれていく */
@@ -115,7 +116,11 @@ function CollectedRow({
       {phase === 'rejected' && (
         <div className="flex items-center justify-between gap-3">
           <p role="alert" className="text-[13px] text-danger">
-            {entry?.limit ? '上限のため保存できませんでした' : '保存できませんでした'}
+            {entry?.limit
+              ? '上限のため保存できませんでした'
+              : entry?.error === RATE_LIMITED_MESSAGE
+                ? '操作が続いたため、少し待ってください'
+                : '保存できませんでした'}
           </p>
           <Button variant="secondary" size="sm" onClick={onResend}>
             もう一度

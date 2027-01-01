@@ -13,11 +13,19 @@ export class ApiError extends Error {
   }
 }
 
+// API の 429 の本文は英語なので、そのまま画面に出さない
+export const RATE_LIMITED_MESSAGE = '操作が続いたため、一時的に止めています。少し待ってからお試しください'
+
 /** 失敗した応答を ApiError にする */
 export async function toApiError(res: Response): Promise<ApiError> {
   const body = (await res.json().catch(() => null)) as { error?: unknown } | null
   const limit = res.status === 402 ? LimitExceededErrorSchema.safeParse(body) : null
-  const message = typeof body?.error === 'string' ? body.error : `API Error: ${res.status}`
+  const message =
+    res.status === 429
+      ? RATE_LIMITED_MESSAGE
+      : typeof body?.error === 'string'
+        ? body.error
+        : `API Error: ${res.status}`
   return new ApiError(res.status, message, limit?.success ? limit.data : null)
 }
 

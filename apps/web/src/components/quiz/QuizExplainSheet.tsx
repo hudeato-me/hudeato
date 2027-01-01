@@ -1,113 +1,112 @@
-import { Sheet } from '~/components/ui/Sheet'
 import { useRef } from 'react'
+import { LuPencil } from 'react-icons/lu'
+import { useCapture } from '~/components/shell/capture-context'
+import { Button } from '~/components/ui/Button'
+import { ErrorState } from '~/components/ui/ErrorState'
+import { Sheet } from '~/components/ui/Sheet'
+import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
 import { useQuizExplanation } from '~/hooks/use-quiz'
-import { haptic } from '~/lib/haptic'
 import type { QuizExplainMeaning } from '~/types'
 
-interface QuizExplainSheetProps {
-    isOpen: boolean
-    onClose: () => void
+// 結果から1語を開いたときの解説。直すときは、この面を閉じて言葉の編集を開く
+export function QuizExplainSheet({
+    wordSetId,
+    wordId,
+    onClose,
+}: {
     wordSetId: string
     wordId: string | null
-    // 編集ボタンタップ時。呼び出し側で解説シートを閉じ、編集ドロワーを開く
-    onEdit: (wordId: string) => void
-}
-
-// 結果一覧タップ時の解説ボトムシート。共通の BottomSheet
-// （オーバーレイ + rounded-t-3xl + つまみ・下スワイプで閉じる）を使う。
-export function QuizExplainSheet({ isOpen, onClose, wordSetId, wordId, onEdit }: QuizExplainSheetProps) {
+    onClose: () => void
+}) {
     // 閉じる動きの間も中身を保つため、直前の言葉を覚えておく
     const lastWordIdRef = useRef(wordId)
     if (wordId) lastWordIdRef.current = wordId
-    const shownWordId = lastWordIdRef.current
-    const { data: explain, isLoading, isError } = useQuizExplanation(wordSetId, shownWordId ?? '', isOpen && !!shownWordId)
+    const shownWordId = lastWordIdRef.current ?? ''
+    const word = useQuizExplanation(wordSetId, shownWordId, wordId !== null)
+    const { editWord } = useCapture()
 
     return (
-        <Sheet open={isOpen} onClose={onClose} title="解説" hideTitle>
-            <div className="pt-2 space-y-6">
-                    {isError ? (
-                        <div className="py-10 text-center text-sm text-ink-muted">
-                            解説を読み込めませんでした
+        <Sheet
+            open={wordId !== null}
+            onClose={onClose}
+            title="解説"
+            hideTitle
+            footer={
+                <Button
+                    variant="secondary"
+                    size="lg"
+                    block
+                    icon={<LuPencil aria-hidden />}
+                    onClick={() => {
+                        onClose()
+                        editWord(shownWordId)
+                    }}
+                >
+                    この言葉を直す
+                </Button>
+            }
+        >
+            <div className="space-y-5 pt-2">
+                {word.data ? (
+                    <>
+                        <div className="min-w-0 space-y-1">
+                            <h2 className="break-words font-word text-[1.75rem] text-ink">{word.data.text}</h2>
+                            {word.data.locationLabel && (
+                                <p className="text-[13px] text-ink-muted">{word.data.locationLabel}で出会った言葉</p>
+                            )}
                         </div>
-                    ) : isLoading || !explain ? (
-                        <ExplainSkeleton />
-                    ) : (
-                        <>
-                            <div className="flex items-start justify-between gap-2">
-                                <div className="space-y-1 min-w-0">
-                                    <h2 className="font-word text-[1.6rem] text-ink break-words">{explain.text}</h2>
-                                    {explain.locationLabel && (
-                                        <p className="text-[13px] text-ink-muted">{explain.locationLabel}</p>
-                                    )}
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        haptic('light')
-                                        if (wordId) onEdit(wordId)
-                                    }}
-                                    className="shrink-0 h-9 px-4 rounded-full border border-line text-ink-muted text-[13px] font-medium active:scale-[0.96] active:bg-wash transition-[color,background-color,transform]"
-                                >
-                                    編集する
-                                </button>
-                            </div>
-
-                            <div className="space-y-4">
-                                {explain.meanings.map((meaning, idx) => (
-                                    <MeaningBlock key={meaning.id} meaning={meaning} index={idx} />
-                                ))}
-                            </div>
-                        </>
-                    )}
+                        {word.data.meanings.map((meaning, index) => (
+                            <MeaningBlock
+                                key={meaning.id}
+                                meaning={meaning}
+                                number={word.data.meanings.length > 1 ? index + 1 : null}
+                            />
+                        ))}
+                    </>
+                ) : word.isError ? (
+                    <ErrorState
+                        title="解説を読み込めませんでした"
+                        onRetry={() => void word.refetch()}
+                        isRetrying={word.isFetching}
+                    />
+                ) : (
+                    <SkeletonRegion className="space-y-4">
+                        <Skeleton className="h-8 w-32" />
+                        <Skeleton className="h-28" />
+                    </SkeletonRegion>
+                )}
             </div>
         </Sheet>
     )
 }
 
-// 意味1件分のブロック。null の欄は出さず、整った階層で表示する。
-function MeaningBlock({ meaning, index }: { meaning: QuizExplainMeaning; index: number }) {
-    const fields: { label: string; value: string }[] = [
-        { label: '品詞', value: meaning.partOfSpeech ?? '' },
-        { label: '発音', value: meaning.phonetic ?? '' },
-        { label: '例文', value: meaning.example ?? '' },
-        { label: 'コロケーション', value: meaning.collocation ?? '' },
-        { label: '類語', value: meaning.synonym ?? '' },
-        { label: '語源', value: meaning.etymology ?? '' },
-        { label: '出典', value: meaning.source ?? '' },
-    ].filter((field) => field.value.trim() !== '')
+function MeaningBlock({ meaning, number }: { meaning: QuizExplainMeaning; number: number | null }) {
+    const fields = [
+        { label: '品詞', value: meaning.partOfSpeech },
+        { label: '発音', value: meaning.phonetic },
+        { label: '例文', value: meaning.example },
+        { label: 'いっしょに', value: meaning.collocation },
+        { label: '似た言葉', value: meaning.synonym },
+        { label: '語源', value: meaning.etymology },
+        { label: '出典', value: meaning.source },
+    ].filter((field) => field.value?.trim())
 
     return (
-        <div className="rounded-2xl border border-line bg-paper-sunken p-4 space-y-3">
-            <div className="flex items-center gap-2">
-                <span className="text-[11px] text-ink-muted font-medium">意味 {index + 1}</span>
-                {meaning.isRemembered && (
-                    <div className="w-4 h-4 rounded-full bg-success-soft border border-success/40 flex items-center justify-center">
-                        <div className="w-1.5 h-1.5 rounded-full bg-success" />
-                    </div>
-                )}
-            </div>
-            <p className="text-[15px] text-ink-soft leading-snug">{meaning.meaning}</p>
+        <div className="space-y-3 border-t border-line pt-4">
+            <p className="break-words text-[15px] leading-relaxed text-ink">
+                {number && <span className="mr-2 text-[13px] text-ink-muted">{number}</span>}
+                {meaning.meaning}
+            </p>
             {fields.length > 0 && (
-                <div className="space-y-2 pt-1">
+                <dl className="space-y-2 text-[13px] leading-relaxed">
                     {fields.map((field) => (
-                        <div key={field.label} className="flex gap-3 text-[13px]">
-                            <span className="text-ink-muted shrink-0 w-[76px]">{field.label}</span>
-                            <span className="text-ink-muted leading-snug">{field.value}</span>
+                        <div key={field.label} className="flex gap-3">
+                            <dt className="w-18 shrink-0 text-ink-muted">{field.label}</dt>
+                            <dd className="min-w-0 break-words text-ink-soft">{field.value}</dd>
                         </div>
                     ))}
-                </div>
+                </dl>
             )}
-        </div>
-    )
-}
-
-// 解説取得中のスケルトン
-function ExplainSkeleton() {
-    return (
-        <div className="space-y-4 animate-pulse">
-            <div className="h-7 w-32 bg-wash rounded-lg" />
-            <div className="h-28 w-full bg-wash rounded-2xl" />
-            <div className="h-28 w-full bg-wash rounded-2xl" />
         </div>
     )
 }

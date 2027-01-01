@@ -1,52 +1,378 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { LuChevronRight, LuGalleryHorizontalEnd, LuListChecks } from 'react-icons/lu'
+import type { QuizDirection, StudySummaryResponse } from '@hudeato/schema'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { useEffect, useState, type ReactNode } from 'react'
+import { LuChevronRight, LuGalleryHorizontalEnd, LuListChecks, LuSlidersHorizontal } from 'react-icons/lu'
+import { useCapture } from '~/components/shell/capture-context'
 import { PageContainer, PageHeader } from '~/components/shell/Page'
-import { HapticOverlay } from '~/components/ui/haptic'
+import { RatioStroke } from '~/components/study/RatioStroke'
+import { StudySettingsSheet, type StudyMode } from '~/components/study/StudySettingsSheet'
+import { Button } from '~/components/ui/Button'
+import { EmptyState } from '~/components/ui/EmptyState'
+import { ErrorState } from '~/components/ui/ErrorState'
+import { HapticButton, HapticOverlay } from '~/components/ui/haptic'
+import { IconButton } from '~/components/ui/IconButton'
+import { Kbd } from '~/components/ui/Kbd'
+import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
+import { useHotkeys } from '~/hooks/use-hotkeys'
+import { useQuizSessions } from '~/hooks/use-quiz'
+import { useStudyRecorder, useStudySummary } from '~/hooks/use-study'
 import { useContentContext } from '~/lib/content-context'
-import { haptic } from '~/lib/haptic'
+import { primeQuizSound } from '~/lib/quiz-sound'
+import { dropQuizDecks, prepareQuizDeck } from '~/lib/study/quiz-deck'
+import { useStudySettings, type StudySettings } from '~/lib/study/settings'
 
 export const Route = createFileRoute('/_content/study')({
     ssr: false,
     component: StudyPage,
 })
 
-const MODES = [
-    { to: '/quiz', title: '4択クイズ', description: '選んで覚える、テンポの良い復習', icon: LuListChecks },
-    { to: '/cards', title: '単語帳', description: 'スワイプでテンポよく振り返る', icon: LuGalleryHorizontalEnd },
-] as const
+// 4択を作るのに必要な言葉の数
+const QUIZ_MIN_WORDS = 4
+
+const DIRECTION_LABEL: Record<QuizDirection, string> = {
+    wordToMeaning: '言葉 → 意味',
+    meaningToWord: '意味 → 言葉',
+}
+
+const describeQuiz = ({ quiz }: StudySettings) =>
+    [
+        DIRECTION_LABEL[quiz.direction],
+        `${quiz.count}問`,
+        `${quiz.timeLimit}秒`,
+        quiz.scope === 'unanswered' && 'まだの言葉',
+    ]
+        .filter(Boolean)
+        .join('・')
+
+const describeCards = ({ cards }: StudySettings) =>
+    [DIRECTION_LABEL[cards.direction], cards.scope === 'unmastered' ? 'まだの言葉' : 'すべて'].join('・')
 
 function StudyPage() {
-    // コンテキストから選択中の単語セット名を表示する
-    const { selectedWordSetId, wordSets } = useContentContext()
-    const selectedWordSetName = wordSets.find((s) => s.id === selectedWordSetId)?.name ?? ''
+    const { selectedWordSetId, isWordSetsLoading, openCreateSet } = useContentContext()
+
+    if (!selectedWordSetId && !isWordSetsLoading) {
+        return (
+            <EmptyState
+                headingLevel="h1"
+                title="まだセットがありません"
+                description="セットを作って言葉を集めると、ここで復習できます。"
+                action={<Button onClick={openCreateSet}>セットを作る</Button>}
+                className="pt-20"
+            />
+        )
+    }
+
+    return <StudyHome wordSetId={selectedWordSetId ?? ''} />
+}
+
+function StudyHome({ wordSetId }: { wordSetId: string }) {
+    const navigate = useNavigate()
+    const settings = useStudySettings()
+    const summary = useStudySummary(wordSetId)
+    const recorder = useStudyRecorder()
+    const [settingsMode, setSettingsMode] = useState<StudyMode | null>(null)
+
+    const total = summary.data?.totalWords ?? 0
+    const canQuiz = total >= QUIZ_MIN_WORDS
+    const canFlip = total > 0
+
+    // 始めた瞬間に1問目が出るよう、先に問題を作っておく
+    useEffect(() => {
+        if (!wordSetId || !canQuiz) return
+        dropQuizDecks()
+        prepareQuizDeck(wordSetId, settings.quiz, recorder.settled).catch(() => {})
+    }, [wordSetId, canQuiz, settings.quiz, summary.data, recorder])
+
+    const start = (mode: StudyMode) => {
+        if (mode === 'quiz') {
+            if (!canQuiz) return
+            // 時間切れの音は指が触れていなくても鳴らすので、ここで音の準備をする
+            primeQuizSound()
+            void navigate({ to: '/quiz' })
+            return
+        }
+        if (canFlip) void navigate({ to: '/cards' })
+    }
+
+    useHotkeys({
+        enter: () => start('quiz'),
+        q: () => start('quiz'),
+        c: () => start('cards'),
+    })
 
     return (
         <PageContainer>
-            <PageHeader
-                title="学習"
-                description={selectedWordSetName ? `${selectedWordSetName} の言葉で学ぶ` : undefined}
-            />
-            <ul className="grid gap-3 lg:grid-cols-2">
-                {MODES.map(({ to, title, description, icon: Icon }) => (
-                    <li key={to}>
-                        <Link
-                            to={to}
-                            onClick={() => haptic('medium')}
-                            className="relative flex w-full items-center gap-4 rounded-card border border-line bg-paper-raised p-5 shadow-paper transition-[transform,background-color] hover:bg-paper-sunken active:scale-[0.98] motion-reduce:active:scale-100"
-                        >
-                            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-2xl text-accent">
-                                <Icon aria-hidden />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                                <span className="block font-medium">{title}</span>
-                                <span className="mt-0.5 block text-[13px] leading-snug text-ink-muted">{description}</span>
-                            </span>
-                            <LuChevronRight aria-hidden className="shrink-0 text-ink-muted" />
-                            <HapticOverlay />
-                        </Link>
+            <PageHeader title="学習" desktopOnly />
+            <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-10">
+                <div className="space-y-3">
+                    <TodaySheet
+                        summary={summary.data}
+                        isError={summary.isError}
+                        isFetching={summary.isFetching}
+                        onRetry={() => void summary.refetch()}
+                        settingsLabel={describeQuiz(settings)}
+                        onStart={() => start('quiz')}
+                        onFlip={() => start('cards')}
+                    />
+                    <ModeRow
+                        title="4択クイズ"
+                        detail={describeQuiz(settings)}
+                        icon={<LuListChecks aria-hidden />}
+                        shortcut="Q"
+                        disabled={!canQuiz}
+                        onStart={() => start('quiz')}
+                        onSettings={() => setSettingsMode('quiz')}
+                    />
+                    <ModeRow
+                        title="単語帳"
+                        detail={describeCards(settings)}
+                        icon={<LuGalleryHorizontalEnd aria-hidden />}
+                        shortcut="C"
+                        disabled={!canFlip}
+                        onStart={() => start('cards')}
+                        onSettings={() => setSettingsMode('cards')}
+                    />
+                </div>
+                <RecentQuizzes wordSetId={wordSetId} />
+            </div>
+            <StudySettingsSheet mode={settingsMode} onClose={() => setSettingsMode(null)} onStart={start} />
+        </PageContainer>
+    )
+}
+
+const SHEET_CLASS =
+    'paper-grain flex min-h-[22rem] flex-col rounded-card border border-line bg-paper-raised p-6 shadow-[0_1px_0_#fff,0_2px_0_#e3dfd5,0_4px_0_#fbfaf6,0_5px_0_#e3dfd5,0_10px_24px_rgb(29_28_26_/_0.08)] lg:min-h-[24rem] lg:p-10'
+
+/** 今日取り組むぶんを1枚にまとめ、開いてすぐ始められるようにする */
+function TodaySheet({
+    summary,
+    isError,
+    isFetching,
+    onRetry,
+    settingsLabel,
+    onStart,
+    onFlip,
+}: {
+    summary: StudySummaryResponse | undefined
+    isError: boolean
+    isFetching: boolean
+    onRetry: () => void
+    settingsLabel: string
+    onStart: () => void
+    onFlip: () => void
+}) {
+    const { openCapture } = useCapture()
+
+    if (!summary) {
+        return isError ? (
+            <section className={SHEET_CLASS}>
+                <ErrorState
+                    title="今日の復習を読み込めませんでした"
+                    onRetry={onRetry}
+                    isRetrying={isFetching}
+                    className="m-auto py-0"
+                />
+            </section>
+        ) : (
+            <SkeletonRegion className={SHEET_CLASS}>
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="mt-3 h-12 w-40" />
+                <Skeleton className="mt-8 h-7 w-3/4" />
+                <Skeleton className="mt-3 h-7 w-1/2" />
+                <Skeleton className="mt-auto h-13 rounded-full" />
+            </SkeletonRegion>
+        )
+    }
+
+    if (summary.totalWords === 0) {
+        return (
+            <section className={SHEET_CLASS}>
+                <EmptyState
+                    title="復習する言葉は、これから"
+                    description="気になった言葉を集めると、ここに今日の復習が並びます。"
+                    action={<Button onClick={() => openCapture()}>言葉を集める</Button>}
+                    className="m-auto py-0"
+                />
+            </section>
+        )
+    }
+
+    const today = summary.dueWords + summary.newWords
+    const missing = QUIZ_MIN_WORDS - summary.totalWords
+
+    return (
+        <section className={SHEET_CLASS} aria-labelledby="today-heading">
+            <h2 id="today-heading" className="text-sm text-ink-muted">
+                今日の復習
+            </h2>
+            {missing > 0 ? (
+                <p className="text-phrase mt-2 text-xl leading-relaxed text-ink">
+                    4択クイズは、あと{missing}語で作れます
+                </p>
+            ) : today > 0 ? (
+                <>
+                    <p className="mt-1 text-ink">
+                        <span className="text-6xl font-medium tabular-nums">{today}</span>
+                        <span className="ml-2 text-lg">語</span>
+                    </p>
+                    <p className="mt-1 text-[13px] text-ink-muted">
+                        {[
+                            summary.dueWords > 0 && `そろそろ思い出したい ${summary.dueWords}語`,
+                            summary.newWords > 0 && `はじめて解く ${summary.newWords}語`,
+                        ]
+                            .filter(Boolean)
+                            .join('・')}
+                    </p>
+                </>
+            ) : (
+                <p className="text-phrase mt-2 text-xl leading-relaxed text-ink">今日のぶんは、もう済んでいます</p>
+            )}
+
+            <ul
+                aria-label="次に出る言葉"
+                className="my-5 flex min-h-0 flex-1 flex-wrap content-center items-baseline gap-x-5 gap-y-2 overflow-hidden"
+            >
+                {summary.nextWords.map((word) => (
+                    <li key={word.id} className="max-w-full truncate font-word text-xl text-ink-soft lg:text-2xl">
+                        {word.text}
                     </li>
                 ))}
             </ul>
-        </PageContainer>
+
+            {missing > 0 ? (
+                <div className="flex flex-col gap-2 lg:flex-row">
+                    <Button size="lg" onClick={() => openCapture()} className="lg:min-w-56">
+                        言葉を集める
+                    </Button>
+                    <Button size="lg" variant="secondary" onClick={onFlip}>
+                        単語帳でめくる
+                    </Button>
+                </div>
+            ) : (
+                <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
+                    <Button
+                        size="lg"
+                        variant={today > 0 ? 'primary' : 'secondary'}
+                        haptic="medium"
+                        onClick={onStart}
+                        className="lg:min-w-56"
+                    >
+                        {today > 0 ? '復習を始める' : '先の言葉も解いておく'}
+                        <Kbd combo="enter" inverse={today > 0} />
+                    </Button>
+                    <p className="text-center text-[13px] text-ink-muted">4択・{settingsLabel}</p>
+                </div>
+            )}
+        </section>
+    )
+}
+
+function ModeRow({
+    title,
+    detail,
+    icon,
+    shortcut,
+    disabled,
+    onStart,
+    onSettings,
+}: {
+    title: string
+    detail: string
+    icon: ReactNode
+    shortcut: string
+    disabled: boolean
+    onStart: () => void
+    onSettings: () => void
+}) {
+    return (
+        <div className="flex items-center rounded-card border border-line bg-paper-raised pr-2">
+            <HapticButton
+                onClick={onStart}
+                disabled={disabled}
+                className="flex min-w-0 flex-1 items-center gap-4 rounded-l-card py-4 pl-4 pr-2 text-left transition-colors hover:bg-wash active:bg-wash-strong disabled:pointer-events-none disabled:opacity-45"
+            >
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-wash text-xl text-ink">
+                    {icon}
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
+                        {title}
+                        <Kbd>{shortcut}</Kbd>
+                    </span>
+                    <span className="block truncate text-[13px] text-ink-muted">{detail}</span>
+                </span>
+            </HapticButton>
+            <IconButton label={`${title}の設定`} icon={<LuSlidersHorizontal />} onClick={onSettings} />
+        </div>
+    )
+}
+
+const SHOWN_SESSIONS = 5
+
+const dayLabel = (timestamp: number) => {
+    const date = new Date(timestamp)
+    const today = new Date()
+    const time = date.toLocaleTimeString('ja-JP', { hour: 'numeric', minute: '2-digit' })
+    if (date.toDateString() === today.toDateString()) return `今日 ${time}`
+    return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`
+}
+
+function RecentQuizzes({ wordSetId }: { wordSetId: string }) {
+    const sessions = useQuizSessions(wordSetId)
+
+    return (
+        <section aria-labelledby="recent-heading" className="mt-8 lg:mt-0">
+            <h2 id="recent-heading" className="mb-2 px-1 text-sm text-ink-muted">
+                最近のクイズ
+            </h2>
+            {sessions.data ? (
+                sessions.data.length === 0 ? (
+                    <p className="border-t border-line px-1 py-4 text-[13px] leading-relaxed text-ink-muted">
+                        解いたクイズの結果は、ここに残ります。
+                    </p>
+                ) : (
+                    <ul className="divide-y divide-line border-t border-line">
+                        {sessions.data.slice(0, SHOWN_SESSIONS).map((session) => (
+                            <li key={session.id}>
+                                <Link
+                                    to="/quiz"
+                                    search={{ session: session.id }}
+                                    className="relative flex items-center gap-3 px-1 py-3 transition-colors hover:bg-wash active:bg-wash-strong"
+                                >
+                                    <span className="w-16 shrink-0">
+                                        <span className="block text-[15px] tabular-nums text-ink">
+                                            {session.correctCount}
+                                            <span className="text-ink-muted"> / {session.totalCount}</span>
+                                        </span>
+                                        <RatioStroke
+                                            ratio={session.correctCount / session.totalCount}
+                                            className="h-1.5"
+                                        />
+                                    </span>
+                                    <span className="min-w-0 flex-1 text-[13px] text-ink-muted">
+                                        <span className="block truncate">{dayLabel(session.createdAt)}</span>
+                                        <span className="block truncate">{DIRECTION_LABEL[session.direction]}</span>
+                                    </span>
+                                    <LuChevronRight aria-hidden className="shrink-0 text-ink-muted" />
+                                    <HapticOverlay />
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )
+            ) : sessions.isError ? (
+                <div className="border-t border-line px-1 py-4 text-[13px] text-ink-muted">
+                    結果を読み込めませんでした。
+                    <Button variant="ghost" size="sm" onClick={() => void sessions.refetch()}>
+                        もう一度読み込む
+                    </Button>
+                </div>
+            ) : (
+                <SkeletonRegion className="space-y-2">
+                    <Skeleton className="h-14" />
+                    <Skeleton className="h-14" />
+                </SkeletonRegion>
+            )}
+        </section>
     )
 }

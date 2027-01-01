@@ -1,181 +1,40 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { AnimatePresence, motion } from 'motion/react'
-import { TRANSITION } from '~/lib/motion'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { QuizConfigScreen } from '~/components/quiz/QuizConfigScreen'
-import { QuizPlayingScreen } from '~/components/quiz/QuizPlayingScreen'
-import { QuizResultScreen } from '~/components/quiz/QuizResultScreen'
-import { PageContainer, PageHeader } from '~/components/shell/Page'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { QuizPlay } from '~/components/quiz/QuizPlay'
+import { QuizResult } from '~/components/quiz/QuizResult'
+import { QuizSkeleton } from '~/components/quiz/QuizSkeleton'
+import { useCapture } from '~/components/shell/capture-context'
+import { PageContainer } from '~/components/shell/Page'
+import type { WordEdit } from '~/components/study/QuickEditDialog'
 import { Button } from '~/components/ui/Button'
 import { EmptyState } from '~/components/ui/EmptyState'
 import { ErrorState } from '~/components/ui/ErrorState'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
-import {
-    useAnswerQuiz,
-    useGenerateQuiz,
-    useInvalidateWordsAfterQuiz,
-    useQuizSessionDetail,
-    useSaveQuizSession,
-} from '~/hooks/use-quiz'
+import { useIsDesktop } from '~/hooks/use-media-query'
+import { useOnline } from '~/hooks/use-online'
+import { useQuizSessionDetail } from '~/hooks/use-quiz'
+import { useStudyRecorder } from '~/hooks/use-study'
 import { useContentContext } from '~/lib/content-context'
-import { haptic } from '~/lib/haptic'
-import { primeQuizSound } from '~/lib/quiz-sound'
-import type { QuizDirection, QuizQuestion, QuizScope, QuizSessionItem, QuizTimeLimit } from '~/types'
+import { prepareQuizDeck, takeQuizDeck } from '~/lib/study/quiz-deck'
+import { applyEditToQuestions, questionsToRetry } from '~/lib/study/quiz-session'
+import { studySettings, updateStudySettings, type QuizSettings } from '~/lib/study/settings'
+import type { QuizQuestion, QuizSessionItem } from '~/types'
 
 export const Route = createFileRoute('/_content/quiz')({
     ssr: false,
-    component: QuizPage,
+    // session があれば、その回の結果を見る。無ければすぐ出題する
+    validateSearch: (search: Record<string, unknown>): { session?: string } =>
+        typeof search.session === 'string' ? { session: search.session } : {},
+    component: QuizRoute,
 })
 
-// 1ルート内ステートマシン（config → playing → result / history）。URLには載せない。
-// history は過去セッションの結果を再表示するフェーズ（config画面の履歴カードから遷移）。
-type QuizPhase = 'config' | 'playing' | 'result' | 'history'
-
-function QuizPage() {
-    const { selectedWordSetId, setImmersive, isWordSetsLoading, openCreateSet } = useContentContext()
-    const invalidateWordsAfterQuiz = useInvalidateWordsAfterQuiz()
-
-    const [phase, setPhase] = useState<QuizPhase>('config')
-
-    // playingフェーズの間だけレイアウトのHeader/Footerを退場させる（没入モード）。
-    // フェーズが変わった瞬間・アンマウント時には必ずOFFに戻す（クリーンアップ漏れ厳禁）。
-    useEffect(() => {
-        setImmersive(phase === 'playing')
-        return () => setImmersive(false)
-    }, [phase, setImmersive])
-    // 出題設定
-    const [scope, setScope] = useState<QuizScope>('all')
-    const [direction, setDirection] = useState<QuizDirection>('wordToMeaning')
-    const [count, setCount] = useState(10)
-    const [timeLimit, setTimeLimit] = useState<QuizTimeLimit>(20)
-    // 直前の生成が0件だった場合の空状態、およびAPIエラー
-    const [emptyState, setEmptyState] = useState<QuizScope | null>(null)
-    const [hasGenerateError, setHasGenerateError] = useState(false)
-
-    // 進行中のクイズ
-    const [questions, setQuestions] = useState<QuizQuestion[]>([])
-    const [currentIndex, setCurrentIndex] = useState(0)
-    const [answers, setAnswers] = useState<QuizSessionItem[]>([])
-
-    // 履歴表示中のセッションID
-    const [historySessionId, setHistorySessionId] = useState<string | null>(null)
-
-    const { mutate: generateQuiz, isPending: isCreating } = useGenerateQuiz()
-    const [waitingForAnswers, setWaitingForAnswers] = useState(false)
-    const isGenerating = waitingForAnswers || isCreating
-    const { mutateAsync: submitAnswer } = useAnswerQuiz(selectedWordSetId ?? '')
-    // 送信中の回答。出題順は直前までの回答結果で決まるため、
-    // 次のクイズを作る前に、これが済むのを待つ（待たないと、いま答えた言葉がまた出る）。
-    const pendingAnswers = useRef(new Set<Promise<unknown>>())
-    const { mutate: saveQuizSession } = useSaveQuizSession(selectedWordSetId ?? '')
-    const {
-        data: historyDetail,
-        isLoading: isHistoryLoading,
-        isError: isHistoryError,
-    } = useQuizSessionDetail(selectedWordSetId ?? '', historySessionId ?? '', phase === 'history' && !!historySessionId)
-
-    // クイズ生成をキックする。config画面の「開始」・空状態からの「すべてから出題する」・
-    // 結果画面の「次の問題に進む」の3箇所から共通で呼ばれる。
-    const startQuiz = async (targetScope: QuizScope) => {
-        if (!selectedWordSetId || isGenerating) return
-        haptic('medium')
-        // iOS Safari は AudioContext の resume がユーザー操作中でないと効かないため、
-        // クイズ生成(非同期)より先にこのタップの中で起こしておく。
-        // これが無いと、タップの発生しない1問目の時間切れで効果音が鳴らない。
-        primeQuizSound()
-        setScope(targetScope)
-        setEmptyState(null)
-        setHasGenerateError(false)
-        // 失敗した回答があっても、クイズの生成は止めない
-        setWaitingForAnswers(true)
-        await Promise.allSettled(pendingAnswers.current)
-        setWaitingForAnswers(false)
-        generateQuiz(
-            { wordSetId: selectedWordSetId, scope: targetScope, direction, count },
-            {
-                onSuccess: (data) => {
-                    if (data.questions.length === 0) {
-                        // 0件のときは開始画面のまま丁寧な空状態を出す
-                        setEmptyState(targetScope)
-                        setPhase('config')
-                        return
-                    }
-                    setQuestions(data.questions)
-                    setCurrentIndex(0)
-                    setAnswers([])
-                    setPhase('playing')
-                },
-                onError: (err) => {
-                    console.error('クイズ生成に失敗しました:', err)
-                    setHasGenerateError(true)
-                    setPhase('config')
-                },
-            },
-        )
-    }
-
-    // 結果画面の「同じ問題をやり直す」。APIは呼ばず、同じ questions のまま index/answers だけリセットする。
-    const retrySameQuiz = () => {
-        haptic('medium')
-        primeQuizSound()
-        setCurrentIndex(0)
-        setAnswers([])
-        setPhase('playing')
-    }
-
-    // 1問回答したときの処理。回答はバックグラウンドで送信し、画面は待たせない。
-    const handleAnswer = (item: QuizSessionItem) => {
-        const sending = submitAnswer({
-            wordId: item.wordId,
-            meaningId: item.meaningId,
-            correct: item.correct,
-        })
-            .catch((err) => console.error('クイズ回答の記録に失敗しました:', err))
-            .finally(() => pendingAnswers.current.delete(sending))
-        pendingAnswers.current.add(sending)
-
-        const updatedAnswers = [...answers, item]
-        setAnswers(updatedAnswers)
-
-        if (currentIndex + 1 < questions.length) {
-            setCurrentIndex((i) => i + 1)
-        } else {
-            // セッション終了: isMastered/isRemembered が変わるため一覧・ダッシュボードを更新
-            if (selectedWordSetId) invalidateWordsAfterQuiz(selectedWordSetId)
-            // 結果画面到達時に1回だけセッションを保存する（失敗してもUXは止めない）
-            saveQuizSession(
-                { scope, direction, timeLimitSeconds: timeLimit, items: updatedAnswers },
-                { onError: (err) => console.error('クイズセッションの保存に失敗しました:', err) },
-            )
-            setPhase('result')
-        }
-    }
-
-    const handleQuit = () => {
-        haptic('light')
-        setPhase('config')
-    }
-
-    // 履歴カードタップ → 過去の結果画面を表示
-    const handleSelectHistorySession = (sessionId: string) => {
-        haptic('light')
-        setHistorySessionId(sessionId)
-        setPhase('history')
-    }
-
-    const handleBackFromHistory = () => {
-        haptic('light')
-        setHistorySessionId(null)
-        setPhase('config')
-    }
+function QuizRoute() {
+    const { selectedWordSetId, isWordSetsLoading, openCreateSet } = useContentContext()
+    const { session } = Route.useSearch()
 
     if (!selectedWordSetId) {
         return isWordSetsLoading ? (
-            <SkeletonRegion className="mx-auto max-w-[30rem] space-y-4">
-                <Skeleton className="h-12 rounded-full" />
-                <Skeleton className="h-12 rounded-full" />
-                <Skeleton className="h-13 rounded-full" />
-            </SkeletonRegion>
+            <QuizSkeleton />
         ) : (
             <EmptyState
                 headingLevel="h1"
@@ -187,114 +46,270 @@ function QuizPage() {
         )
     }
 
-    const currentQuestion = questions[currentIndex]
+    return session ? (
+        <PastResult wordSetId={selectedWordSetId} sessionId={session} />
+    ) : (
+        // セットを切り替えたら、出題を作り直す
+        <QuizRun key={selectedWordSetId} wordSetId={selectedWordSetId} />
+    )
+}
+
+type Phase =
+    | { name: 'loading' }
+    | { name: 'error' }
+    | { name: 'empty'; settings: QuizSettings }
+    | { name: 'playing' | 'result'; run: Run; items: QuizSessionItem[] }
+
+interface Run {
+    id: number
+    questions: QuizQuestion[]
+    settings: QuizSettings
+    /** 間違えた問題だけの出し直し。回の結果としては残さない */
+    isRetry: boolean
+}
+
+function QuizRun({ wordSetId }: { wordSetId: string }) {
+    const { setImmersive } = useContentContext()
+    const navigate = useNavigate()
+    const recorder = useStudyRecorder()
+    const { openCapture } = useCapture()
+    const isDesktop = useIsDesktop()
+    const isOnline = useOnline()
+    const [phase, setPhase] = useState<Phase>({ name: 'loading' })
+    const requestRef = useRef(0)
+
+    const load = useCallback(async () => {
+        const request = ++requestRef.current
+        const settings = studySettings().quiz
+        setPhase({ name: 'loading' })
+        try {
+            const deck = await takeQuizDeck(wordSetId, settings, recorder.settled)
+            if (request !== requestRef.current) return
+            setPhase(
+                deck.questions.length === 0
+                    ? { name: 'empty', settings }
+                    : {
+                          name: 'playing',
+                          run: { id: request, questions: deck.questions, settings, isRetry: false },
+                          items: [],
+                      },
+            )
+        } catch (error) {
+            if (request !== requestRef.current) return
+            console.error('クイズの問題を作れませんでした:', error)
+            setPhase({ name: 'error' })
+        }
+    }, [wordSetId, recorder])
+
+    useEffect(() => {
+        void load()
+        return () => {
+            requestRef.current += 1
+        }
+    }, [load])
+
+    // 通信が戻ったら、押さなくても取り直す
+    const isFailed = phase.name === 'error'
+    useEffect(() => {
+        if (!isFailed) return
+        window.addEventListener('online', load)
+        return () => window.removeEventListener('online', load)
+    }, [isFailed, load])
+
+    const isImmersive =
+        phase.name === 'playing' || phase.name === 'loading' || (phase.name === 'result' && !isDesktop)
+    useEffect(() => {
+        setImmersive(isImmersive)
+        return () => setImmersive(false)
+    }, [isImmersive, setImmersive])
+
+    const backToStudy = () => void navigate({ to: '/study' })
+
+    if (phase.name === 'loading') return <QuizSkeleton />
+
+    if (phase.name === 'error') {
+        return (
+            <ErrorState
+                headingLevel="h1"
+                title={isOnline ? '問題を作れませんでした' : 'オフラインです'}
+                description={
+                    isOnline
+                        ? '通信環境を確認して、もう一度お試しください。'
+                        : 'つながると、クイズを始められます。'
+                }
+                onRetry={() => void load()}
+                secondaryAction={
+                    <Button variant="ghost" onClick={backToStudy}>
+                        学習に戻る
+                    </Button>
+                }
+                className="pt-24"
+            />
+        )
+    }
+
+    if (phase.name === 'empty') {
+        const isNarrowed = phase.settings.scope === 'unanswered'
+        return (
+            <EmptyState
+                headingLevel="h1"
+                title={isNarrowed ? 'まだ覚えていない言葉は、残っていません' : '4択を作るには、言葉が4つ必要です'}
+                description={
+                    isNarrowed
+                        ? 'すべての言葉から出すと、覚えた言葉も確かめられます。'
+                        : '意味の入った言葉が4つ集まると、クイズを作れます。'
+                }
+                action={
+                    isNarrowed ? (
+                        <Button
+                            onClick={() => {
+                                updateStudySettings('quiz', { scope: 'all' })
+                                void load()
+                            }}
+                        >
+                            すべての言葉から出す
+                        </Button>
+                    ) : (
+                        <Button onClick={() => openCapture()}>言葉を集める</Button>
+                    )
+                }
+                secondaryAction={
+                    <Button variant="ghost" onClick={backToStudy}>
+                        学習に戻る
+                    </Button>
+                }
+                className="pt-24"
+            />
+        )
+    }
+
+    const { run, items } = phase
+
+    const finish = (answered: QuizSessionItem[]) => {
+        const { settings } = run
+        if (!run.isRetry) {
+            recorder.record({
+                kind: 'session',
+                setId: wordSetId,
+                body: {
+                    scope: settings.scope,
+                    direction: settings.direction,
+                    timeLimitSeconds: settings.timeLimit,
+                    items: answered,
+                },
+            })
+        }
+        setPhase({ name: 'result', run, items: [...answered] })
+        // 次の回は、押した瞬間に出せるように作っておく
+        prepareQuizDeck(wordSetId, studySettings().quiz, recorder.settled).catch(() => {})
+    }
+
+    if (phase.name === 'playing') {
+        return (
+            <QuizPlay
+                key={run.id}
+                wordSetId={wordSetId}
+                questions={run.questions}
+                direction={run.settings.direction}
+                timeLimit={run.settings.timeLimit}
+                onAnswer={({ wordId, meaningId, correct }) =>
+                    recorder.record({ kind: 'answer', setId: wordSetId, body: { wordId, meaningId, correct } })
+                }
+                onFinish={finish}
+                onQuit={backToStudy}
+                onEdited={(edit: WordEdit) =>
+                    setPhase((current) =>
+                        current.name === 'playing'
+                            ? {
+                                  ...current,
+                                  run: {
+                                      ...current.run,
+                                      questions: applyEditToQuestions(
+                                          current.run.questions,
+                                          edit,
+                                          current.run.settings.direction,
+                                      ),
+                                  },
+                              }
+                            : current,
+                    )
+                }
+            />
+        )
+    }
+
+    const missed = items.filter((item) => !item.correct).length
+    const next = { label: '次のクイズへ', onAction: () => void load() }
+    const retry = {
+        label: `まちがえた${missed}問をもう一度`,
+        onAction: () => {
+            const id = ++requestRef.current
+            setPhase({
+                name: 'playing',
+                run: { ...run, id, questions: questionsToRetry(run.questions, items), isRetry: true },
+                items: [],
+            })
+        },
+    }
 
     return (
-        <PageContainer width="narrow">
-        {phase === 'config' && <PageHeader title="4択クイズ" desktopOnly />}
-        <AnimatePresence mode="wait">
-            {phase === 'config' && (
-                <PhaseTransition key="config">
-                    <QuizConfigScreen
-                        wordSetId={selectedWordSetId}
-                        scope={scope}
-                        direction={direction}
-                        count={count}
-                        timeLimit={timeLimit}
-                        onScopeChange={(value) => {
-                            setScope(value)
-                            setEmptyState(null)
-                        }}
-                        onDirectionChange={(value) => {
-                            setDirection(value)
-                            setEmptyState(null)
-                        }}
-                        onCountChange={(value) => {
-                            setCount(value)
-                            setEmptyState(null)
-                        }}
-                        onTimeLimitChange={setTimeLimit}
-                        onStart={() => startQuiz(scope)}
-                        isGenerating={isGenerating}
-                        emptyState={emptyState}
-                        onSwitchToAll={() => startQuiz('all')}
-                        hasError={hasGenerateError}
-                        onSelectHistorySession={handleSelectHistorySession}
-                    />
-                </PhaseTransition>
-            )}
-            {phase === 'playing' && currentQuestion && (
-                <PhaseTransition key="playing">
-                    <QuizPlayingScreen
-                        question={currentQuestion}
-                        currentIndex={currentIndex}
-                        total={questions.length}
-                        timeLimitSeconds={timeLimit}
-                        direction={direction}
-                        onAnswer={handleAnswer}
-                        onQuit={handleQuit}
-                    />
-                </PhaseTransition>
-            )}
-            {phase === 'result' && (
-                <PhaseTransition key="result">
-                    <QuizResultScreen
-                        wordSetId={selectedWordSetId}
-                        items={answers}
-                        direction={direction}
-                        footer={{
-                            mode: 'live',
-                            isGeneratingNext: isGenerating,
-                            onNext: () => startQuiz(scope),
-                            onRetrySame: retrySameQuiz,
-                            onQuit: handleQuit,
-                        }}
-                    />
-                </PhaseTransition>
-            )}
-            {phase === 'history' && (
-                <PhaseTransition key="history">
-                    {isHistoryError ? (
-                        <ErrorState
-                            title="履歴を読み込めませんでした"
-                            secondaryAction={
-                                <Button variant="secondary" onClick={handleBackFromHistory}>
-                                    戻る
-                                </Button>
-                            }
-                            className="pt-20"
-                        />
-                    ) : isHistoryLoading || !historyDetail ? (
-                        <SkeletonRegion className="space-y-3">
-                            <Skeleton className="h-40 rounded-card" />
-                            <Skeleton className="h-20 rounded-card" />
-                            <Skeleton className="h-20 rounded-card" />
-                        </SkeletonRegion>
-                    ) : (
-                        <QuizResultScreen
-                            wordSetId={selectedWordSetId}
-                            items={historyDetail.items}
-                            direction={historyDetail.direction}
-                            footer={{ mode: 'history', onBack: handleBackFromHistory }}
-                        />
-                    )}
-                </PhaseTransition>
-            )}
-        </AnimatePresence>
+        <PageContainer>
+            <QuizResult
+                wordSetId={wordSetId}
+                title={run.isRetry ? 'もう一度の結果' : '今回の結果'}
+                items={items}
+                direction={run.settings.direction}
+                primary={missed > 0 ? retry : next}
+                secondary={missed > 0 ? next : undefined}
+                back={{ label: '学習に戻る', onAction: backToStudy }}
+            />
         </PageContainer>
     )
 }
 
-// フェーズ切り替えは、動かさずに濃さだけを入れ替える
-function PhaseTransition({ children }: { children: ReactNode }) {
+function PastResult({ wordSetId, sessionId }: { wordSetId: string; sessionId: string }) {
+    const { setImmersive } = useContentContext()
+    const navigate = useNavigate()
+    const isDesktop = useIsDesktop()
+    const detail = useQuizSessionDetail(wordSetId, sessionId)
+    const backToStudy = () => void navigate({ to: '/study' })
+
+    const isImmersive = !isDesktop && !!detail.data
+    useEffect(() => {
+        setImmersive(isImmersive)
+        return () => setImmersive(false)
+    }, [isImmersive, setImmersive])
+
     return (
-        <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={TRANSITION.fade}
-        >
-            {children}
-        </motion.div>
+        <PageContainer>
+            {detail.data ? (
+                <QuizResult
+                    wordSetId={wordSetId}
+                    title={`${new Date(detail.data.createdAt).toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' })}の結果`}
+                    items={detail.data.items}
+                    direction={detail.data.direction}
+                    primary={{ label: '学習に戻る', onAction: backToStudy }}
+                />
+            ) : detail.isError ? (
+                <ErrorState
+                    headingLevel="h1"
+                    title="結果を読み込めませんでした"
+                    onRetry={() => void detail.refetch()}
+                    isRetrying={detail.isFetching}
+                    secondaryAction={
+                        <Button variant="ghost" onClick={backToStudy}>
+                            学習に戻る
+                        </Button>
+                    }
+                    className="pt-20"
+                />
+            ) : (
+                <SkeletonRegion className="space-y-3 pt-4">
+                    <Skeleton className="h-32 rounded-card" />
+                    <Skeleton className="h-16 rounded-card" />
+                    <Skeleton className="h-16 rounded-card" />
+                </SkeletonRegion>
+            )}
+        </PageContainer>
     )
 }

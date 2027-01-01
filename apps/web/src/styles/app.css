@@ -251,7 +251,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ink-brush {
-    transition: opacity var(--motion-fade) var(--ease-out);
+    transition: opacity var(--motion-fade) var(--ease-out) var(--brush-delay, 0ms);
   }
   .ink-brush-empty {
     opacity: 0;

@@ -1,3 +1,4 @@
+import { TTS_TEXT_MAX_LENGTH } from '@hudeato/schema'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { client } from '~/lib/api-client'
 
@@ -68,53 +69,80 @@ export function useVoiceEnabled() {
 // ===========================================================================
 
 // 同一 text+lang の音声Blob URLをメモリ内にキャッシュし、同じ単語の再フェッチを防ぐ。
+// 取得中に次の指示（停止や別の言葉）が来たら、遅れて届いた音は鳴らさない。
 export function useTtsPlayer() {
     const audioRef = useRef<HTMLAudioElement | null>(null)
-    const blobUrlCacheRef = useRef<Map<string, string>>(new Map())
+    const blobUrlCacheRef = useRef<Map<string, Promise<string>>>(new Map())
+    const requestRef = useRef(0)
+
+    const load = useCallback((fullText: string) => {
+        const text = fullText.slice(0, TTS_TEXT_MAX_LENGTH)
+        const lang = detectTtsLang(text)
+        const cacheKey = `${lang}:${text}`
+        const cached = blobUrlCacheRef.current.get(cacheKey)
+        if (cached) return cached
+        const url = (async () => {
+            const res = await client.api.v1.tts.$get({ query: { text, lang } })
+            if (!res.ok) throw new Error(`TTS API Error: ${res.status}`)
+            return URL.createObjectURL(await res.blob())
+        })()
+        blobUrlCacheRef.current.set(cacheKey, url)
+        // 失敗は覚えない（次に鳴らすときに取り直す）
+        url.catch(() => blobUrlCacheRef.current.delete(cacheKey))
+        return url
+    }, [])
 
     const stop = useCallback(() => {
+        requestRef.current += 1
         const audio = audioRef.current
         if (!audio) return
         audio.pause()
         audio.currentTime = 0
     }, [])
 
-    const play = useCallback(async (text: string) => {
-        const trimmed = text.trim()
-        if (!trimmed) return
-        const lang = detectTtsLang(trimmed)
-
-        try {
-            const cacheKey = `${lang}:${trimmed}`
-            let url = blobUrlCacheRef.current.get(cacheKey)
-            if (!url) {
-                const res = await client.api.v1.tts.$get({ query: { text: trimmed, lang } })
-                if (!res.ok) throw new Error(`TTS API Error: ${res.status}`)
-                const blob = await res.blob()
-                url = URL.createObjectURL(blob)
-                blobUrlCacheRef.current.set(cacheKey, url)
+    const play = useCallback(
+        async (text: string) => {
+            const trimmed = text.trim()
+            if (!trimmed) return
+            stop()
+            const request = requestRef.current
+            try {
+                const url = await load(trimmed)
+                if (request !== requestRef.current) return
+                if (!audioRef.current) audioRef.current = new Audio()
+                const audio = audioRef.current
+                audio.src = url
+                audio.currentTime = 0
+                await audio.play()
+            } catch (error) {
+                // 再生失敗はUXを止めない（次の問題に進む・回答するなどの操作はそのまま続けられる）
+                if (request === requestRef.current) console.warn('発音を再生できませんでした:', error)
             }
+        },
+        [load, stop],
+    )
 
-            if (!audioRef.current) audioRef.current = new Audio()
-            const audio = audioRef.current
-            audio.src = url
-            audio.currentTime = 0
-            await audio.play()
-        } catch (error) {
-            // 再生失敗はUXを止めない（次の問題に進む・回答するなどの操作はそのまま続けられる）
-            console.error('発音の再生に失敗しました:', error)
-        }
-    }, [])
+    /** 次に鳴らす言葉の音声を先に取っておく */
+    const prefetch = useCallback(
+        (text: string) => {
+            const trimmed = text.trim()
+            if (trimmed) load(trimmed).catch(() => {})
+        },
+        [load],
+    )
 
     // unmount時（クイズ終了・「やめる」など）は再生を止め、Blob URLを全てrevokeする
     useEffect(() => {
         const blobUrlCache = blobUrlCacheRef.current
         return () => {
+            requestRef.current += 1
             audioRef.current?.pause()
-            for (const url of blobUrlCache.values()) URL.revokeObjectURL(url)
+            for (const url of blobUrlCache.values()) {
+                url.then((value) => URL.revokeObjectURL(value)).catch(() => {})
+            }
             blobUrlCache.clear()
         }
     }, [])
 
-    return { play, stop }
+    return { play, stop, prefetch }
 }

@@ -91,7 +91,23 @@ export const pickDistractors = (
 	direction: QuizDirection,
 	rng: () => number = Math.random,
 	preferredWordIds: string[] = [],
-): string[] => {
+): string[] =>
+	pickDistractorCandidates(
+		pool,
+		correct,
+		direction,
+		rng,
+		preferredWordIds,
+	).map((candidate) => distractorText(candidate, direction).trim());
+
+// 同じ選び方で、選択肢のもとになった言葉と意味ごと返す。
+const pickDistractorCandidates = (
+	pool: QuizCandidate[],
+	correct: { wordId: string; text: string },
+	direction: QuizDirection,
+	rng: () => number,
+	preferredWordIds: string[],
+): QuizCandidate[] => {
 	const correctText = correct.text.trim();
 	const otherCandidates = pickOneCandidatePerWord(
 		pool.filter((candidate) => candidate.wordId !== correct.wordId),
@@ -112,12 +128,12 @@ export const pickDistractors = (
 	];
 
 	const seenTexts = new Set([correctText]);
-	const distractors: string[] = [];
+	const distractors: QuizCandidate[] = [];
 	for (const candidate of orderedCandidates) {
 		const text = distractorText(candidate, direction).trim();
 		if (!text || seenTexts.has(text)) continue;
 		seenTexts.add(text);
-		distractors.push(text);
+		distractors.push(candidate);
 		if (distractors.length === 3) break;
 	}
 
@@ -175,7 +191,7 @@ export const generateQuiz = async (
 			wordId,
 			NEIGHBOR_DISTRACTOR_LIMIT,
 		);
-		const distractors = pickDistractors(
+		const distractors = pickDistractorCandidates(
 			distractorPool,
 			{ wordId, text: correctText },
 			direction,
@@ -184,8 +200,18 @@ export const generateQuiz = async (
 		);
 		if (distractors.length < 3) continue;
 
-		const choices = shuffle([correctText, ...distractors], rng);
-		const correctIndex = choices.indexOf(correctText);
+		// 選択肢の並びと、その反対側（答え合わせで見せる）は一緒に混ぜる
+		const options = shuffle([correct, ...distractors], rng);
+		const choices = options.map((option) =>
+			distractorText(option, direction).trim(),
+		);
+		const correctIndex = options.indexOf(correct);
+		const choiceOrigins = options.map((option) => ({
+			wordId: option.wordId,
+			meaningId: option.meaningId,
+			counterpart:
+				direction === "wordToMeaning" ? option.wordText : option.meaningText,
+		}));
 		const prompt =
 			direction === "wordToMeaning" ? correct.wordText : correct.meaningText;
 
@@ -195,6 +221,7 @@ export const generateQuiz = async (
 			prompt,
 			choices,
 			correctIndex,
+			choiceOrigins,
 		});
 	}
 

@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { user, word, wordMeaning, wordSet } from "../../db";
 import { EMBEDDING_DIM } from "../../db/word-schema";
@@ -301,6 +302,32 @@ describe("generateQuiz", () => {
 		expect(catQuestion?.choices[catQuestion.correctIndex]).toBe("猫");
 		// choices に重複がないこと
 		expect(new Set(catQuestion?.choices).size).toBe(4);
+	});
+
+	it("選択肢ごとに、もとの言葉と反対側のテキストを同じ並びで返す", async () => {
+		const result = await generateQuiz(
+			db,
+			{ userId: userA, wordSetId: setMain, scope: "all", direction: "meaningToWord", count: 10 },
+			fakeRng,
+		);
+
+		for (const question of result.questions) {
+			expect(question.choiceOrigins).toHaveLength(4);
+			expect(question.choiceOrigins[question.correctIndex]).toEqual({
+				wordId: question.wordId,
+				meaningId: question.meaningId,
+				counterpart: question.prompt,
+			});
+			for (const [index, origin] of question.choiceOrigins.entries()) {
+				const row = await db.query.wordMeaning.findFirst({
+					where: eq(wordMeaning.id, origin.meaningId),
+					with: { word: true },
+				});
+				expect(row?.word.id).toBe(origin.wordId);
+				expect(row?.word.text).toBe(question.choices[index]);
+				expect(row?.meaning).toBe(origin.counterpart);
+			}
+		}
 	});
 
 	it("direction=meaningToWord は問題文が意味テキスト、正解選択肢が単語テキストになる", async () => {

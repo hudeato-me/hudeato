@@ -1,6 +1,7 @@
 import type { WordListItem, WordMeaningDetail, WordTextsResponse } from '@hudeato/schema'
 import type { QueryClient } from '@tanstack/react-query'
 import type { WordDetailResponse, WordWithDetails } from '~/types'
+import { studyKeys } from '~/lib/study/keys'
 import { wordKeys, wordSetKeys } from './keys'
 import {
   findListItem,
@@ -175,4 +176,5 @@ export function applyWordDetail(queryClient: QueryClient, wordSetId: string, wor
 export function invalidateWordCounts(queryClient: QueryClient, wordSetId: string) {
   void queryClient.invalidateQueries({ queryKey: wordKeys.dashboard(wordSetId) })
   void queryClient.invalidateQueries({ queryKey: wordSetKeys.all })
+  void queryClient.invalidateQueries({ queryKey: studyKeys.set(wordSetId) })
 }

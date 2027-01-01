@@ -37,9 +37,9 @@ export function QuizPlayingScreen({
 
     return (
         // 没入モード（Header/Footerを隠す）で消えた縦幅を、このコンテナ自体の高さで埋める。
-        // 100dvhからコンテナのpt-5(1.25rem)と_content.tsx側のimmersive時下余白(pb-4=1rem)を
-        // 差し引いた高さ。値を変える場合は_content.tsxのimmersive時paddingと同期させること。
-        <div className="flex flex-col gap-6 pb-16 min-h-[calc(100dvh_-_1.25rem_-_1rem)]">
+        // 100dvhから_content.tsx側のimmersive時の上下余白(app.cssの--immersive-pad-*)を
+        // 差し引いた高さ。
+        <div className="flex flex-col gap-6 pb-16 min-h-[calc(100dvh_-_var(--immersive-pad-top)_-_var(--immersive-pad-bottom))]">
             {/* ヘッダー: 閉じるボタン + プログレス（音声トグルはプロンプトカード右上角） */}
             <div className="space-y-3">
                 <div className="flex items-center justify-between">

@@ -1,6 +1,7 @@
 import { Outlet, useRouterState } from '@tanstack/react-router'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { useRef } from 'react'
+import { EASE_BRUSH } from '~/lib/motion'
 
 /**
  * ページ遷移アニメーション付きの Outlet コンポーネント
@@ -47,10 +48,11 @@ export function AnimatedOutlet() {
         <AnimatePresence mode="wait">
             <motion.div
                 key={pathname}
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+                // 前の画面は素早く消し、次の画面を待たせない
+                exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                transition={{ duration: 0.2, ease: EASE_BRUSH }}
             >
                 <OutletWithFreeze />
             </motion.div>

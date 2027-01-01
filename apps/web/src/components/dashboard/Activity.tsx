@@ -122,14 +122,14 @@ export function Activity({ timestamps }: { timestamps: number[] }) {
   }, [activityCells])
 
   return (
-    <section className="rounded-3xl border border-black/5 bg-black/2 backdrop-blur-xl p-4">
-      <div className="text-black/55 text-[1rem] mb-3">学習の記録</div>
+    <section className="rounded-card border border-line bg-paper-raised p-4 shadow-paper">
+      <h2 className="mb-3 text-sm text-ink-muted">学習の記録</h2>
       <div
         className="grid grid-cols-[40px_1fr] grid-rows-[auto_auto] gap-x-2 gap-y-2 items-start"
         style={{ '--cell-size': 'clamp(21px, 5.4vw, 26px)' } as Record<string, string>}
       >
         <div />
-        <div className="grid grid-cols-10 text-[11px] text-black/30 px-[2px]">
+        <div className="grid grid-cols-10 text-[11px] text-ink-muted px-[2px]">
           {monthLabels.map(({ col, label }, i) => (
             <span key={i} style={{ gridColumnStart: col }}>
               {label}
@@ -137,7 +137,7 @@ export function Activity({ timestamps }: { timestamps: number[] }) {
           ))}
         </div>
 
-        <div className="text-[11px] text-black/30 grid grid-rows-[repeat(7,var(--cell-size))] leading-none">
+        <div className="text-[11px] text-ink-muted grid grid-rows-[repeat(7,var(--cell-size))] leading-none">
           <p className="row-start-2 flex items-center">月</p>
           <p className="row-start-4 flex items-center">水</p>
           <p className="row-start-6 flex items-center">金</p>

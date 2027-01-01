@@ -67,7 +67,7 @@ export function QuizResultScreen({ wordSetId, items, footer }: QuizResultScreenP
             {/* スコアサマリ */}
             <section className="rounded-3xl border border-black/5 bg-black/[0.02] backdrop-blur-xl px-6 py-8 text-center space-y-2">
                 {isPerfect && (
-                    <div className="text-[13px] font-medium text-green-600">全問正解！お見事です 🎉</div>
+                    <div className="text-[13px] font-medium text-green-600">全問正解！お見事です</div>
                 )}
                 <div className="text-[2.75rem] leading-none font-medium text-black/85">
                     {correctCount}

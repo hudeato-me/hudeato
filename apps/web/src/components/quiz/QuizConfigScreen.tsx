@@ -1,9 +1,9 @@
 import { motion } from 'motion/react'
-import { FilterTabs } from '~/components/FilterTabs'
+import { Button } from '~/components/ui/Button'
+import { SegmentedControl } from '~/components/ui/SegmentedControl'
 import { useVoiceEnabled } from '~/hooks/use-tts'
 import { haptic } from '~/lib/haptic'
 import { QuizHistorySection } from './QuizHistorySection'
-import { QuizSpinner } from './QuizSpinner'
 import type { QuizDirection, QuizScope, QuizTimeLimit } from '~/types'
 
 interface QuizConfigScreenProps {
@@ -52,7 +52,9 @@ export function QuizConfigScreen({
         <div className="space-y-8">
             <section className="space-y-3">
                 <div className="text-sm text-black/50 px-1">出題範囲</div>
-                <FilterTabs
+                <SegmentedControl
+                    label="出題範囲"
+                    block
                     options={[
                         { value: 'all' as const, label: 'すべて' },
                         { value: 'unanswered' as const, label: '未習得' },
@@ -64,7 +66,9 @@ export function QuizConfigScreen({
 
             <section className="space-y-3">
                 <div className="text-sm text-black/50 px-1">出題形式</div>
-                <FilterTabs
+                <SegmentedControl
+                    label="出題形式"
+                    block
                     options={[
                         { value: 'wordToMeaning' as const, label: '単語 → 意味' },
                         { value: 'meaningToWord' as const, label: '意味 → 単語' },
@@ -76,7 +80,9 @@ export function QuizConfigScreen({
 
             <section className="space-y-3">
                 <div className="text-sm text-black/50 px-1">問題数</div>
-                <FilterTabs
+                <SegmentedControl
+                    label="問題数"
+                    block
                     options={[
                         { value: '5', label: '5問' },
                         { value: '10', label: '10問' },
@@ -89,7 +95,9 @@ export function QuizConfigScreen({
 
             <section className="space-y-3">
                 <div className="text-sm text-black/50 px-1">制限時間</div>
-                <FilterTabs
+                <SegmentedControl
+                    label="制限時間"
+                    block
                     options={[
                         { value: '10', label: '10秒' },
                         { value: '20', label: '20秒' },
@@ -132,7 +140,7 @@ export function QuizConfigScreen({
             {emptyState === 'unanswered' && (
                 <div className="rounded-[14px] bg-green-500/5 border border-green-500/20 p-4 text-center space-y-2">
                     <p className="text-[14px] text-green-700 leading-snug">
-                        未習得の言葉はありません。ぜんぶ覚えています 🎉
+                        未習得の言葉はありません。ぜんぶ覚えています
                     </p>
                     <button
                         type="button"
@@ -158,21 +166,16 @@ export function QuizConfigScreen({
                 </div>
             )}
 
-            <button
-                type="button"
-                disabled={isGenerating}
+            <Button
+                size="lg"
+                block
+                loading={isGenerating}
+                loadingLabel="問題を作成中..."
+                haptic={false}
                 onClick={onStart}
-                className="w-full h-14 rounded-full bg-black text-white text-[1rem] font-medium flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-60"
             >
-                {isGenerating ? (
-                    <>
-                        <QuizSpinner />
-                        <span>問題を作成中...</span>
-                    </>
-                ) : (
-                    'クイズを始める'
-                )}
-            </button>
+                クイズを始める
+            </Button>
 
             <QuizHistorySection wordSetId={wordSetId} onSelect={onSelectHistorySession} />
         </div>

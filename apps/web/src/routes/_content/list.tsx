@@ -1,8 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState, useMemo } from 'react'
-import { BsSearch } from 'react-icons/bs'
-import { FilterTabs } from '~/components/FilterTabs'
-import { WordEntryDrawer } from '~/components/WordEntryDrawer'
+import { LuBookOpen, LuLayers, LuPlus, LuSearch, LuSearchX, LuSparkles } from 'react-icons/lu'
+import { useCapture } from '~/components/shell/capture-context'
+import { PageContainer, PageHeader } from '~/components/shell/Page'
+import { Button } from '~/components/ui/Button'
+import { EmptyState } from '~/components/ui/EmptyState'
+import { ErrorState } from '~/components/ui/ErrorState'
+import { HapticButton } from '~/components/ui/haptic'
+import { SegmentedControl } from '~/components/ui/SegmentedControl'
+import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
+import { TextField } from '~/components/ui/TextField'
 import { useWords, useCompleteWord } from '~/hooks/use-words'
 import { useContentContext } from '~/lib/content-context'
 import { haptic } from '~/lib/haptic'
@@ -13,24 +20,30 @@ export const Route = createFileRoute('/_content/list')({
     component: WordsPage,
 })
 
+type FilterType = 'all' | 'mastered' | 'unmastered'
+
 function WordsPage() {
     // コンテキストから単語セットIDを取得
-    const { selectedWordSetId } = useContentContext()
-    // 編集中の単語IDを管理するState
-    const [editingWordId, setEditingWordId] = useState<string | null>(null)
+    const { selectedWordSetId, wordSets, isWordSetsLoading, openCreateSet } = useContentContext()
+    const { openCapture, openWord } = useCapture()
 
-    const { data: words = [], isLoading: isWordsLoading } = useWords(selectedWordSetId ?? '', !!selectedWordSetId)
+    const {
+        data: words,
+        isError,
+        isFetching,
+        refetch,
+    } = useWords(selectedWordSetId ?? '', !!selectedWordSetId)
     // AI補完失敗時の再試行（空欄のみ補完）。送信中は再試行ボタンを無効化して連打を防ぐ
     const { mutate: retryCompletion, isPending: isRetryPending } = useCompleteWord(selectedWordSetId ?? '')
 
     const [searchQuery, setSearchQuery] = useState('')
-    const [filterType, setFilterType] = useState<'all' | 'mastered' | 'unmastered'>('all')
+    const [filterType, setFilterType] = useState<FilterType>('all')
 
-    // filteredWordsはドロワーが開いても(editingWordIdのStateが変わっても)再描画されない
+    // filteredWordsはドロワーが開いても再計算されない
     const filteredWords = useMemo(() => {
         // 検索クエリを小文字に変換
         const normalizedQuery = searchQuery ? searchQuery.toLowerCase() : ''
-        return words.filter((word: Word) => {
+        return (words ?? []).filter((word: Word) => {
             // allだったらそのまま
             // masterdだったら未習得の単語を除外
             if (filterType === 'mastered' && !word.isMastered) return false
@@ -51,119 +64,176 @@ function WordsPage() {
         })
     }, [words, searchQuery, filterType])
 
-    return (
-        <div className="space-y-4">
-            {/* Search Input */}
-            <div className="relative">
-                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-black/40">
-                    <BsSearch className="h-4 w-4" />
-                </div>
-                <input
-                    type="text"
-                    placeholder="単語を検索..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full h-[45px] bg-white/50 border border-black/10 rounded-[14px] pl-11 pr-4 text-sm text-black placeholder:text-black/40 outline-none focus:border-black/20 transition-colors"
+    const renderWords = () => {
+        if (!isWordSetsLoading && wordSets.length === 0) {
+            return (
+                <EmptyState
+                    icon={<LuLayers />}
+                    title="まだセットがありません"
+                    description="セットを作ると、言葉を集めて一覧できるようになります。"
+                    action={<Button onClick={openCreateSet}>セットを作る</Button>}
                 />
-            </div>
+            )
+        }
+        if (isError && !words) {
+            return (
+                <ErrorState
+                    title="言葉を読み込めませんでした"
+                    onRetry={() => void refetch()}
+                    isRetrying={isFetching}
+                />
+            )
+        }
+        if (!words) {
+            return (
+                <SkeletonRegion className="grid gap-2.5 lg:grid-cols-2">
+                    {Array.from({ length: 6 }, (_, index) => (
+                        <Skeleton key={index} className="h-[4.75rem] rounded-card" />
+                    ))}
+                </SkeletonRegion>
+            )
+        }
+        if (words.length === 0) {
+            return (
+                <EmptyState
+                    icon={<LuBookOpen />}
+                    title="まだ言葉がありません"
+                    description="気になった言葉を1つ、集めてみましょう。意味は AI が補います。"
+                    action={
+                        <Button icon={<LuPlus aria-hidden />} onClick={() => openCapture()}>
+                            言葉を集める
+                        </Button>
+                    }
+                />
+            )
+        }
+        if (filteredWords.length === 0) {
+            const query = searchQuery.trim()
+            return (
+                <EmptyState
+                    icon={<LuSearchX />}
+                    title={query ? `「${query}」に合う言葉はありません` : 'この条件の言葉はありません'}
+                    action={
+                        query ? (
+                            <Button icon={<LuPlus aria-hidden />} onClick={() => openCapture({ text: query })}>
+                                「{query}」を集める
+                            </Button>
+                        ) : undefined
+                    }
+                    secondaryAction={
+                        <Button
+                            variant="ghost"
+                            onClick={() => {
+                                setSearchQuery('')
+                                setFilterType('all')
+                            }}
+                        >
+                            条件を消す
+                        </Button>
+                    }
+                />
+            )
+        }
 
-            {/* Filters */}
-            <FilterTabs
-                options={[
-                    { value: 'all', label: 'すべて' },
-                    { value: 'mastered', label: '覚えた' },
-                    { value: 'unmastered', label: '未習得' },
-                ]}
-                value={filterType}
-                onChange={setFilterType}
-            />
+        return (
+            <ul className="grid gap-2.5 lg:grid-cols-2">
+                {filteredWords.map((word: Word) => {
+                    const mainMeaning = word.meanings?.[0]?.meaning || '意味未登録'
+                    const partOfSpeech = word.meanings?.[0]?.partOfSpeech
+                    const isCompleting = word.completionStatus === 'pending'
+                    const isCompletionFailed = word.completionStatus === 'failed'
 
-            {/* Word List */}
-            <section className="space-y-3 pt-2">
-                {isWordsLoading ? (
-                    <div className="text-sm text-black/45 px-1">読み込み中...</div>
-                ) : filteredWords.length === 0 ? (
-                    <div className="text-sm text-black/45 px-1">該当する単語がありません</div>
-                ) : (
-                    filteredWords.map((word: Word) => {
-                        const mainMeaning = word.meanings?.[0]?.meaning || '意味未登録'
-                        const partOfSpeech = word.meanings?.[0]?.partOfSpeech
-                        const isCompleting = word.completionStatus === 'pending'
-                        const isCompletionFailed = word.completionStatus === 'failed'
-
-                        return (
-                            // カード遷移と再試行は兄弟のネイティブボタンにする
-                            // （インタラクティブ要素の入れ子はフォーカス/操作が曖昧になるため）
-                            <div key={word.id} className="relative">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        haptic('medium')
-                                        setEditingWordId(word.id)
-                                    }}
-                                    className="w-full bg-white border border-black/5 rounded-[14px] p-4 flex items-center justify-between text-left shadow-[0_1px_3px_rgba(0,0,0,0.02)] active:scale-[0.98] transition-transform"
-                                >
-                                    <div className="flex flex-col gap-1 pr-3 min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-[16px] text-[#0a0a0a] font-medium truncate leading-tight">
-                                                {word.text}
-                                            </span>
-                                            {partOfSpeech && (
-                                                <span className="text-[12px] text-black/30 shrink-0 leading-tight">
-                                                    {partOfSpeech}
-                                                </span>
-                                            )}
-                                        </div>
-                                        {isCompleting ? (
-                                            // AI補完中: パルスするスパークルで進行中を気持ちよく見せる
-                                            <span className="flex items-center gap-1.5 text-[14px] text-blue-500/90 leading-snug animate-pulse">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 shrink-0">
-                                                    <path d="M12 3L14.5 9.5L21 12L14.5 14.5L12 21L9.5 14.5L3 12L9.5 9.5L12 3Z" strokeLinecap="round" strokeLinejoin="round" />
-                                                </svg>
-                                                AI補完中...
-                                            </span>
-                                        ) : isCompletionFailed ? (
-                                            <span className="text-[14px] text-red-400 leading-snug">
-                                                補完に失敗しました
-                                            </span>
-                                        ) : (
-                                            <span className="text-[14px] text-black/40 truncate leading-snug">
-                                                {mainMeaning}
+                    return (
+                        // カード遷移と再試行は兄弟のネイティブボタンにする
+                        // （インタラクティブ要素の入れ子はフォーカス/操作が曖昧になるため）
+                        <li key={word.id} className="relative min-w-0">
+                            <HapticButton
+                                onClick={() => {
+                                    haptic('medium')
+                                    openWord(word.id)
+                                }}
+                                className="flex h-full w-full items-center justify-between gap-3 rounded-card border border-line bg-paper-raised px-4 py-3.5 text-left shadow-paper transition-[transform,background-color] hover:bg-paper-sunken active:scale-[0.99] motion-reduce:active:scale-100"
+                            >
+                                <div className={`flex min-w-0 flex-col gap-1 ${isCompletionFailed ? 'pr-20' : ''}`}>
+                                    <div className="flex items-baseline gap-2">
+                                        <span className="truncate font-word text-lg leading-snug">
+                                            {word.text}
+                                        </span>
+                                        {partOfSpeech && (
+                                            <span className="shrink-0 text-xs text-ink-muted">
+                                                {partOfSpeech}
                                             </span>
                                         )}
                                     </div>
-
-                                    {word.isMastered && (
-                                        <div className="w-6 h-6 shrink-0 rounded-full bg-[#00c950]/10 border border-[#00c950]/30 flex items-center justify-center">
-                                            <div className="w-2 h-2 rounded-full bg-[#00c950]" />
-                                        </div>
+                                    {isCompleting ? (
+                                        <span className="flex items-center gap-1.5 text-sm leading-snug text-accent motion-safe:animate-pulse">
+                                            <LuSparkles aria-hidden className="shrink-0" />
+                                            AI が補完しています
+                                        </span>
+                                    ) : isCompletionFailed ? (
+                                        <span className="text-sm leading-snug text-danger">
+                                            補完に失敗しました
+                                        </span>
+                                    ) : (
+                                        <span className="truncate text-sm leading-snug text-ink-muted">
+                                            {mainMeaning}
+                                        </span>
                                     )}
-                                </button>
-                                {isCompletionFailed && (
-                                    <button
-                                        type="button"
-                                        disabled={isRetryPending}
-                                        onClick={() => {
-                                            haptic('medium')
-                                            retryCompletion({ wordId: word.id, data: { prompt: null } })
-                                        }}
-                                        className="absolute right-4 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-full text-[13px] font-medium text-blue-500 bg-blue-50 active:scale-95 transition-transform disabled:opacity-40"
-                                    >
-                                        再試行
-                                    </button>
-                                )}
-                            </div>
-                        )
-                    })
-                )}
-            </section>
+                                </div>
 
-            <WordEntryDrawer
-                isOpen={editingWordId !== null}
-                onClose={() => setEditingWordId(null)}
-                wordSetId={selectedWordSetId ?? undefined}
-                existingWordId={editingWordId}
-            />
-        </div>
+                                {word.isMastered && (
+                                    <span className="shrink-0 rounded-full bg-success-soft px-2.5 py-1 text-xs text-success">
+                                        覚えた
+                                    </span>
+                                )}
+                            </HapticButton>
+                            {isCompletionFailed && (
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={isRetryPending}
+                                    haptic="medium"
+                                    onClick={() => retryCompletion({ wordId: word.id, data: { prompt: null } })}
+                                    // relative を上書きして、行の右端に重ねる
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 active:-translate-y-1/2"
+                                >
+                                    再試行
+                                </Button>
+                            )}
+                        </li>
+                    )
+                })}
+            </ul>
+        )
+    }
+
+    return (
+        <PageContainer>
+            <PageHeader title="一覧" desktopOnly />
+            <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+                <TextField
+                    type="search"
+                    label="言葉や意味で絞り込む"
+                    hideLabel
+                    placeholder="言葉や意味で絞り込む"
+                    leading={<LuSearch />}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="lg:flex-1"
+                />
+                <SegmentedControl
+                    label="習得の状態"
+                    options={[
+                        { value: 'all', label: 'すべて' },
+                        { value: 'mastered', label: '覚えた' },
+                        { value: 'unmastered', label: '未習得' },
+                    ]}
+                    value={filterType}
+                    onChange={setFilterType}
+                    className="self-start lg:self-auto"
+                />
+            </div>
+            {renderWords()}
+        </PageContainer>
     )
 }

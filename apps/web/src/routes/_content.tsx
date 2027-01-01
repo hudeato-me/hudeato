@@ -1,20 +1,28 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
+import { AnimatePresence } from 'motion/react'
+import { useCallback, useState } from 'react'
+import { AnimatedOutlet } from '~/components/AnimatedOutlet'
 import { ConnectionErrorScreen } from '~/components/ConnectionErrorScreen'
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
-import { Header } from '~/components/Header'
-import { Footer } from '~/components/Footer'
-import { AnimatedOutlet } from '~/components/AnimatedOutlet'
-import { WordSetDrawer } from '~/components/wordset/WordSetDrawer'
-import { WordSetSettingsModal } from '~/components/wordset/WordSetSettingsModal'
-import { authClient } from '~/lib/auth-client'
-import { useQueryClient } from '@tanstack/react-query'
+import { AppSkeleton } from '~/components/shell/AppSkeleton'
+import { CaptureProvider, useCapture } from '~/components/shell/capture-context'
+import { Footer } from '~/components/shell/Footer'
+import { Header } from '~/components/shell/Header'
+import { SearchOverlay } from '~/components/shell/SearchOverlay'
+import { Sidebar } from '~/components/shell/Sidebar'
+import { WordSetDialogs, type WordSetDialog } from '~/components/shell/WordSetDialogs'
+import { WordSetList, type WordSetListProps } from '~/components/shell/WordSetList'
+import { Button } from '~/components/ui/Button'
+import { ErrorState } from '~/components/ui/ErrorState'
+import { Sheet } from '~/components/ui/Sheet'
+import { useHotkeys } from '~/hooks/use-hotkeys'
+import { useIsDesktop } from '~/hooks/use-media-query'
+import { useSelectedWordSet } from '~/hooks/use-selected-word-set'
 import { useWordSets } from '~/hooks/use-words'
+import { cn } from '~/lib/cn'
 import { ContentContext } from '~/lib/content-context'
 import { loginSearchFor } from '~/lib/login-redirect'
 import { fetchSession, SessionUnavailableError } from '~/lib/session'
-import type { WordSet } from '~/types'
 
 export const Route = createFileRoute('/_content')({
     ssr: false,
@@ -32,81 +40,163 @@ export const Route = createFileRoute('/_content')({
         ) : (
             <DefaultCatchBoundary {...props} />
         ),
-    pendingComponent: () => (
-        <div className="min-h-screen flex items-center justify-center text-black/30 text-[0.95rem]">
-            読み込み中...
-        </div>
-    ),
+    pendingComponent: AppSkeleton,
     component: ContentLayout,
 })
 
 function ContentLayout() {
-    const queryClient = useQueryClient()
-    const [isWordSetDrawerOpen, setIsWordSetDrawerOpen] = useState(false)
-    const [selectedIdState, setSelectedIdState] = useState<string | null>(null)
-    const [settingsSetId, setSettingsSetId] = useState<string | null>(null)
-    // 没入モード（クイズ出題中）。ONの間はHeader/Footerを退場させる。
+    const { session } = Route.useRouteContext()
+    const isDesktop = useIsDesktop()
+    const wordSetsQuery = useWordSets(true)
+    const wordSets = wordSetsQuery.data ?? []
+    const [selectedWordSetId, selectWordSet] = useSelectedWordSet(wordSets)
+    const selectedWordSet = wordSets.find((set) => set.id === selectedWordSetId)
+    const isSetsUnavailable = wordSetsQuery.isError && !wordSetsQuery.data
+    // 没入モード（クイズ出題中）。ONの間はサイドバー・ヘッダー・下部ナビを退場させる。
     const [immersive, setImmersive] = useState(false)
-    const { data: wordSets = [] } = useWordSets(true)
-    const selectedWordSetId = selectedIdState ?? wordSets[0]?.id ?? null
-    const selectedWordSetName = wordSets.find((s: WordSet) => s.id === selectedWordSetId)?.name ?? ''
-    const settingsWordSet = wordSets.find((s: WordSet) => s.id === settingsSetId)
+    const [setsDialog, setSetsDialog] = useState<WordSetDialog | null>(null)
+    const [isSetSheetOpen, setSetSheetOpen] = useState(false)
+    const [isSearchOpen, setSearchOpen] = useState(false)
 
+    const openCreateSet = useCallback(() => setSetsDialog({ type: 'create' }), [])
+    const openSearch = useCallback(() => setSearchOpen(true), [])
+
+    const closeSheetThen = (dialog: WordSetDialog) => {
+        setSetSheetOpen(false)
+        setSetsDialog(dialog)
+    }
+
+    const setList: WordSetListProps = {
+        sets: wordSets,
+        selectedId: selectedWordSetId,
+        isLoading: wordSetsQuery.isPending,
+        isUnavailable: isSetsUnavailable,
+        onSelect: selectWordSet,
+        onOpenSettings: (setId) => closeSheetThen({ type: 'settings', setId }),
+        onDelete: (setId) => setSetsDialog({ type: 'delete', setId }),
+    }
 
     return (
-        <ContentContext.Provider value={{ selectedWordSetId, wordSets, setImmersive }}>
-            <div className="min-h-screen bg-white text-black/80">
-                {/* immersive時(クイズ出題中)はFooterのクリアランスが不要なため下余白を最小化する。
-                    QuizPlayingScreen側のmin-height計算(100dvh - pt-5 - この下余白)と値を揃えて
-                    いるため、変更する場合は両方を同期させること。 */}
-                <div className={`max-w-[430px] mx-auto px-4 pt-5 ${immersive ? 'pb-4' : 'pb-30'}`}>
-                    <AnimatePresence initial={false}>
-                        {!immersive && (
-                            <motion.div
-                                key="header"
-                                // ヘッダーと本文のあいだの余白（上端の pt-5 と揃える）
-                                className="mb-5"
-                                initial={{ opacity: 0, y: -8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -8 }}
-                                transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
-                            >
-                                <Header
-                                    currentWordSet={selectedWordSetName}
-                                    onOpenWordSet={() => setIsWordSetDrawerOpen(true)}
-                                    onLogout={async () => {
-                                        await authClient.signOut()
-                                        queryClient.clear()
-                                        const { del } = await import('idb-keyval')
-                                        await del('REACT_QUERY_OFFLINE_CACHE')
-                                    }}
+        <ContentContext.Provider
+            value={{
+                selectedWordSetId,
+                wordSets,
+                isWordSetsLoading: wordSetsQuery.isPending,
+                selectWordSet,
+                openCreateSet,
+                setImmersive,
+            }}
+        >
+            <CaptureProvider wordSetId={selectedWordSetId} onMissingSet={openCreateSet}>
+                <ShellHotkeys enabled={!immersive} onOpenSearch={openSearch} />
+                <a
+                    href="#main"
+                    className="sr-only rounded-full bg-ink px-4 py-2 text-sm text-paper focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
+                >
+                    本文へ移動
+                </a>
+                <div className="min-h-dvh lg:flex">
+                    {isDesktop && !immersive && (
+                        <Sidebar
+                            account={session.user}
+                            setList={setList}
+                            onCreateSet={openCreateSet}
+                            onOpenSearch={openSearch}
+                        />
+                    )}
+                    <div className="min-w-0 flex-1">
+                        <main
+                            id="main"
+                            tabIndex={-1}
+                            // immersive時の上下余白は --immersive-pad-* と揃える（出題画面が高さの計算に使う）
+                            className={cn(
+                                'mx-auto w-full max-w-[430px] px-4 outline-none lg:max-w-none lg:px-10',
+                                immersive
+                                    ? 'pb-(--immersive-pad-bottom) pt-(--immersive-pad-top)'
+                                    : 'pb-[calc(env(safe-area-inset-bottom)_+_6.5rem)] pt-[env(safe-area-inset-top)] lg:pb-16 lg:pt-8',
+                            )}
+                        >
+                            {!isDesktop && !immersive && (
+                                <div className="mb-3">
+                                    <Header
+                                        account={session.user}
+                                        setName={
+                                            selectedWordSet?.name ??
+                                            (wordSetsQuery.isPending
+                                                ? '…'
+                                                : isSetsUnavailable
+                                                  ? '未取得'
+                                                  : 'セットを作る')
+                                        }
+                                        onOpenSets={() =>
+                                            wordSets.length > 0 || isSetsUnavailable
+                                                ? setSetSheetOpen(true)
+                                                : openCreateSet()
+                                        }
+                                    />
+                                </div>
+                            )}
+                            {isSetsUnavailable ? (
+                                <ErrorState
+                                    headingLevel="h1"
+                                    title="セットを読み込めませんでした"
+                                    onRetry={() => void wordSetsQuery.refetch()}
+                                    isRetrying={wordSetsQuery.isFetching}
+                                    className="pt-24"
                                 />
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                    <AnimatedOutlet />
+                            ) : (
+                                <AnimatedOutlet />
+                            )}
+                        </main>
+                    </div>
                 </div>
 
-                <WordSetDrawer
-                    open={isWordSetDrawerOpen}
-                    selectedSetId={selectedWordSetId ?? ''}
-                    sets={wordSets}
-                    onClose={() => setIsWordSetDrawerOpen(false)}
-                    onSelect={setSelectedIdState}
-                    onOpenSettings={(setId) => {
-                        setIsWordSetDrawerOpen(false)
-                        setSettingsSetId(setId)
-                    }}
+                <AnimatePresence initial={false}>
+                    {!isDesktop && !immersive && <Footer onOpenSearch={openSearch} />}
+                </AnimatePresence>
+
+                <Sheet
+                    open={isSetSheetOpen && !isDesktop}
+                    onClose={() => setSetSheetOpen(false)}
+                    title="セット"
+                    footer={
+                        <Button
+                            variant="secondary"
+                            size="lg"
+                            block
+                            onClick={() => closeSheetThen({ type: 'create' })}
+                        >
+                            新しいセットを作る
+                        </Button>
+                    }
+                >
+                    <WordSetList
+                        {...setList}
+                        onSelect={(setId) => {
+                            selectWordSet(setId)
+                            setSetSheetOpen(false)
+                        }}
+                    />
+                </Sheet>
+                <SearchOverlay
+                    open={isSearchOpen}
+                    onClose={() => setSearchOpen(false)}
+                    wordSetId={selectedWordSetId}
                 />
-                <WordSetSettingsModal
-                    open={!!settingsSetId}
-                    wordSetId={settingsSetId ?? ''}
-                    wordSetName={settingsWordSet?.name ?? ''}
-                    currentSettings={settingsWordSet?.settings ?? null}
-                    onClose={() => setSettingsSetId(null)}
+                <WordSetDialogs
+                    dialog={setsDialog}
+                    wordSets={wordSets}
+                    onClose={() => setSetsDialog(null)}
+                    onCreated={selectWordSet}
                 />
-                {selectedWordSetId && <Footer wordSetId={selectedWordSetId} immersive={immersive} />}
-            </div>
+            </CaptureProvider>
         </ContentContext.Provider>
     )
+}
+
+// 「言葉を集める」は CaptureProvider の内側からしか呼べないため、別の部品にする
+function ShellHotkeys({ enabled, onOpenSearch }: { enabled: boolean; onOpenSearch: () => void }) {
+    const { openCapture } = useCapture()
+    useHotkeys({ n: () => openCapture(), 'mod+k': onOpenSearch }, { enabled })
+    return null
 }

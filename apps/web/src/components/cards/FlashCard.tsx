@@ -1,7 +1,7 @@
 import { motion, type MotionValue } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BsVolumeUp, BsVolumeMute } from 'react-icons/bs'
-import { BottomSheet } from '~/components/BottomSheet'
+import { Sheet } from '~/components/ui/Sheet'
 import { haptic } from '~/lib/haptic'
 import type { Card, CardDirection } from '~/types'
 
@@ -244,7 +244,7 @@ function ClampedTexts({
     )
 }
 
-// 全文を読むためのボトムシート。共通の BottomSheet（つまみ・下スワイプで閉じる）を使う。
+// 全文を読むためのシート。共通の Sheet（スマホは下スワイプで閉じる）を使う。
 function FullTextSheet({
     texts,
     partOfSpeech,
@@ -262,8 +262,8 @@ function FullTextSheet({
     }, [texts])
 
     return (
-        <BottomSheet isOpen={isOpen} onClose={onClose}>
-            <div className="px-6 pb-10 pt-2 space-y-4">
+        <Sheet open={isOpen} onClose={onClose} title="全文" hideTitle>
+            <div className="pb-4 pt-2 space-y-4">
                 {partOfSpeech && <p className="text-[13px] text-black/40">{partOfSpeech}</p>}
                 {shownTexts.map((text, index) => (
                     <p key={index} className="text-[1.15rem] leading-relaxed text-black/85 break-words">
@@ -271,7 +271,7 @@ function FullTextSheet({
                     </p>
                 ))}
             </div>
-        </BottomSheet>
+        </Sheet>
     )
 }
 

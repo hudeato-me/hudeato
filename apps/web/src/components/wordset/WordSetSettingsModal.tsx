@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { Reorder, useDragControls } from 'motion/react'
 import { useUpdateWordSet } from '~/hooks/use-words'
 import { haptic } from '~/lib/haptic'
+import { useOverlayPresence } from '~/lib/overlay-stack'
 import {
     DEFAULT_FIELD_SETTINGS,
     parseFieldSettings,
@@ -331,6 +332,19 @@ export function WordSetSettingsModal({
 
     const isSaving = updateWordSet.isPending
 
+    useOverlayPresence(open)
+    useEffect(() => {
+        if (!open) return
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+            event.preventDefault()
+            if (showCloseConfirm) setShowCloseConfirm(false)
+            else handleCloseAttempt()
+        }
+        window.addEventListener('keydown', handleKeyDown)
+        return () => window.removeEventListener('keydown', handleKeyDown)
+    }, [open, showCloseConfirm, handleCloseAttempt])
+
     return (
         <>
             <div
@@ -343,7 +357,10 @@ export function WordSetSettingsModal({
                 {/* 全画面モーダルコンテンツ */}
                 <div className="absolute inset-0 flex items-center justify-center">
                     <div
-                        className={`bg-white w-full h-full max-w-[430px] flex flex-col transition-transform duration-300 ${open ? 'translate-y-0' : 'translate-y-full'}`}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="セットの設定"
+                        className={`bg-white w-full h-full max-w-[430px] pt-[env(safe-area-inset-top)] lg:h-[min(90vh,760px)] lg:rounded-card lg:pt-0 flex flex-col transition-transform duration-300 ${open ? 'translate-y-0' : 'translate-y-full'}`}
                     >
                         {/* ヘッダー */}
                         <div className="flex items-center justify-between px-6 h-16 border-b border-black/10 shrink-0">

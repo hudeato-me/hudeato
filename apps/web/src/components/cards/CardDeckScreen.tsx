@@ -64,8 +64,8 @@ export function CardDeckScreen({
 
     return (
         // 没入モードで消えた縦幅をこのコンテナ自体の高さで埋める（QuizPlayingScreen と同じ計算）。
-        // 値を変える場合は _content.tsx の immersive 時 padding と同期させること。
-        <div className="flex flex-col min-h-[calc(100dvh_-_1.25rem_-_1rem)]">
+        // 余白の値は app.css の --immersive-pad-*。
+        <div className="flex flex-col min-h-[calc(100dvh_-_var(--immersive-pad-top)_-_var(--immersive-pad-bottom))]">
             {/* 進捗バー: 右・左スワイプが確定したときだけ進む */}
             <div className="h-1 w-full bg-black/5 rounded-full overflow-hidden">
                 <motion.div

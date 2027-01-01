@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
-import { FilterTabs } from '~/components/FilterTabs'
-import { QuizSpinner } from '~/components/quiz/QuizSpinner'
+import { Button } from '~/components/ui/Button'
+import { SegmentedControl } from '~/components/ui/SegmentedControl'
 import { useCardAudioEnabled } from '~/hooks/cards/use-card-audio'
 import { haptic } from '~/lib/haptic'
 import type { CardScope } from '~/types'
@@ -33,7 +33,9 @@ export function CardConfigScreen({
         <div className="space-y-8">
             <section className="space-y-3">
                 <div className="text-sm text-black/50 px-1">出題範囲</div>
-                <FilterTabs
+                <SegmentedControl
+                    label="出題範囲"
+                    block
                     options={[
                         { value: 'all' as const, label: 'すべて' },
                         { value: 'unmastered' as const, label: '未習得' },
@@ -73,7 +75,7 @@ export function CardConfigScreen({
             {emptyState === 'unmastered' && (
                 <div className="rounded-[14px] bg-green-500/5 border border-green-500/20 p-4 text-center space-y-2">
                     <p className="text-[14px] text-green-700 leading-snug">
-                        未習得の言葉はありません。ぜんぶ覚えています 🎉
+                        未習得の言葉はありません。ぜんぶ覚えています
                     </p>
                     <button
                         type="button"
@@ -99,21 +101,16 @@ export function CardConfigScreen({
                 </div>
             )}
 
-            <button
-                type="button"
-                disabled={isLoading}
+            <Button
+                size="lg"
+                block
+                loading={isLoading}
+                loadingLabel="カードを準備中..."
+                haptic={false}
                 onClick={onStart}
-                className="w-full h-14 rounded-full bg-black text-white text-[1rem] font-medium flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-60"
             >
-                {isLoading ? (
-                    <>
-                        <QuizSpinner />
-                        <span>カードを準備中...</span>
-                    </>
-                ) : (
-                    '単語帳を始める'
-                )}
-            </button>
+                単語帳を始める
+            </Button>
         </div>
     )
 }

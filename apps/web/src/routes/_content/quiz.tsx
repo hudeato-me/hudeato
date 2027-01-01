@@ -4,6 +4,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { QuizConfigScreen } from '~/components/quiz/QuizConfigScreen'
 import { QuizPlayingScreen } from '~/components/quiz/QuizPlayingScreen'
 import { QuizResultScreen } from '~/components/quiz/QuizResultScreen'
+import { PageContainer, PageHeader } from '~/components/shell/Page'
+import { Button } from '~/components/ui/Button'
+import { EmptyState } from '~/components/ui/EmptyState'
+import { ErrorState } from '~/components/ui/ErrorState'
+import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
 import {
     useAnswerQuiz,
     useGenerateQuiz,
@@ -26,7 +31,7 @@ export const Route = createFileRoute('/_content/quiz')({
 type QuizPhase = 'config' | 'playing' | 'result' | 'history'
 
 function QuizPage() {
-    const { selectedWordSetId, setImmersive } = useContentContext()
+    const { selectedWordSetId, setImmersive, isWordSetsLoading, openCreateSet } = useContentContext()
     const invalidateWordsAfterQuiz = useInvalidateWordsAfterQuiz()
 
     const [phase, setPhase] = useState<QuizPhase>('config')
@@ -164,16 +169,28 @@ function QuizPage() {
     }
 
     if (!selectedWordSetId) {
-        return (
-            <div className="pt-24 text-center">
-                <p className="text-sm text-black/45">単語セットを追加してください</p>
-            </div>
+        return isWordSetsLoading ? (
+            <SkeletonRegion className="mx-auto max-w-[30rem] space-y-4">
+                <Skeleton className="h-12 rounded-full" />
+                <Skeleton className="h-12 rounded-full" />
+                <Skeleton className="h-13 rounded-full" />
+            </SkeletonRegion>
+        ) : (
+            <EmptyState
+                headingLevel="h1"
+                title="まだセットがありません"
+                description="セットを作って言葉を集めると、クイズで復習できます。"
+                action={<Button onClick={openCreateSet}>セットを作る</Button>}
+                className="pt-20"
+            />
         )
     }
 
     const currentQuestion = questions[currentIndex]
 
     return (
+        <PageContainer width="narrow">
+        {phase === 'config' && <PageHeader title="4択クイズ" desktopOnly />}
         <AnimatePresence mode="wait">
             {phase === 'config' && (
                 <PhaseTransition key="config">
@@ -236,20 +253,21 @@ function QuizPage() {
             {phase === 'history' && (
                 <PhaseTransition key="history">
                     {isHistoryError ? (
-                        <div className="pt-24 text-center space-y-4">
-                            <p className="text-sm text-black/45">履歴の読み込みに失敗しました</p>
-                            <button
-                                type="button"
-                                onClick={handleBackFromHistory}
-                                className="text-[13px] font-medium text-blue-500 active:opacity-60 transition-opacity"
-                            >
-                                戻る
-                            </button>
-                        </div>
+                        <ErrorState
+                            title="履歴を読み込めませんでした"
+                            secondaryAction={
+                                <Button variant="secondary" onClick={handleBackFromHistory}>
+                                    戻る
+                                </Button>
+                            }
+                            className="pt-20"
+                        />
                     ) : isHistoryLoading || !historyDetail ? (
-                        <div className="pt-24 text-center">
-                            <p className="text-sm text-black/45">読み込み中...</p>
-                        </div>
+                        <SkeletonRegion className="space-y-3">
+                            <Skeleton className="h-40 rounded-card" />
+                            <Skeleton className="h-20 rounded-card" />
+                            <Skeleton className="h-20 rounded-card" />
+                        </SkeletonRegion>
                     ) : (
                         <QuizResultScreen
                             wordSetId={selectedWordSetId}
@@ -260,6 +278,7 @@ function QuizPage() {
                 </PhaseTransition>
             )}
         </AnimatePresence>
+        </PageContainer>
     )
 }
 

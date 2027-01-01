@@ -1,4 +1,5 @@
-import { BottomSheet } from '~/components/BottomSheet'
+import { Sheet } from '~/components/ui/Sheet'
+import { useRef } from 'react'
 import { useQuizExplanation } from '~/hooks/use-quiz'
 import { haptic } from '~/lib/haptic'
 import type { QuizExplainMeaning } from '~/types'
@@ -15,11 +16,15 @@ interface QuizExplainSheetProps {
 // 結果一覧タップ時の解説ボトムシート。共通の BottomSheet
 // （オーバーレイ + rounded-t-3xl + つまみ・下スワイプで閉じる）を使う。
 export function QuizExplainSheet({ isOpen, onClose, wordSetId, wordId, onEdit }: QuizExplainSheetProps) {
-    const { data: explain, isLoading, isError } = useQuizExplanation(wordSetId, wordId ?? '', isOpen && !!wordId)
+    // 閉じる動きの間も中身を保つため、直前の言葉を覚えておく
+    const lastWordIdRef = useRef(wordId)
+    if (wordId) lastWordIdRef.current = wordId
+    const shownWordId = lastWordIdRef.current
+    const { data: explain, isLoading, isError } = useQuizExplanation(wordSetId, shownWordId ?? '', isOpen && !!shownWordId)
 
     return (
-        <BottomSheet isOpen={isOpen} onClose={onClose}>
-            <div className="px-6 pb-8 pt-2 space-y-6">
+        <Sheet open={isOpen} onClose={onClose} title="解説" hideTitle>
+            <div className="pt-2 space-y-6">
                     {isError ? (
                         <div className="py-10 text-center text-sm text-black/40">
                             解説を読み込めませんでした
@@ -55,7 +60,7 @@ export function QuizExplainSheet({ isOpen, onClose, wordSetId, wordId, onEdit }:
                         </>
                     )}
             </div>
-        </BottomSheet>
+        </Sheet>
     )
 }
 

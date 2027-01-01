@@ -5,6 +5,10 @@ import { CardConfigScreen } from '~/components/cards/CardConfigScreen'
 import { CardDeckScreen } from '~/components/cards/CardDeckScreen'
 import { CardResultScreen } from '~/components/cards/CardResultScreen'
 import { WordEntryDrawer } from '~/components/WordEntryDrawer'
+import { PageContainer, PageHeader } from '~/components/shell/Page'
+import { Button } from '~/components/ui/Button'
+import { EmptyState } from '~/components/ui/EmptyState'
+import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
 import {
     CARD_PAGE_SIZE,
     fetchCardsByIds,
@@ -30,7 +34,7 @@ const PREFETCH_REMAINING = 20
 type CardPhase = 'config' | 'playing' | 'result'
 
 function CardsPage() {
-    const { selectedWordSetId, setImmersive } = useContentContext()
+    const { selectedWordSetId, setImmersive, isWordSetsLoading, openCreateSet } = useContentContext()
     const invalidateAfterCards = useInvalidateAfterCards()
 
     const [phase, setPhase] = useState<CardPhase>('config')
@@ -250,15 +254,25 @@ function CardsPage() {
     }
 
     if (!selectedWordSetId) {
-        return (
-            <div className="pt-24 text-center">
-                <p className="text-sm text-black/45">単語セットを追加してください</p>
-            </div>
+        return isWordSetsLoading ? (
+            <SkeletonRegion className="mx-auto max-w-[30rem] space-y-4">
+                <Skeleton className="h-12 rounded-full" />
+                <Skeleton className="h-13 rounded-full" />
+            </SkeletonRegion>
+        ) : (
+            <EmptyState
+                headingLevel="h1"
+                title="まだセットがありません"
+                description="セットを作って言葉を集めると、単語帳でめくれます。"
+                action={<Button onClick={openCreateSet}>セットを作る</Button>}
+                className="pt-20"
+            />
         )
     }
 
     return (
-        <>
+        <PageContainer width="narrow">
+            {phase === 'config' && <PageHeader title="単語帳" desktopOnly />}
             <AnimatePresence mode="wait">
                 {phase === 'config' && (
                     <PhaseTransition key="config">
@@ -280,7 +294,7 @@ function CardsPage() {
                     // 続きのカードが届く前に手元のぶんをめくり終えたときの待ち。
                     // 没入モードで Header/Footer が無いので、出口もここに置く。
                     <PhaseTransition key="loading-more">
-                        <div className="min-h-[calc(100dvh_-_1.25rem_-_1rem)] flex flex-col items-center justify-center gap-4 text-center">
+                        <div className="min-h-[calc(100dvh_-_var(--immersive-pad-top)_-_var(--immersive-pad-bottom))] flex flex-col items-center justify-center gap-4 text-center">
                             {hasLoadMoreError ? (
                                 <>
                                     <p className="text-sm text-black/50">続きのカードを読み込めませんでした</p>
@@ -352,7 +366,7 @@ function CardsPage() {
                 wordSetId={selectedWordSetId}
                 existingWordId={editingWordId}
             />
-        </>
+        </PageContainer>
     )
 }
 

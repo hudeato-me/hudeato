@@ -13,10 +13,12 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ContentRouteImport } from './routes/_content'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContentStudyRouteImport } from './routes/_content/study'
+import { Route as ContentSettingsRouteImport } from './routes/_content/settings'
 import { Route as ContentQuizRouteImport } from './routes/_content/quiz'
 import { Route as ContentListRouteImport } from './routes/_content/list'
 import { Route as ContentDashboardRouteImport } from './routes/_content/dashboard'
 import { Route as ContentCardsRouteImport } from './routes/_content/cards'
+import { Route as ContentBrowseRouteImport } from './routes/_content/browse'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -35,6 +37,11 @@ const IndexRoute = IndexRouteImport.update({
 const ContentStudyRoute = ContentStudyRouteImport.update({
   id: '/study',
   path: '/study',
+  getParentRoute: () => ContentRoute,
+} as any)
+const ContentSettingsRoute = ContentSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => ContentRoute,
 } as any)
 const ContentQuizRoute = ContentQuizRouteImport.update({
@@ -57,23 +64,32 @@ const ContentCardsRoute = ContentCardsRouteImport.update({
   path: '/cards',
   getParentRoute: () => ContentRoute,
 } as any)
+const ContentBrowseRoute = ContentBrowseRouteImport.update({
+  id: '/browse',
+  path: '/browse',
+  getParentRoute: () => ContentRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/browse': typeof ContentBrowseRoute
   '/cards': typeof ContentCardsRoute
   '/dashboard': typeof ContentDashboardRoute
   '/list': typeof ContentListRoute
   '/quiz': typeof ContentQuizRoute
+  '/settings': typeof ContentSettingsRoute
   '/study': typeof ContentStudyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/browse': typeof ContentBrowseRoute
   '/cards': typeof ContentCardsRoute
   '/dashboard': typeof ContentDashboardRoute
   '/list': typeof ContentListRoute
   '/quiz': typeof ContentQuizRoute
+  '/settings': typeof ContentSettingsRoute
   '/study': typeof ContentStudyRoute
 }
 export interface FileRoutesById {
@@ -81,10 +97,12 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_content': typeof ContentRouteWithChildren
   '/login': typeof LoginRoute
+  '/_content/browse': typeof ContentBrowseRoute
   '/_content/cards': typeof ContentCardsRoute
   '/_content/dashboard': typeof ContentDashboardRoute
   '/_content/list': typeof ContentListRoute
   '/_content/quiz': typeof ContentQuizRoute
+  '/_content/settings': typeof ContentSettingsRoute
   '/_content/study': typeof ContentStudyRoute
 }
 export interface FileRouteTypes {
@@ -92,22 +110,35 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/browse'
     | '/cards'
     | '/dashboard'
     | '/list'
     | '/quiz'
+    | '/settings'
     | '/study'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/cards' | '/dashboard' | '/list' | '/quiz' | '/study'
+  to:
+    | '/'
+    | '/login'
+    | '/browse'
+    | '/cards'
+    | '/dashboard'
+    | '/list'
+    | '/quiz'
+    | '/settings'
+    | '/study'
   id:
     | '__root__'
     | '/'
     | '/_content'
     | '/login'
+    | '/_content/browse'
     | '/_content/cards'
     | '/_content/dashboard'
     | '/_content/list'
     | '/_content/quiz'
+    | '/_content/settings'
     | '/_content/study'
   fileRoutesById: FileRoutesById
 }
@@ -147,6 +178,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContentStudyRouteImport
       parentRoute: typeof ContentRoute
     }
+    '/_content/settings': {
+      id: '/_content/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof ContentSettingsRouteImport
+      parentRoute: typeof ContentRoute
+    }
     '/_content/quiz': {
       id: '/_content/quiz'
       path: '/quiz'
@@ -175,22 +213,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContentCardsRouteImport
       parentRoute: typeof ContentRoute
     }
+    '/_content/browse': {
+      id: '/_content/browse'
+      path: '/browse'
+      fullPath: '/browse'
+      preLoaderRoute: typeof ContentBrowseRouteImport
+      parentRoute: typeof ContentRoute
+    }
   }
 }
 
 interface ContentRouteChildren {
+  ContentBrowseRoute: typeof ContentBrowseRoute
   ContentCardsRoute: typeof ContentCardsRoute
   ContentDashboardRoute: typeof ContentDashboardRoute
   ContentListRoute: typeof ContentListRoute
   ContentQuizRoute: typeof ContentQuizRoute
+  ContentSettingsRoute: typeof ContentSettingsRoute
   ContentStudyRoute: typeof ContentStudyRoute
 }
 
 const ContentRouteChildren: ContentRouteChildren = {
+  ContentBrowseRoute: ContentBrowseRoute,
   ContentCardsRoute: ContentCardsRoute,
   ContentDashboardRoute: ContentDashboardRoute,
   ContentListRoute: ContentListRoute,
   ContentQuizRoute: ContentQuizRoute,
+  ContentSettingsRoute: ContentSettingsRoute,
   ContentStudyRoute: ContentStudyRoute,
 }
 

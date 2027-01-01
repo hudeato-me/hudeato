@@ -5,6 +5,7 @@ import { useWordAutoSave } from '~/hooks/word-entry/useWordAutoSave';
 import { useSwipeToClose } from '~/hooks/word-entry/useSwipeToClose';
 import { usePullToDelete } from '~/hooks/word-entry/usePullToDelete';
 import { haptic } from '~/lib/haptic';
+import { useOverlayPresence } from '~/lib/overlay-stack';
 import { ImagePicker } from '~/components/ImagePicker';
 import type { FieldSetting } from '@hudeato/schema';
 import type { WordSet } from '~/types';
@@ -14,6 +15,8 @@ interface WordEntryDrawerProps {
     onClose: () => void;
     wordSetId?: string;
     existingWordId?: string | null;
+    // 新しく集めるときに、あらかじめ入れておく言葉
+    initialText?: string;
 }
 
 // フィールド設定マップ: key -> { label, placeholder, fieldName, type }
@@ -94,7 +97,7 @@ function MeaningFields({
     return <>{elements}</>;
 }
 
-export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: WordEntryDrawerProps) {
+export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, initialText = '' }: WordEntryDrawerProps) {
     // ==== 単語セット設定からフィールド順序を取得 ====
     const { data: wordSets = [] } = useWordSets(true);
     const fieldOrder = useMemo(() => {
@@ -212,11 +215,14 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
     } = useSwipeToClose({ handleClose });
 
     // 既存単語の取得
-    const { data: existingData, isSuccess: isExistingDataReady } = useWord(
+    const { data: existingData, isPlaceholderData } = useWord(
         wordSetId ?? '',
         effectiveWordId ?? '',
         isOpen && !!wordSetId && !!effectiveWordId
     );
+    // 詳細が届くまでは入力を受け付けない
+    // （欠けた内容のまま保存すると、意味の項目が消える）
+    const isLoadingExisting = !!existingWordId && (!existingData?.data || isPlaceholderData);
 
     // ==== AI補完のキック（P1-7/P1-8） ====
     const { mutateAsync: createWordWithAi } = useCreateWord(wordSetId ?? '');
@@ -371,7 +377,8 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
     // ドロワー開いたときの初期化
     useEffect(() => {
         // 既存単語のデータがある場合、それをセットする（開いている間は1回だけ）
-        if (existingWordId && existingData?.data && !hasInitializedRef.current) {
+        // 一覧の行を流用した仮のデータは、意味の ID や項目が欠けているので使わない
+        if (existingWordId && existingData?.data && !isPlaceholderData && !hasInitializedRef.current) {
             hasInitializedRef.current = true;
             const data = existingData.data;
             setWord(data.text);
@@ -404,7 +411,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
             // 新しい単語を作成する場合
         } else if (!effectiveWordId && isOpen && !createdWordId) {
             // 新規作成用にリセット（かつ、内部で作成された直後でない場合）
-            setWord('');
+            setWord(initialText);
             setLocationLabel('');
             setImageKey(null);
             setMeanings([createEmptyMeaning()]);
@@ -418,6 +425,11 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
         if (!isOpen) {
             // lastSavedDataをリセット
             lastSavedData.current = '';
+            // 次に開いた言葉へ、前の内容が保存されないように空にする
+            setWord('');
+            setLocationLabel('');
+            setImageKey(null);
+            setMeanings([createEmptyMeaning()]);
             // 保存状態をリセット
             setIsSaving(false);
             // ドロワーを下スワイプした量をリセット
@@ -503,6 +515,41 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
         };
     }, [isOpen]);
 
+    // ==== キーボードとフォーカス ====
+    const panelRef = useRef<HTMLDivElement>(null);
+    const wordInputRef = useRef<HTMLInputElement>(null);
+    useOverlayPresence(isOpen);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+            event.preventDefault();
+            handleClose();
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [isOpen, handleClose]);
+
+    // 開いたらドロワーへ、閉じたら開く前の場所へフォーカスを移す
+    useEffect(() => {
+        if (!isOpen) return;
+        const previousFocus = document.activeElement as HTMLElement | null;
+        const panel = panelRef.current;
+        // 開く動きと、直前に閉じた検索のフォーカス復帰が終わってから移す
+        const timer = setTimeout(() => {
+            const isTyping = window.matchMedia('(pointer: fine)').matches && !existingWordId;
+            (isTyping ? wordInputRef.current : panel)?.focus({ preventScroll: true });
+        }, 250);
+        return () => {
+            clearTimeout(timer);
+            const active = document.activeElement;
+            if (active === document.body || panel?.contains(active)) {
+                previousFocus?.focus({ preventScroll: true });
+            }
+        };
+    }, [isOpen, existingWordId]);
+
     // ドラッグ中のスタイル
     const currentTranslateY = isDeletingAnim ? '-100vh' : (dragY > 0 ? dragY : (overScroll > 0 ? -overScroll : 0));
 
@@ -524,6 +571,8 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
 
     return (
         <div
+            // 閉じている間も DOM に残るため、キーボードで中に入れないようにする
+            inert={!isOpen}
             className={`fixed inset-0 z-[100] transition-opacity duration-300 ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
                 }`}
         >
@@ -537,7 +586,12 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
 
             {/* ドロワー本体 */}
             <div
-                className="absolute bottom-0 w-full bg-white rounded-t-3xl shadow-xl flex flex-col transition-transform"
+                ref={panelRef}
+                tabIndex={-1}
+                role="dialog"
+                aria-modal="true"
+                aria-label={effectiveWordId ? '言葉を編集' : '言葉を集める'}
+                className="absolute bottom-0 w-full bg-white rounded-t-3xl shadow-xl flex flex-col transition-transform outline-none lg:inset-x-0 lg:mx-auto lg:max-w-[640px]"
                 style={drawerStyle}
                 onClick={(e) => e.stopPropagation()}
             >
@@ -562,7 +616,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                             </svg>
                         </button>
                         <div className="flex items-center gap-2">
-                            <div className="font-semibold text-gray-800 select-none">{effectiveWordId ? '言葉を編集' : '言葉を追加'}</div>
+                            <div className="font-semibold text-gray-800 select-none">{effectiveWordId ? '言葉を編集' : '言葉を集める'}</div>
                             {isSaving && <span className="text-xs text-gray-400 select-none">保存中...</span>}
                         </div>
                         {/* スペース埋め */}
@@ -629,7 +683,9 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                 {/* スクロールコンテンツ */}
                 <div
                     ref={mainContentRef}
-                    className="flex-1 overflow-y-auto px-5 py-6 space-y-8 bg-white relative z-10"
+                    inert={isLoadingExisting}
+                    aria-busy={isLoadingExisting || undefined}
+                    className={`flex-1 overflow-y-auto px-5 py-6 space-y-8 bg-white relative z-10 ${isLoadingExisting ? 'opacity-50 motion-safe:animate-pulse' : ''}`}
                     onTouchStart={(e) => {
                         // 上スワイプ削除 + 下スワイプ閉じる の両方を処理
                         handleContentTouchStart(e);
@@ -655,11 +711,13 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId }: 
                     {/* 単語入力 */}
                     <div>
                         <input
+                            ref={wordInputRef}
                             type="text"
+                            aria-label="言葉"
                             placeholder="言葉を入力"
                             value={word}
                             onChange={(e) => setWord(e.target.value)}
-                            className="w-full border border-gray-200 rounded-2xl px-5 py-4 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all text-lg"
+                            className="w-full border border-gray-200 rounded-2xl px-5 py-4 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all text-xl font-word"
                         />
                     </div>
 

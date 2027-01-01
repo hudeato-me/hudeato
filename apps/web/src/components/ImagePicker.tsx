@@ -63,7 +63,18 @@ export function ImagePicker({ imageKey, onChange }: ImagePickerProps) {
 		if (!isLightboxOpen) return;
 		const original = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
-		return () => { document.body.style.overflow = original; };
+		// 下にあるドロワーより先に受けて、写真の表示だけを閉じる
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopPropagation();
+			setIsLightboxOpen(false);
+		};
+		window.addEventListener("keydown", handleKeyDown, true);
+		return () => {
+			document.body.style.overflow = original;
+			window.removeEventListener("keydown", handleKeyDown, true);
+		};
 	}, [isLightboxOpen]);
 
 	const hasImage = !!imageKey;

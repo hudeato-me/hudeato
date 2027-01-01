@@ -71,7 +71,10 @@ test("クイズをキーボードだけで解き、結果が履歴に残る", as
 	for (let question = 1; question <= 5; question++) {
 		await expect(counter(page)).toHaveText(`${question} / 5`);
 		await page.keyboard.press("1");
-		await expect(page.getByRole("button", { name: /わからない/ })).toBeDisabled();
+		// 答えた後は「わからない」の場所が次へ進むボタンになる
+		await expect(
+			page.getByRole("button", { name: question < 5 ? "次の問題へ" : "結果を見る" }),
+		).toBeVisible();
 		await page.keyboard.press("Enter");
 	}
 

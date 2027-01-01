@@ -198,6 +198,7 @@ function Quiz({ setId, setName }: { setId: string; setName: string }) {
       {phase.name === 'playing' && (
         <QuizPlaying
           key={phase.run.round}
+          setId={setId}
           questions={phase.run.questions}
           index={phase.index}
           direction={phase.run.direction}

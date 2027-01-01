@@ -19,6 +19,7 @@ import { QuestionSheet } from './QuestionSheet'
 
 /** 出題中の画面。問題は1枚の紙で、答えるたびに左へ送って下の紙を出す。 */
 export function QuizPlaying({
+  setId,
   questions,
   index,
   direction,
@@ -27,6 +28,7 @@ export function QuizPlaying({
   onAnswer,
   onQuit,
 }: {
+  setId: string
   questions: QuizQuestion[]
   index: number
   direction: QuizDirection
@@ -84,7 +86,9 @@ export function QuizPlaying({
               onGone={() => remove(sheet)}
             >
               <QuestionSheet
+                setId={setId}
                 question={questions[sheet]!}
+                isLast={sheet === questions.length - 1}
                 direction={direction}
                 timeLimit={timeLimit}
                 isActive={sheet === index}

@@ -1,4 +1,4 @@
-import type { WordMeaningDetail } from '@hudeato/schema'
+import { WORD_FIELDS, WordFieldKeySchema, type WordMeaningDetail } from '@hudeato/schema'
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
 import { useState } from 'react'
@@ -17,15 +17,7 @@ import { Skeleton, SkeletonRegion } from '~/ui/Skeleton'
 import { Text } from '~/ui/Text'
 import { useWordPeek } from './peek-queries'
 
-const FIELDS = [
-  ['partOfSpeech', '品詞'],
-  ['phonetic', '発音記号'],
-  ['example', '例文'],
-  ['collocation', 'よく使う形'],
-  ['synonym', '類語'],
-  ['etymology', '語源'],
-  ['source', '出典'],
-] as const
+const FIELDS = WordFieldKeySchema.options.filter((key) => key !== 'meaning')
 
 /** 言葉の中身をその場でのぞくシート。wordId が null の間は閉じている。 */
 export function WordPeekSheet({
@@ -147,13 +139,13 @@ function Meaning({ meaning, number }: { meaning: WordMeaningDetail; number: numb
         </Text>
       )}
       <Text style={styles.meaningText}>{meaning.meaning}</Text>
-      {FIELDS.map(([field, label]) => {
+      {FIELDS.map((field) => {
         const value = meaning[field]?.trim()
         if (!value) return null
         return (
           <View key={field} style={styles.field}>
             <Text variant="caption" tone="muted" style={styles.fieldLabel}>
-              {label}
+              {WORD_FIELDS[field].label}
             </Text>
             <Text variant="label" tone="soft" style={styles.fieldValue}>
               {value}

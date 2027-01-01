@@ -1,3 +1,4 @@
+import { WORD_FIELDS } from '@hudeato/schema'
 import type { QuizChoiceOrigin, QuizDirection } from '@hudeato/schema'
 import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -369,10 +370,10 @@ function Explanation({
     const meaning = word.data?.meanings.find((item) => item.id === question.meaningId)
     const details = meaning
         ? [
-              { label: '例文', value: meaning.example },
-              { label: 'いっしょに', value: meaning.collocation },
-              { label: '似た言葉', value: meaning.synonym },
-              { label: '語源', value: meaning.etymology },
+              { label: WORD_FIELDS.example.label, value: meaning.example },
+              { label: WORD_FIELDS.collocation.label, value: meaning.collocation },
+              { label: WORD_FIELDS.synonym.label, value: meaning.synonym },
+              { label: WORD_FIELDS.etymology.label, value: meaning.etymology },
           ].filter((detail) => detail.value?.trim())
         : []
 

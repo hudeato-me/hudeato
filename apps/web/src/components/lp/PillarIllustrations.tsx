@@ -9,7 +9,7 @@ export function OneWordIllustration() {
     { label: '意味', color: C.yellow },
     { label: '品詞', color: C.sky },
     { label: '例文', color: C.mint },
-    { label: '類語', color: C.lilac },
+    { label: '類義語', color: C.lilac },
     { label: '語源', color: C.pinkSoft },
     { label: '発音', color: C.peach },
   ]
@@ -20,7 +20,7 @@ export function OneWordIllustration() {
     delay: 1.1 + index * 0.12,
   }))
   return (
-    <Doodle viewBox={VIEWBOX} label="言葉をひとつ書くと、意味・品詞・例文・類語・語源・発音がAIで埋まるイラスト" className={SVG_CLASS}>
+    <Doodle viewBox={VIEWBOX} label="言葉をひとつ書くと、意味・品詞・例文・類義語・語源・発音がAIで埋まるイラスト" className={SVG_CLASS}>
       <Wobble>
         <Paint d={roundedRect(18, 85, 100, 42, 21)} color={C.ink} opacity={0.08} />
         <Paint d={roundedRect(14, 80, 100, 42, 21)} color={C.paper} />

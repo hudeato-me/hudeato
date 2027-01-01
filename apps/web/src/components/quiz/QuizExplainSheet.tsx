@@ -1,3 +1,4 @@
+import { WORD_FIELDS } from '@hudeato/schema'
 import { useRef, useState } from 'react'
 import { LuPencil } from 'react-icons/lu'
 import { Button } from '~/components/ui/Button'
@@ -92,15 +93,9 @@ export function QuizExplainSheet({
 }
 
 function MeaningBlock({ meaning, number }: { meaning: QuizExplainMeaning; number: number | null }) {
-    const fields = [
-        { label: '品詞', value: meaning.partOfSpeech },
-        { label: '発音', value: meaning.phonetic },
-        { label: '例文', value: meaning.example },
-        { label: 'いっしょに', value: meaning.collocation },
-        { label: '似た言葉', value: meaning.synonym },
-        { label: '語源', value: meaning.etymology },
-        { label: '出典', value: meaning.source },
-    ].filter((field) => field.value?.trim())
+    const fields = (['partOfSpeech', 'phonetic', 'example', 'collocation', 'synonym', 'etymology', 'source'] as const)
+        .map((key) => ({ label: WORD_FIELDS[key].label, value: meaning[key] }))
+        .filter((field) => field.value?.trim())
 
     return (
         <div className="space-y-3 border-t border-line pt-4">

@@ -87,15 +87,16 @@ export function FlashCard({
                         className="flex flex-col items-center justify-center gap-3 w-full h-full min-h-0"
                     >
                         {partOfSpeech && (
-                            <p className="shrink-0 text-xs md:text-sm text-black/40">{partOfSpeech}</p>
+                            <p className="shrink-0 text-xs md:text-sm text-ink-muted">{partOfSpeech}</p>
                         )}
                         <ClampedTexts
                             texts={frontTexts}
+                            isWord={direction === 'wordToMeaning'}
                             tone="light"
                             emphasizeFirst
                             onMore={() => setFullTexts(frontTexts)}
                         />
-                        <p className="shrink-0 text-xs md:text-sm text-black/30">タップして裏返す</p>
+                        <p className="shrink-0 text-xs md:text-sm text-ink-muted">タップして裏返す</p>
                     </motion.div>
                 </CardFace>
 
@@ -111,6 +112,7 @@ export function FlashCard({
                         )}
                         <ClampedTexts
                             texts={backTexts}
+                            isWord={direction === 'meaningToWord'}
                             tone="dark"
                             onMore={() => setFullTexts(backTexts)}
                         />
@@ -149,7 +151,7 @@ function CardFace({
             // 「もっと見る」がタブフォーカス・ポインタ操作を受け取れてしまう。
             inert={hidden}
             className={`absolute inset-0 rounded-3xl shadow-2xl shadow-black/10 p-6 md:p-8 flex flex-col items-center justify-center overflow-hidden ${
-                tone === 'light' ? 'bg-white border border-black/10' : 'bg-black text-white'
+                tone === 'light' ? 'bg-white border border-line' : 'bg-ink text-white'
             }`}
         >
             {children}
@@ -163,9 +165,12 @@ function ClampedTexts({
     texts,
     tone,
     emphasizeFirst = false,
+    isWord,
     onMore,
 }: {
     texts: string[]
+    // 集めた言葉そのものは言葉の書体で見せる
+    isWord: boolean
     tone: 'light' | 'dark'
     // 1件だけのとき（表の単語など）はさらに大きく見せる
     emphasizeFirst?: boolean
@@ -207,8 +212,8 @@ function ClampedTexts({
                     <p
                         key={index}
                         className={`text-center break-words max-w-full px-2 ${
-                            tone === 'light' ? 'text-black' : 'text-white'
-                        } ${isSingleLargeText ? 'text-2xl md:text-3xl lg:text-4xl' : 'text-2xl md:text-3xl'}`}
+                            tone === 'light' ? 'text-ink' : 'text-white'
+                        } ${isSingleLargeText ? 'text-2xl md:text-3xl lg:text-4xl' : 'text-2xl md:text-3xl'} ${isWord ? 'font-word' : ''}`}
                     >
                         {text}
                     </p>
@@ -221,7 +226,7 @@ function ClampedTexts({
                     <div
                         aria-hidden
                         className={`pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t to-transparent ${
-                            tone === 'light' ? 'from-white' : 'from-black'
+                            tone === 'light' ? 'from-white' : 'from-ink'
                         }`}
                     />
                     <button
@@ -233,7 +238,7 @@ function ClampedTexts({
                             onMore()
                         }}
                         className={`absolute inset-x-0 bottom-0 mx-auto w-fit px-4 py-1.5 text-[13px] font-medium active:opacity-60 transition-opacity ${
-                            tone === 'light' ? 'text-blue-500' : 'text-blue-300'
+                            tone === 'light' ? 'text-accent' : 'text-accent-soft'
                         }`}
                     >
                         もっと見る
@@ -264,9 +269,9 @@ function FullTextSheet({
     return (
         <Sheet open={isOpen} onClose={onClose} title="全文" hideTitle>
             <div className="pb-4 pt-2 space-y-4">
-                {partOfSpeech && <p className="text-[13px] text-black/40">{partOfSpeech}</p>}
+                {partOfSpeech && <p className="text-[13px] text-ink-muted">{partOfSpeech}</p>}
                 {shownTexts.map((text, index) => (
-                    <p key={index} className="text-[1.15rem] leading-relaxed text-black/85 break-words">
+                    <p key={index} className="text-[1.15rem] leading-relaxed text-ink break-words">
                         {text}
                     </p>
                 ))}
@@ -297,7 +302,7 @@ function AudioToggle({
             }}
             className={`absolute top-4 right-4 z-10 h-10 w-10 rounded-full backdrop-blur-sm flex items-center justify-center transition-colors active:scale-90 ${
                 tone === 'light'
-                    ? 'bg-black/[0.04] text-black/60'
+                    ? 'bg-wash text-ink-muted'
                     : 'bg-white/15 text-white/80'
             }`}
         >

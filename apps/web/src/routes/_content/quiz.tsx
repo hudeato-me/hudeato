@@ -240,6 +240,7 @@ function QuizPage() {
                     <QuizResultScreen
                         wordSetId={selectedWordSetId}
                         items={answers}
+                        direction={direction}
                         footer={{
                             mode: 'live',
                             isGeneratingNext: isGenerating,
@@ -272,6 +273,7 @@ function QuizPage() {
                         <QuizResultScreen
                             wordSetId={selectedWordSetId}
                             items={historyDetail.items}
+                            direction={historyDetail.direction}
                             footer={{ mode: 'history', onBack: handleBackFromHistory }}
                         />
                     )}

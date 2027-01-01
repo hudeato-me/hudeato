@@ -93,12 +93,12 @@ export function ImagePicker({ imageKey, onChange }: ImagePickerProps) {
 				<button
 					type="button"
 					onClick={openLightbox}
-					className="block w-full rounded-3xl overflow-hidden border border-gray-200 bg-gray-50 active:opacity-90 transition-opacity"
+					className="block w-full rounded-3xl overflow-hidden border border-line bg-paper-sunken active:opacity-90 transition-opacity"
 				>
 					{previewUrl ? (
 						<img src={previewUrl} alt="" className="w-full max-h-80 object-contain pointer-events-none" />
 					) : (
-						<div className="w-full h-32 flex items-center justify-center text-gray-400 text-sm">
+						<div className="w-full h-32 flex items-center justify-center text-ink-muted text-sm">
 							画像を表示できません
 						</div>
 					)}
@@ -108,7 +108,7 @@ export function ImagePicker({ imageKey, onChange }: ImagePickerProps) {
 					type="button"
 					onClick={handlePick}
 					disabled={isUploading}
-					className="w-full border border-gray-200 rounded-3xl h-32 flex flex-col items-center justify-center text-gray-400 hover:bg-gray-50 transition-colors gap-2 disabled:opacity-50"
+					className="w-full border border-line rounded-3xl h-32 flex flex-col items-center justify-center text-ink-muted hover:bg-paper-sunken transition-colors gap-2 disabled:opacity-50"
 				>
 					{isUploading ? (
 						<span className="text-sm">アップロード中...</span>
@@ -126,13 +126,13 @@ export function ImagePicker({ imageKey, onChange }: ImagePickerProps) {
 			)}
 
 			{errorMessage && (
-				<p className="text-xs text-red-500 ml-1">{errorMessage}</p>
+				<p className="text-xs text-danger ml-1">{errorMessage}</p>
 			)}
 
 			{/* ライトボックス: ドロワー(transform持ち)のviewport束縛を回避するためPortalでbody直下に */}
 			{isLightboxOpen && previewUrl && typeof document !== "undefined" && createPortal(
 				<div
-					className="fixed inset-0 z-[1000] bg-black flex flex-col"
+					className="fixed inset-0 z-[1000] bg-ink flex flex-col"
 					role="dialog"
 					aria-modal="true"
 				>

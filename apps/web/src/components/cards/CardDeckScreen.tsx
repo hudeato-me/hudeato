@@ -67,9 +67,9 @@ export function CardDeckScreen({
         // 余白の値は app.css の --immersive-pad-*。
         <div className="flex flex-col min-h-[calc(100dvh_-_var(--immersive-pad-top)_-_var(--immersive-pad-bottom))]">
             {/* 進捗バー: 右・左スワイプが確定したときだけ進む */}
-            <div className="h-1 w-full bg-black/5 rounded-full overflow-hidden">
+            <div className="h-1 w-full bg-wash rounded-full overflow-hidden">
                 <motion.div
-                    className="h-full bg-black"
+                    className="h-full bg-ink"
                     initial={false}
                     animate={{ width: `${(completedCount / totalCount) * 100}%` }}
                     transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
@@ -86,16 +86,16 @@ export function CardDeckScreen({
                         onQuit()
                     }}
                     aria-label="単語帳を閉じる"
-                    className="h-10 w-10 rounded-full bg-white border border-black/10 shadow-sm flex items-center justify-center text-black/60 active:bg-black/5 transition"
+                    className="h-10 w-10 rounded-full bg-white border border-line shadow-sm flex items-center justify-center text-ink-muted active:bg-wash transition"
                 >
                     <BsX className="h-5 w-5" />
                 </button>
 
-                <div className="flex items-center rounded-full bg-white border border-black/10 shadow-sm p-1">
+                <div className="flex items-center rounded-full bg-white border border-line shadow-sm p-1">
                     {(
                         [
-                            { value: 'wordToMeaning', label: '語句 → 意味' },
-                            { value: 'meaningToWord', label: '意味 → 語句' },
+                            { value: 'wordToMeaning', label: '言葉 → 意味' },
+                            { value: 'meaningToWord', label: '意味 → 言葉' },
                         ] as const
                     ).map((option) => (
                         <button
@@ -108,8 +108,8 @@ export function CardDeckScreen({
                             }}
                             className={`px-3.5 py-1.5 rounded-full text-[13px] transition-colors ${
                                 direction === option.value
-                                    ? 'bg-black text-white font-medium'
-                                    : 'text-black/60'
+                                    ? 'bg-ink text-white font-medium'
+                                    : 'text-ink-muted'
                             }`}
                         >
                             {option.label}
@@ -145,13 +145,13 @@ export function CardDeckScreen({
 
             {/* カウンター: 左=まだ学習中 / 中央=進捗 / 右=知っている */}
             <div className="flex items-center justify-between pb-6">
-                <div className="h-12 w-12 rounded-full bg-orange-500/20 border-2 border-orange-500 flex items-center justify-center text-orange-600 tabular-nums">
+                <div className="h-12 w-12 rounded-full bg-danger-soft border-2 border-danger flex items-center justify-center text-danger tabular-nums">
                     {unstudiedCount}
                 </div>
-                <span className="text-black/60 font-medium tabular-nums pointer-events-none">
+                <span className="text-ink-muted font-medium tabular-nums pointer-events-none">
                     {completedCount} / {totalCount}
                 </span>
-                <div className="h-12 w-12 rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center text-emerald-600 tabular-nums">
+                <div className="h-12 w-12 rounded-full bg-success-soft border-2 border-success flex items-center justify-center text-success tabular-nums">
                     {masteredCount}
                 </div>
             </div>
@@ -316,7 +316,7 @@ function SwipeableCard({
             {/* 編集は左右より前面に出す */}
             <SwipeOverlay
                 opacity={editOpacity}
-                label="単語を編集する"
+                label="言葉を編集する"
                 text={card.text}
                 tone="blue"
                 front
@@ -326,9 +326,9 @@ function SwipeableCard({
 }
 
 const OVERLAY_TONES = {
-    orange: 'bg-orange-500/5 border-orange-500 text-orange-600',
-    emerald: 'bg-emerald-500/5 border-emerald-500 text-emerald-600',
-    blue: 'bg-blue-500/5 border-blue-500 text-blue-600',
+    orange: 'bg-danger-soft border-danger text-danger',
+    emerald: 'bg-success-soft border-success text-success',
+    blue: 'bg-accent-soft border-accent text-accent',
 } as const
 
 // スワイプ方向を示すオーバーレイ。カード全面に重なり、濃さはドラッグ量に連動する。

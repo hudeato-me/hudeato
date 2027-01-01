@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BsVolumeMute, BsVolumeUp, BsX } from 'react-icons/bs'
 import { useTtsPlayer, useVoiceEnabled } from '~/hooks/use-tts'
+import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
 import { playQuizAnswerSound } from '~/lib/quiz-sound'
 import type { QuizDirection, QuizQuestion, QuizSessionItem, QuizTimeLimit } from '~/types'
@@ -50,17 +51,17 @@ export function QuizPlayingScreen({
                             onQuit()
                         }}
                         aria-label="クイズをやめる"
-                        className="h-12 w-12 rounded-full flex items-center justify-center bg-white/60 backdrop-blur-xl border border-black/[0.06] shadow-sm text-black/70 active:scale-90 transition"
+                        className="h-12 w-12 rounded-full flex items-center justify-center bg-white/60 backdrop-blur-xl border border-line shadow-sm text-ink-soft active:scale-90 transition"
                     >
                         <BsX className="h-6 w-6" />
                     </button>
-                    <span className="text-[13px] text-black/40 tabular-nums">
+                    <span className="text-[13px] text-ink-muted tabular-nums">
                         {currentIndex + 1} / {total}
                     </span>
                 </div>
-                <div className="h-1 w-full bg-black/[0.06] rounded-full overflow-hidden">
+                <div className="h-1 w-full bg-wash-strong rounded-full overflow-hidden">
                     <motion.div
-                        className="h-full bg-black rounded-full"
+                        className="h-full bg-ink rounded-full"
                         initial={false}
                         animate={{ width: `${((currentIndex + 1) / total) * 100}%` }}
                         transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
@@ -253,19 +254,25 @@ function QuizQuestionCard({
             {/* プロンプトカード: 長文の意味でも崩れないよう中央寄せ・可変高さ。
                 flex-1で余った縦幅を吸収し、選択肢群をその下へ押し下げる（min-h-[140px]は下限として維持）。
                 右上角の音声トグル（アイコンのみ。ON=黒/OFF=灰）で自動再生・停止を一括管理する */}
-            <div className="relative flex-1 rounded-3xl border border-black/5 bg-black/[0.02] backdrop-blur-xl px-6 py-10 flex items-center justify-center text-center min-h-[140px]">
+            <div className="relative flex-1 rounded-3xl border border-line bg-paper-sunken backdrop-blur-xl px-6 py-10 flex items-center justify-center text-center min-h-[140px]">
                 <button
                     type="button"
                     onClick={onToggleVoice}
                     aria-label={voiceEnabled ? '音声をオフにする' : '音声をオンにする'}
                     aria-pressed={voiceEnabled}
                     className={`absolute top-2.5 right-2.5 p-2.5 transition-all active:scale-90 ${
-                        voiceEnabled ? 'text-black/75' : 'text-black/25'
+                        voiceEnabled ? 'text-ink-soft' : 'text-ink-faint'
                     }`}
                 >
                     {voiceEnabled ? <BsVolumeUp className="h-5 w-5" /> : <BsVolumeMute className="h-5 w-5" />}
                 </button>
-                <p className="text-[1.35rem] leading-snug font-medium text-black/85 break-words">
+                <p
+                    className={cn(
+                        'text-ink break-words',
+                        direction === 'wordToMeaning' ? 'font-word text-[2rem]' : 'text-[1.35rem] font-medium',
+                        'leading-snug',
+                    )}
+                >
                     {question.prompt}
                 </p>
             </div>
@@ -276,15 +283,15 @@ function QuizQuestionCard({
                     const isSelected = selectedIndex === idx
                     const isCorrectChoice = idx === question.correctIndex
 
-                    let stateClass = 'bg-white border-black/5 text-black/80'
+                    let stateClass = 'bg-white border-line text-ink-soft'
                     // 「わからない」のときは答え合わせをしないので、通常表示のまま据え置く
                     if (locked && !skipped) {
                         if (isCorrectChoice) {
-                            stateClass = 'bg-green-500/10 border-green-500/40 text-green-700'
+                            stateClass = 'bg-success-soft border-success/40 text-success'
                         } else if (isSelected) {
-                            stateClass = 'bg-red-400/10 border-red-400/40 text-red-500'
+                            stateClass = 'bg-danger-soft border-danger/40 text-danger'
                         } else {
-                            stateClass = 'bg-white border-black/5 text-black/25'
+                            stateClass = 'bg-white border-line text-ink-faint'
                         }
                     }
 
@@ -298,9 +305,13 @@ function QuizQuestionCard({
                             onClick={() => handleSelect(idx)}
                             animate={shouldShake ? { x: [0, -8, 8, -6, 6, 0] } : { x: 0 }}
                             transition={{ duration: 0.4 }}
-                            className={`w-full rounded-[14px] border px-5 py-4 text-left text-[15px] leading-snug transition-colors ${stateClass} ${
-                                locked ? '' : 'active:scale-[0.98]'
-                            }`}
+                            className={cn(
+                                'w-full rounded-[14px] border px-5 py-4 text-left transition-colors',
+                                direction === 'meaningToWord' ? 'font-word text-lg' : 'text-[15px]',
+                                'leading-snug',
+                                stateClass,
+                                !locked && 'active:scale-[0.98]',
+                            )}
                         >
                             {choice}
                         </motion.button>
@@ -321,9 +332,9 @@ function QuizQuestionCard({
                     className={`w-full rounded-[14px] border border-transparent px-5 py-4 text-center text-[14px] leading-snug transition-colors ${
                         locked
                             ? skipped
-                                ? 'bg-black/[0.04] text-black/40'
-                                : 'text-black/15'
-                            : 'text-black/40 active:bg-black/[0.04]'
+                                ? 'bg-wash text-ink-muted'
+                                : 'text-ink-faint'
+                            : 'text-ink-muted active:bg-wash'
                     }`}
                 >
                     わからない
@@ -336,7 +347,7 @@ function QuizQuestionCard({
             {typeof document !== 'undefined' &&
                 createPortal(
                     <div className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)_+_16px)] w-[430px] max-w-[calc(100vw-16px)] px-3 z-40 pointer-events-none">
-                        <div className="h-1.5 w-full bg-black/[0.06] rounded-full overflow-hidden">
+                        <div className="h-1.5 w-full bg-wash-strong rounded-full overflow-hidden">
                             <div
                                 ref={scope}
                                 className="h-full rounded-full"

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { BsCheck, BsX } from 'react-icons/bs'
 import { WordEntryDrawer } from '~/components/WordEntryDrawer'
 import { useInvalidateQuizAfterWordEdit } from '~/hooks/use-quiz'
+import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
 import { QuizExplainSheet } from './QuizExplainSheet'
 import { QuizSpinner } from './QuizSpinner'
-import type { QuizSessionItem } from '~/types'
+import type { QuizDirection, QuizSessionItem } from '~/types'
 
 // フッターの出し分け。ライブ結果(その場でクイズを終えた直後)は
 // やり直す/次へ の2アクション + 開始画面に戻る、履歴結果(過去セッションの再表示)は「戻る」のみを出す。
@@ -24,11 +25,14 @@ interface QuizResultScreenProps {
     // 表示用レコード配列。ライブ結果・履歴結果のどちらも同じ形（QuizSessionItem）で渡す。
     items: QuizSessionItem[]
     footer: QuizResultFooter
+    // 出題の向き。言葉を出している側を言葉の書体にする
+    direction: QuizDirection
 }
 
 // 結果一覧画面。スコアサマリ + 各問リスト。行タップで解説シートを開く。
 // ライブ結果・過去履歴の再表示の両方から呼ばれる（表示用レコード配列を受けるだけの純表示コンポーネント）。
-export function QuizResultScreen({ wordSetId, items, footer }: QuizResultScreenProps) {
+export function QuizResultScreen({ wordSetId, items, footer, direction }: QuizResultScreenProps) {
+    const isWordPrompt = direction === 'wordToMeaning'
     const [explainWordId, setExplainWordId] = useState<string | null>(null)
     // 解説シートの「編集」から開く単語編集ドロワー
     const [editingWordId, setEditingWordId] = useState<string | null>(null)
@@ -65,15 +69,15 @@ export function QuizResultScreen({ wordSetId, items, footer }: QuizResultScreenP
     return (
         <div className="space-y-6">
             {/* スコアサマリ */}
-            <section className="rounded-3xl border border-black/5 bg-black/[0.02] backdrop-blur-xl px-6 py-8 text-center space-y-2">
+            <section className="rounded-3xl border border-line bg-paper-sunken backdrop-blur-xl px-6 py-8 text-center space-y-2">
                 {isPerfect && (
-                    <div className="text-[13px] font-medium text-green-600">全問正解！お見事です</div>
+                    <div className="text-[13px] font-medium text-success">全問正解！お見事です</div>
                 )}
-                <div className="text-[2.75rem] leading-none font-medium text-black/85">
+                <div className="text-[2.75rem] leading-none font-medium text-ink">
                     {correctCount}
-                    <span className="text-black/30 text-[1.5rem]"> / {total}</span>
+                    <span className="text-ink-muted text-[1.5rem]"> / {total}</span>
                 </div>
-                <p className="text-sm text-black/45">正答率 {accuracy}%</p>
+                <p className="text-sm text-ink-muted">正答率 {accuracy}%</p>
             </section>
 
             {/* 各問リスト */}
@@ -86,29 +90,45 @@ export function QuizResultScreen({ wordSetId, items, footer }: QuizResultScreenP
                             haptic('light')
                             setExplainWordId(item.wordId)
                         }}
-                        className="w-full bg-white border border-black/5 rounded-[14px] p-4 flex items-start gap-3 text-left shadow-[0_1px_3px_rgba(0,0,0,0.02)] active:scale-[0.98] transition-transform"
+                        className="w-full bg-white border border-line rounded-[14px] p-4 flex items-start gap-3 text-left shadow-[0_1px_3px_rgba(0,0,0,0.02)] active:scale-[0.98] transition-transform"
                     >
                         <div
                             className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center mt-0.5 ${
-                                item.correct ? 'bg-green-500/10 text-green-600' : 'bg-red-400/10 text-red-500'
+                                item.correct ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'
                             }`}
                         >
                             {item.correct ? <BsCheck className="h-4 w-4" /> : <BsX className="h-4 w-4" />}
                         </div>
                         <div className="min-w-0 flex-1">
-                            <p className="text-[14px] text-black/80 leading-snug">{item.prompt}</p>
+                            <p
+                                className={cn(
+                                    'text-ink-soft',
+                                    isWordPrompt ? 'font-word text-lg' : 'text-[14px]',
+                                    'leading-snug',
+                                )}
+                            >
+                                {item.prompt}
+                            </p>
                             {/* 未回答(selectedText=null)は「わからない」と時間切れの2種類。
                                 skipped で区別する（既存セッションには skipped が無いため時間切れ扱い） */}
                             <p
                                 className={`text-[13px] mt-1 ${
-                                    item.selectedText === null ? 'italic text-black/35' : 'text-black/40'
+                                    item.selectedText === null ? 'italic text-ink-muted' : 'text-ink-muted'
                                 }`}
                             >
                                 あなたの回答:{' '}
-                                {item.selectedText ?? (item.skipped ? 'わからない' : '時間切れ')}
+                                {item.selectedText ? (
+                                    <span className={cn(!isWordPrompt && 'font-word')}>{item.selectedText}</span>
+                                ) : item.skipped ? (
+                                    'わからない'
+                                ) : (
+                                    '時間切れ'
+                                )}
                             </p>
                             {!item.correct && (
-                                <p className="text-[13px] text-green-600 mt-0.5">正解: {item.correctText}</p>
+                                <p className="text-[13px] text-success mt-0.5">
+                                    正解: <span className={cn(!isWordPrompt && 'font-word')}>{item.correctText}</span>
+                                </p>
                             )}
                         </div>
                     </button>
@@ -125,7 +145,7 @@ export function QuizResultScreen({ wordSetId, items, footer }: QuizResultScreenP
                                 haptic('light')
                                 footer.onRetrySame()
                             }}
-                            className="flex-1 h-12 rounded-full border border-black/10 text-black/70 text-[14px] font-medium active:scale-[0.98] transition-transform"
+                            className="flex-1 h-12 rounded-full border border-line text-ink-soft text-[14px] font-medium active:scale-[0.98] transition-transform"
                         >
                             クイズをやり直す
                         </button>
@@ -136,7 +156,7 @@ export function QuizResultScreen({ wordSetId, items, footer }: QuizResultScreenP
                                 haptic('medium')
                                 footer.onNext()
                             }}
-                            className="flex-1 h-12 rounded-full bg-black text-white text-[14px] font-medium flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-60"
+                            className="flex-1 h-12 rounded-full bg-ink text-white text-[14px] font-medium flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-60"
                         >
                             {footer.isGeneratingNext ? <QuizSpinner /> : '次のクイズへ'}
                         </button>
@@ -147,7 +167,7 @@ export function QuizResultScreen({ wordSetId, items, footer }: QuizResultScreenP
                             haptic('light')
                             footer.onQuit()
                         }}
-                        className="w-full h-12 rounded-full text-black/45 text-[14px] font-medium active:scale-[0.98] transition-transform"
+                        className="w-full h-12 rounded-full text-ink-muted text-[14px] font-medium active:scale-[0.98] transition-transform"
                     >
                         開始画面に戻る
                     </button>
@@ -160,7 +180,7 @@ export function QuizResultScreen({ wordSetId, items, footer }: QuizResultScreenP
                             haptic('light')
                             footer.onBack()
                         }}
-                        className="w-full h-12 rounded-full border border-black/10 text-black/70 text-[14px] font-medium active:scale-[0.98] transition-transform"
+                        className="w-full h-12 rounded-full border border-line text-ink-soft text-[14px] font-medium active:scale-[0.98] transition-transform"
                     >
                         戻る
                     </button>

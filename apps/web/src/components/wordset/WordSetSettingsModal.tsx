@@ -23,7 +23,7 @@ function CloseIcon() {
 
 function DragHandle() {
     return (
-        <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 text-black/25">
+        <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 text-ink-faint">
             <circle cx="7" cy="4.5" r="1.3" />
             <circle cx="13" cy="4.5" r="1.3" />
             <circle cx="7" cy="10" r="1.3" />
@@ -44,7 +44,7 @@ function EyeIcon({ visible }: { visible: boolean }) {
         )
     }
     return (
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" className="h-4 w-4 text-black/30">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" className="h-4 w-4 text-ink-muted">
             <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z" />
             <circle cx="8" cy="8" r="2" />
             <line x1="2" y1="14" x2="14" y2="2" strokeWidth="1.5" />
@@ -54,7 +54,7 @@ function EyeIcon({ visible }: { visible: boolean }) {
 
 function PlusIcon() {
     return (
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4 text-black/40">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4 text-ink-muted">
             <path d="M8 3v10M3 8h10" strokeLinecap="round" />
         </svg>
     )
@@ -75,7 +75,7 @@ function DraggableFieldRow({
             value={field}
             dragListener={false}
             dragControls={dragControls}
-            className="bg-white border border-black/5 rounded-[14px] flex items-center gap-3 px-3 py-3 min-h-[60px] select-none"
+            className="bg-white border border-line rounded-[14px] flex items-center gap-3 px-3 py-3 min-h-[60px] select-none"
             style={{ position: 'relative' }}
             whileDrag={{
                 scale: 1.03,
@@ -99,14 +99,14 @@ function DraggableFieldRow({
 
             {/* ラベル＋タイプ */}
             <div className="flex-1 min-w-0">
-                <p className="text-sm text-black/90 leading-5">{WORD_FIELDS[field.key].label}</p>
-                <p className="text-xs text-black/40 leading-4">{WORD_FIELDS[field.key].type}</p>
+                <p className="text-sm text-ink leading-5">{WORD_FIELDS[field.key].label}</p>
+                <p className="text-xs text-ink-muted leading-4">{WORD_FIELDS[field.key].type}</p>
             </div>
 
             {/* 表示/非表示トグル */}
             <button
                 type="button"
-                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-black/5 active:scale-95 transition-all shrink-0"
+                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-wash active:scale-95 transition-all shrink-0"
                 onClick={() => onToggleVisibility(field.key)}
                 aria-label={field.visible ? '非表示にする' : '表示する'}
             >
@@ -125,7 +125,7 @@ function FixedFieldRow({
     onToggleVisibility: (key: string) => void
 }) {
     return (
-        <div className="bg-white border border-black/5 rounded-[14px] flex items-center gap-3 px-3 py-3 min-h-[60px] select-none">
+        <div className="bg-white border border-line rounded-[14px] flex items-center gap-3 px-3 py-3 min-h-[60px] select-none">
             {/* ドラッグハンドル（無効） */}
             <div className="shrink-0 p-1 opacity-30">
                 <DragHandle />
@@ -133,14 +133,14 @@ function FixedFieldRow({
 
             {/* ラベル＋タイプ */}
             <div className="flex-1 min-w-0">
-                <p className="text-sm text-black/90 leading-5">{WORD_FIELDS[field.key].label}</p>
-                <p className="text-xs text-black/40 leading-4">{WORD_FIELDS[field.key].type}</p>
+                <p className="text-sm text-ink leading-5">{WORD_FIELDS[field.key].label}</p>
+                <p className="text-xs text-ink-muted leading-4">{WORD_FIELDS[field.key].type}</p>
             </div>
 
             {/* 表示/非表示トグル */}
             <button
                 type="button"
-                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-black/5 active:scale-95 transition-all shrink-0"
+                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-wash active:scale-95 transition-all shrink-0"
                 onClick={() => onToggleVisibility(field.key)}
                 aria-label={field.visible ? '非表示にする' : '表示する'}
             >
@@ -163,22 +163,22 @@ function CloseConfirmDialog({
     if (!open) return null
     return (
         <div className="fixed inset-0 z-[90] flex items-center justify-center">
-            <div className="absolute inset-0 bg-black/40" />
+            <div className="absolute inset-0 bg-scrim" />
             <div className="relative bg-white rounded-2xl shadow-xl mx-8 w-full max-w-[320px] p-6">
-                <p className="text-sm text-black/80 text-center leading-6 mb-6">
+                <p className="text-sm text-ink-soft text-center leading-6 mb-6">
                     変更内容は適用されません。<br />閉じてもよろしいですか？
                 </p>
                 <div className="flex flex-col gap-2">
                     <button
                         type="button"
-                        className="w-full h-11 rounded-[14px] bg-black text-white text-sm font-medium active:scale-[0.98] transition-transform"
+                        className="w-full h-11 rounded-[14px] bg-ink text-white text-sm font-medium active:scale-[0.98] transition-transform"
                         onClick={onGoBack}
                     >
                         設定画面に戻る
                     </button>
                     <button
                         type="button"
-                        className="w-full h-11 rounded-[14px] border border-black/15 text-black/60 text-sm font-medium active:scale-[0.98] transition-transform"
+                        className="w-full h-11 rounded-[14px] border border-line-strong text-ink-muted text-sm font-medium active:scale-[0.98] transition-transform"
                         onClick={onClose}
                     >
                         閉じる
@@ -352,7 +352,7 @@ export function WordSetSettingsModal({
                 inert={!open}
             >
                 {/* 背景オーバーレイ */}
-                <div className="absolute inset-0 bg-black/40" />
+                <div className="absolute inset-0 bg-scrim" />
 
                 {/* 全画面モーダルコンテンツ */}
                 <div className="absolute inset-0 flex items-center justify-center">
@@ -363,13 +363,13 @@ export function WordSetSettingsModal({
                         className={`bg-white w-full h-full max-w-[430px] pt-[env(safe-area-inset-top)] lg:h-[min(90vh,760px)] lg:rounded-card lg:pt-0 flex flex-col transition-transform duration-300 ${open ? 'translate-y-0' : 'translate-y-full'}`}
                     >
                         {/* ヘッダー */}
-                        <div className="flex items-center justify-between px-6 h-16 border-b border-black/10 shrink-0">
-                            <h2 className="text-lg text-black/90" style={{ fontWeight: 400 }}>
+                        <div className="flex items-center justify-between px-6 h-16 border-b border-line shrink-0">
+                            <h2 className="text-lg text-ink" style={{ fontWeight: 400 }}>
                                 セットの設定
                             </h2>
                             <button
                                 type="button"
-                                className="w-8 h-8 flex items-center justify-center rounded-lg text-black/50 hover:bg-black/5 active:scale-95 transition-all"
+                                className="w-8 h-8 flex items-center justify-center rounded-lg text-ink-muted hover:bg-wash active:scale-95 transition-all"
                                 onClick={handleCloseAttempt}
                                 aria-label="閉じる"
                             >
@@ -381,18 +381,18 @@ export function WordSetSettingsModal({
                         <div className="flex-1 overflow-y-auto px-6 pt-4 pb-4">
                             {/* セット名入力 */}
                             <div className="mb-5">
-                                <label className="block text-xs text-black/50 mb-1.5">セット名</label>
+                                <label className="block text-xs text-ink-muted mb-1.5">セット名</label>
                                 <input
                                     type="text"
                                     value={name}
                                     onChange={(e) => setName(e.target.value)}
-                                    className="w-full h-11 px-3 rounded-[12px] border border-black/10 bg-black/[0.02] text-sm text-black/85 outline-none focus:ring-1 focus:ring-black/20 transition-all"
+                                    className="w-full h-11 px-3 rounded-[12px] border border-line bg-paper-sunken text-sm text-ink outline-none focus:ring-1 focus:ring-accent/50 transition-all"
                                     placeholder="セット名を入力"
                                 />
                             </div>
 
                             {/* フィールドラベル */}
-                            <label className="block text-xs text-black/50 mb-2">フィールド設定</label>
+                            <label className="block text-xs text-ink-muted mb-2">フィールド設定</label>
 
                             {/* Meaning（固定・先頭） */}
                             <div className="mb-2">
@@ -422,14 +422,14 @@ export function WordSetSettingsModal({
                             {availableFields.length > 0 && (
                                 <>
                                     {showAddPicker ? (
-                                        <div className="mt-4 border border-dashed border-black/20 rounded-[14px] p-3">
-                                            <p className="text-xs text-black/50 mb-2">追加するフィールドを選択</p>
+                                        <div className="mt-4 border border-dashed border-line-strong rounded-[14px] p-3">
+                                            <p className="text-xs text-ink-muted mb-2">追加するフィールドを選択</p>
                                             <div className="flex flex-col gap-1">
                                                 {availableFields.map(key => (
                                                     <button
                                                         key={key}
                                                         type="button"
-                                                        className="w-full text-left px-3 py-2.5 text-sm text-black/70 rounded-lg hover:bg-black/5 active:scale-[0.98] transition-all"
+                                                        className="w-full text-left px-3 py-2.5 text-sm text-ink-soft rounded-lg hover:bg-wash active:scale-[0.98] transition-all"
                                                         onClick={() => addField(key)}
                                                     >
                                                         {WORD_FIELDS[key].label}
@@ -438,7 +438,7 @@ export function WordSetSettingsModal({
                                             </div>
                                             <button
                                                 type="button"
-                                                className="mt-2 w-full text-center text-xs text-black/40 py-1"
+                                                className="mt-2 w-full text-center text-xs text-ink-muted py-1"
                                                 onClick={() => {
                                                     haptic('light')
                                                     setShowAddPicker(false)
@@ -450,7 +450,7 @@ export function WordSetSettingsModal({
                                     ) : (
                                         <button
                                             type="button"
-                                            className="mt-4 w-full h-12 rounded-[14px] border border-dashed border-black/20 text-black/50 text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+                                            className="mt-4 w-full h-12 rounded-[14px] border border-dashed border-line-strong text-ink-muted text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
                                             onClick={() => {
                                                 haptic('light')
                                                 setShowAddPicker(true)
@@ -465,10 +465,10 @@ export function WordSetSettingsModal({
                         </div>
 
                         {/* フッター（完了ボタン） */}
-                        <div className="px-6 pt-4 pb-6 border-t border-black/10 shrink-0">
+                        <div className="px-6 pt-4 pb-6 border-t border-line shrink-0">
                             <button
                                 type="button"
-                                className="w-full h-11 rounded-[14px] bg-black text-white text-sm font-medium active:scale-[0.98] transition-transform disabled:opacity-50"
+                                className="w-full h-11 rounded-[14px] bg-ink text-white text-sm font-medium active:scale-[0.98] transition-transform disabled:opacity-50"
                                 onClick={handleDone}
                                 disabled={isSaving || !name.trim()}
                             >

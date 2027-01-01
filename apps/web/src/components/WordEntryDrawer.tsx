@@ -62,32 +62,32 @@ function MeaningFields({
             config.fieldName !== 'source' &&
             !String(item[config.fieldName] ?? '').trim();
         const fieldClass = isCompletionTarget
-            ? 'animate-pulse bg-blue-50/60 border-blue-200 placeholder:text-blue-400'
-            : 'bg-white border-gray-200';
+            ? 'animate-pulse bg-accent-soft border-accent/30 placeholder:text-accent'
+            : 'bg-white border-line';
         const placeholder = isCompletionTarget ? 'AIが補完中...' : config.placeholder;
 
         if (config.type === 'textarea') {
             elements.push(
                 <div key={key} className="space-y-1.5">
-                    <label className="text-gray-400 text-xs ml-1">{config.label}</label>
+                    <label className="text-ink-muted text-xs ml-1">{config.label}</label>
                     <textarea
                         placeholder={placeholder}
                         value={item[config.fieldName] ?? ''}
                         onChange={(e) => updateMeaning(idx, config.fieldName, e.target.value)}
-                        className={`w-full border rounded-2xl px-4 py-3 outline-none focus:border-blue-400 transition-all min-h-[80px] ${fieldClass}`}
+                        className={`w-full border rounded-2xl px-4 py-3 outline-none focus:border-accent transition-all min-h-[80px] ${fieldClass}`}
                     />
                 </div>
             );
         } else {
             elements.push(
                 <div key={key} className="space-y-1.5">
-                    <label className="text-gray-400 text-xs ml-1">{config.label}</label>
+                    <label className="text-ink-muted text-xs ml-1">{config.label}</label>
                     <input
                         type="text"
                         placeholder={placeholder}
                         value={item[config.fieldName] ?? ''}
                         onChange={(e) => updateMeaning(idx, config.fieldName, e.target.value)}
-                        className={`w-full border rounded-2xl px-4 py-3 outline-none focus:border-blue-400 transition-all ${fieldClass}`}
+                        className={`w-full border rounded-2xl px-4 py-3 outline-none focus:border-accent transition-all ${fieldClass}`}
                     />
                 </div>
             );
@@ -579,7 +579,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
             {/* 背景オーバーレイ */}
             <button
                 type="button"
-                className="absolute inset-0 bg-black/40 w-full cursor-default"
+                className="absolute inset-0 bg-scrim w-full cursor-default"
                 onClick={handleClose}
                 aria-label="閉じる"
             />
@@ -605,19 +605,19 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                 >
                     {/* ドラッグハンドル */}
                     <div className="w-full flex justify-center pt-3 pb-2">
-                        <div className="w-12 h-1.5 bg-gray-200 rounded-full" />
+                        <div className="w-12 h-1.5 bg-line-strong rounded-full" />
                     </div>
 
                     {/* ヘッダー */}
-                    <div className="flex items-center justify-between px-5 pb-4 border-b border-gray-100">
-                        <button onClick={handleClose} className="p-2 -ml-2 text-gray-800 hover:bg-gray-100 rounded-full transition-colors cursor-pointer" aria-label="戻る">
+                    <div className="flex items-center justify-between px-5 pb-4 border-b border-line">
+                        <button onClick={handleClose} className="p-2 -ml-2 text-ink hover:bg-wash rounded-full transition-colors cursor-pointer" aria-label="戻る">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-6 h-6">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                             </svg>
                         </button>
                         <div className="flex items-center gap-2">
-                            <div className="font-semibold text-gray-800 select-none">{effectiveWordId ? '言葉を編集' : '言葉を集める'}</div>
-                            {isSaving && <span className="text-xs text-gray-400 select-none">保存中...</span>}
+                            <div className="font-medium text-ink select-none">{effectiveWordId ? '言葉を編集' : '言葉を集める'}</div>
+                            {isSaving && <span className="text-xs text-ink-muted select-none">保存中...</span>}
                         </div>
                         {/* スペース埋め */}
                         <div className="w-10 flex justify-end"></div>
@@ -666,13 +666,13 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                                 handleContentTouchEnd();
                             }}
                             style={{ height: `${Math.max(0, overScroll)}px` }}
-                            className="flex flex-col items-center justify-center transition-all duration-300 w-full cursor-pointer focus:outline-none focus:bg-red-600 active:bg-red-600 z-10 touch-none"
+                            className="flex flex-col items-center justify-center transition-all duration-300 w-full cursor-pointer focus:outline-none focus:bg-danger active:bg-danger z-10 touch-none"
                         >
                             <div className={`flex flex-col items-center transition-transform duration-300 ${overScroll > 300 ? 'scale-110' : 'scale-90'}`}>
                                 <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" className="w-6 h-6 mb-1 pointer-events-none">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                 </svg>
-                                <span className="text-white font-bold tracking-wider text-xs pointer-events-none">
+                                <span className="text-white font-medium tracking-wider text-xs pointer-events-none">
                                     {overScroll > 300 ? '離して削除' : (!isPulling && overScroll > 50 ? 'タップして削除' : '引っぱって削除')}
                                 </span>
                             </div>
@@ -717,7 +717,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                             placeholder="言葉を入力"
                             value={word}
                             onChange={(e) => setWord(e.target.value)}
-                            className="w-full border border-gray-200 rounded-2xl px-5 py-4 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all text-xl font-word"
+                            className="w-full border border-line rounded-2xl px-5 py-4 outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft transition-all text-xl font-word"
                         />
                     </div>
 
@@ -725,43 +725,43 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                     <div className="space-y-4">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <h3 className="font-semibold text-gray-800">意味</h3>
+                                <h3 className="font-medium text-ink">意味</h3>
                                 {/* 位置の印と件数は、意味が複数あるときだけ出す（1件では何も伝えない） */}
                                 {meanings.length > 1 && (
                                     <div className="flex items-center gap-1.5">
                                         {meanings.map((_, idx) => (
                                             <div
                                                 key={idx}
-                                                className={`h-1.5 rounded-full transition-all ${idx === activeTab ? 'w-4 bg-gray-800' : 'w-1.5 bg-gray-300'}`}
+                                                className={`h-1.5 rounded-full transition-all ${idx === activeTab ? 'w-4 bg-ink' : 'w-1.5 bg-line-strong'}`}
                                             />
                                         ))}
                                     </div>
                                 )}
                             </div>
                             {meanings.length > 1 && (
-                                <div className="text-xs text-gray-400 font-medium tracking-wide">
+                                <div className="text-xs text-ink-muted font-medium tracking-wide">
                                     {activeTab + 1} / {meanings.length}
                                 </div>
                             )}
                         </div>
 
                         {/* タブ ナビゲーション */}
-                        <div className="flex items-center gap-4 border-b border-gray-100 pb-2 overflow-x-auto no-scrollbar">
+                        <div className="flex items-center gap-4 border-b border-line pb-2 overflow-x-auto no-scrollbar">
                             {meanings.map((_, idx) => (
                                 <button
                                     key={idx}
                                     onClick={() => scrollToTab(idx)}
-                                    className={`text-sm tracking-wide whitespace-nowrap transition-colors relative pb-1 ${idx === activeTab ? 'text-gray-900 font-medium' : 'text-gray-400'
+                                    className={`text-sm tracking-wide whitespace-nowrap transition-colors relative pb-1 ${idx === activeTab ? 'text-ink font-medium' : 'text-ink-muted'
                                         }`}
                                 >
                                     意味 {idx + 1}
                                     {idx === activeTab && (
-                                        <span className="absolute left-0 right-0 -bottom-2 h-0.5 bg-gray-800 rounded-full" />
+                                        <span className="absolute left-0 right-0 -bottom-2 h-0.5 bg-ink rounded-full" />
                                     )}
                                 </button>
                             ))}
                             {meanings.length < 5 && (
-                                <button onClick={addMeaning} className="text-sm text-blue-500 whitespace-nowrap px-2 pb-1">
+                                <button onClick={addMeaning} className="text-sm text-accent whitespace-nowrap px-2 pb-1">
                                     ＋ 追加
                                 </button>
                             )}
@@ -779,13 +779,13 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                         >
                             {meanings.map((item, idx) => (
                                 <div key={item.id} className="w-full shrink-0 snap-start">
-                                    <div className="border border-gray-100 bg-gray-50/50 rounded-3xl p-5 space-y-6">
+                                    <div className="border border-line bg-paper-sunken rounded-3xl p-5 space-y-6">
                                         <div className="flex items-center justify-between">
-                                            <span className="text-sm text-gray-500 font-medium">意味 {idx + 1}</span>
+                                            <span className="text-sm text-ink-muted font-medium">意味 {idx + 1}</span>
                                             {meanings.length > 1 && (
                                                 <button
                                                     onClick={() => removeMeaning(idx)}
-                                                    className="text-gray-400 hover:text-red-500"
+                                                    className="text-ink-muted hover:text-danger"
                                                 >
                                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5">
                                                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -816,9 +816,9 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                     <div className="space-y-6 pt-4 pb-[80px]">
                         {/* Location */}
                         <div className="space-y-2">
-                            <label className="text-gray-400 text-xs ml-1">場所</label>
+                            <label className="text-ink-muted text-xs ml-1">場所</label>
                             <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400">
+                                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-ink-muted">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
                                         <circle cx="12" cy="9" r="2.5" />
@@ -829,14 +829,14 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                                     placeholder="この言葉に出会った場所"
                                     value={locationLabel}
                                     onChange={(e) => setLocationLabel(e.target.value)}
-                                    className="w-full bg-white border border-gray-200 rounded-2xl pl-11 pr-4 py-4 outline-none focus:border-blue-400 transition-all text-sm"
+                                    className="w-full bg-white border border-line rounded-2xl pl-11 pr-4 py-4 outline-none focus:border-accent transition-all text-sm"
                                 />
                             </div>
                         </div>
 
                         {/* Photo */}
                         <div className="space-y-2">
-                            <label className="text-gray-400 text-xs ml-1">写真</label>
+                            <label className="text-ink-muted text-xs ml-1">写真</label>
                             <ImagePicker imageKey={imageKey} onChange={setImageKey} />
                         </div>
                     </div>
@@ -844,10 +844,10 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
 
                 {/* 下部のAI補完エリア: プロンプト(任意)を添えて空欄をAIに補完させる。
                     補完中も閉じるのは自由（閉じたら一覧のバッジ＋ポーリングが引き継ぐ） */}
-                <div className="absolute bottom-0 left-0 w-full bg-white border-t border-gray-100 px-5 pb-6 pt-3 z-20">
+                <div className="absolute bottom-0 left-0 w-full bg-white border-t border-line px-5 pb-6 pt-3 z-20">
                     {/* 補完中/失敗のステータス表示 */}
                     {isAiActive && (
-                        <div className="flex items-center gap-1.5 text-xs text-blue-500 pb-2 pl-2 animate-pulse select-none">
+                        <div className="flex items-center gap-1.5 text-xs text-accent pb-2 pl-2 animate-pulse select-none">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
                                 <path d="M12 3L14.5 9.5L21 12L14.5 14.5L12 21L9.5 14.5L3 12L9.5 9.5L12 3Z" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
@@ -855,7 +855,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                         </div>
                     )}
                     {aiError && !isAiActive && (
-                        <div className="text-xs text-red-500 pb-2 pl-2 select-none">
+                        <div className="text-xs text-danger pb-2 pl-2 select-none">
                             補完に失敗しました。もう一度お試しください
                         </div>
                     )}
@@ -870,17 +870,17 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                                     handleAiComplete();
                                 }
                             }}
-                            className="flex-1 bg-white border border-gray-200 shadow-sm rounded-full px-5 py-3 outline-none text-sm focus:border-blue-400 transition-colors"
+                            className="flex-1 bg-white border border-line shadow-sm rounded-full px-5 py-3 outline-none text-sm focus:border-accent transition-colors"
                         />
                         <button
                             onClick={handleAiComplete}
                             disabled={!word.trim() || isAiActive}
                             aria-label="AIで空欄を補完"
                             className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-90 ${isAiActive
-                                ? 'bg-blue-500 text-white animate-pulse'
+                                ? 'bg-accent text-white animate-pulse'
                                 : word.trim()
-                                    ? 'bg-black text-white shadow-md'
-                                    : 'bg-gray-100 text-gray-300'
+                                    ? 'bg-ink text-white shadow-md'
+                                    : 'bg-wash text-ink-muted'
                                 }`}
                         >
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5">

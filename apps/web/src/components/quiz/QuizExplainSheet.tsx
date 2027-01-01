@@ -26,7 +26,7 @@ export function QuizExplainSheet({ isOpen, onClose, wordSetId, wordId, onEdit }:
         <Sheet open={isOpen} onClose={onClose} title="解説" hideTitle>
             <div className="pt-2 space-y-6">
                     {isError ? (
-                        <div className="py-10 text-center text-sm text-black/40">
+                        <div className="py-10 text-center text-sm text-ink-muted">
                             解説を読み込めませんでした
                         </div>
                     ) : isLoading || !explain ? (
@@ -35,9 +35,9 @@ export function QuizExplainSheet({ isOpen, onClose, wordSetId, wordId, onEdit }:
                         <>
                             <div className="flex items-start justify-between gap-2">
                                 <div className="space-y-1 min-w-0">
-                                    <h2 className="text-[1.4rem] font-medium text-black/85">{explain.text}</h2>
+                                    <h2 className="font-word text-[1.6rem] text-ink break-words">{explain.text}</h2>
                                     {explain.locationLabel && (
-                                        <p className="text-[13px] text-black/40">{explain.locationLabel}</p>
+                                        <p className="text-[13px] text-ink-muted">{explain.locationLabel}</p>
                                     )}
                                 </div>
                                 <button
@@ -46,7 +46,7 @@ export function QuizExplainSheet({ isOpen, onClose, wordSetId, wordId, onEdit }:
                                         haptic('light')
                                         if (wordId) onEdit(wordId)
                                     }}
-                                    className="shrink-0 h-9 px-4 rounded-full border border-black/10 text-black/60 text-[13px] font-medium active:scale-[0.96] active:bg-black/5 transition-all"
+                                    className="shrink-0 h-9 px-4 rounded-full border border-line text-ink-muted text-[13px] font-medium active:scale-[0.96] active:bg-wash transition-all"
                                 >
                                     編集する
                                 </button>
@@ -77,22 +77,22 @@ function MeaningBlock({ meaning, index }: { meaning: QuizExplainMeaning; index: 
     ].filter((field) => field.value.trim() !== '')
 
     return (
-        <div className="rounded-2xl border border-black/5 bg-black/[0.02] p-4 space-y-3">
+        <div className="rounded-2xl border border-line bg-paper-sunken p-4 space-y-3">
             <div className="flex items-center gap-2">
-                <span className="text-[11px] text-black/35 font-medium">意味 {index + 1}</span>
+                <span className="text-[11px] text-ink-muted font-medium">意味 {index + 1}</span>
                 {meaning.isRemembered && (
-                    <div className="w-4 h-4 rounded-full bg-green-500/10 border border-green-500/30 flex items-center justify-center">
-                        <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                    <div className="w-4 h-4 rounded-full bg-success-soft border border-success/40 flex items-center justify-center">
+                        <div className="w-1.5 h-1.5 rounded-full bg-success" />
                     </div>
                 )}
             </div>
-            <p className="text-[15px] text-black/80 leading-snug">{meaning.meaning}</p>
+            <p className="text-[15px] text-ink-soft leading-snug">{meaning.meaning}</p>
             {fields.length > 0 && (
                 <div className="space-y-2 pt-1">
                     {fields.map((field) => (
                         <div key={field.label} className="flex gap-3 text-[13px]">
-                            <span className="text-black/35 shrink-0 w-[76px]">{field.label}</span>
-                            <span className="text-black/60 leading-snug">{field.value}</span>
+                            <span className="text-ink-muted shrink-0 w-[76px]">{field.label}</span>
+                            <span className="text-ink-muted leading-snug">{field.value}</span>
                         </div>
                     ))}
                 </div>
@@ -105,9 +105,9 @@ function MeaningBlock({ meaning, index }: { meaning: QuizExplainMeaning; index: 
 function ExplainSkeleton() {
     return (
         <div className="space-y-4 animate-pulse">
-            <div className="h-7 w-32 bg-black/5 rounded-lg" />
-            <div className="h-28 w-full bg-black/5 rounded-2xl" />
-            <div className="h-28 w-full bg-black/5 rounded-2xl" />
+            <div className="h-7 w-32 bg-wash rounded-lg" />
+            <div className="h-28 w-full bg-wash rounded-2xl" />
+            <div className="h-28 w-full bg-wash rounded-2xl" />
         </div>
     )
 }

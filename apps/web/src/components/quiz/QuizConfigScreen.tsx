@@ -51,7 +51,7 @@ export function QuizConfigScreen({
     return (
         <div className="space-y-8">
             <section className="space-y-3">
-                <div className="text-sm text-black/50 px-1">出題範囲</div>
+                <div className="text-sm text-ink-muted px-1">出題範囲</div>
                 <SegmentedControl
                     label="出題範囲"
                     block
@@ -65,13 +65,13 @@ export function QuizConfigScreen({
             </section>
 
             <section className="space-y-3">
-                <div className="text-sm text-black/50 px-1">出題形式</div>
+                <div className="text-sm text-ink-muted px-1">出題形式</div>
                 <SegmentedControl
                     label="出題形式"
                     block
                     options={[
-                        { value: 'wordToMeaning' as const, label: '単語 → 意味' },
-                        { value: 'meaningToWord' as const, label: '意味 → 単語' },
+                        { value: 'wordToMeaning' as const, label: '言葉 → 意味' },
+                        { value: 'meaningToWord' as const, label: '意味 → 言葉' },
                     ]}
                     value={direction}
                     onChange={onDirectionChange}
@@ -79,7 +79,7 @@ export function QuizConfigScreen({
             </section>
 
             <section className="space-y-3">
-                <div className="text-sm text-black/50 px-1">問題数</div>
+                <div className="text-sm text-ink-muted px-1">問題数</div>
                 <SegmentedControl
                     label="問題数"
                     block
@@ -94,7 +94,7 @@ export function QuizConfigScreen({
             </section>
 
             <section className="space-y-3">
-                <div className="text-sm text-black/50 px-1">制限時間</div>
+                <div className="text-sm text-ink-muted px-1">制限時間</div>
                 <SegmentedControl
                     label="制限時間"
                     block
@@ -109,11 +109,11 @@ export function QuizConfigScreen({
             </section>
 
             <section className="space-y-3">
-                <div className="text-sm text-black/50 px-1">音声</div>
-                <div className="w-full rounded-[14px] border border-black/5 bg-white px-4 py-3.5 flex items-center justify-between">
+                <div className="text-sm text-ink-muted px-1">音声</div>
+                <div className="w-full rounded-[14px] border border-line bg-white px-4 py-3.5 flex items-center justify-between">
                     {/* 発音の自動再生と正誤の効果音は1つのトグルでまとめて切り替える
                         （静かな場所では両方切りたい、が現実的な使われ方のため） */}
-                    <span className="text-[15px] text-black/80">発音と効果音</span>
+                    <span className="text-[15px] text-ink-soft">発音と効果音</span>
                     <button
                         type="button"
                         role="switch"
@@ -124,7 +124,7 @@ export function QuizConfigScreen({
                             toggleVoice()
                         }}
                         className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors ${
-                            voiceEnabled ? 'bg-black' : 'bg-black/15'
+                            voiceEnabled ? 'bg-ink' : 'bg-wash-strong'
                         }`}
                     >
                         <motion.span
@@ -138,29 +138,29 @@ export function QuizConfigScreen({
             </section>
 
             {emptyState === 'unanswered' && (
-                <div className="rounded-[14px] bg-green-500/5 border border-green-500/20 p-4 text-center space-y-2">
-                    <p className="text-[14px] text-green-700 leading-snug">
+                <div className="rounded-[14px] bg-success-soft border border-success-soft p-4 text-center space-y-2">
+                    <p className="text-[14px] text-success leading-snug">
                         未習得の言葉はありません。ぜんぶ覚えています
                     </p>
                     <button
                         type="button"
                         onClick={onSwitchToAll}
-                        className="text-[13px] font-medium text-blue-500 active:opacity-60 transition-opacity"
+                        className="text-[13px] font-medium text-accent active:opacity-60 transition-opacity"
                     >
                         すべてから出題する
                     </button>
                 </div>
             )}
             {emptyState === 'all' && (
-                <div className="rounded-[14px] bg-black/[0.03] border border-black/5 p-4 text-center">
-                    <p className="text-[14px] text-black/50 leading-snug">
+                <div className="rounded-[14px] bg-wash border border-line p-4 text-center">
+                    <p className="text-[14px] text-ink-muted leading-snug">
                         クイズには言葉が4つ以上（意味入力済み）必要です
                     </p>
                 </div>
             )}
             {hasError && (
-                <div className="rounded-[14px] bg-red-400/5 border border-red-400/20 p-4 text-center">
-                    <p className="text-[14px] text-red-500 leading-snug">
+                <div className="rounded-[14px] bg-danger-soft border border-danger-soft p-4 text-center">
+                    <p className="text-[14px] text-danger leading-snug">
                         クイズの取得に失敗しました。もう一度お試しください
                     </p>
                 </div>

@@ -297,22 +297,22 @@ function CardsPage() {
                         <div className="min-h-[calc(100dvh_-_var(--immersive-pad-top)_-_var(--immersive-pad-bottom))] flex flex-col items-center justify-center gap-4 text-center">
                             {hasLoadMoreError ? (
                                 <>
-                                    <p className="text-sm text-black/50">続きのカードを読み込めませんでした</p>
+                                    <p className="text-sm text-ink-muted">続きのカードを読み込めませんでした</p>
                                     <button
                                         type="button"
                                         onClick={() => {
                                             haptic('light')
                                             void loadMoreCards()
                                         }}
-                                        className="h-12 px-6 rounded-full bg-black text-white text-[14px] font-medium active:scale-[0.98] transition-transform"
+                                        className="h-12 px-6 rounded-full bg-ink text-white text-[14px] font-medium active:scale-[0.98] transition-transform"
                                     >
                                         もう一度読み込む
                                     </button>
                                 </>
                             ) : (
-                                <div className="flex items-center gap-2 text-sm text-black/45">
+                                <div className="flex items-center gap-2 text-sm text-ink-muted">
                                     <span
-                                        className="inline-block h-4 w-4 rounded-full border-2 border-black/15 border-t-black/50 animate-spin"
+                                        className="inline-block h-4 w-4 rounded-full border-2 border-line-strong border-t-black/50 animate-spin"
                                         aria-hidden="true"
                                     />
                                     <span>続きのカードを準備中...</span>
@@ -321,7 +321,7 @@ function CardsPage() {
                             <button
                                 type="button"
                                 onClick={handleQuit}
-                                className="h-12 px-6 rounded-full text-black/45 text-[14px] font-medium active:scale-[0.98] transition-transform"
+                                className="h-12 px-6 rounded-full text-ink-muted text-[14px] font-medium active:scale-[0.98] transition-transform"
                             >
                                 開始画面に戻る
                             </button>

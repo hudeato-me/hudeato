@@ -28,15 +28,15 @@ export function CardResultScreen({
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                className="h-20 w-20 rounded-full bg-green-500/10 border-4 border-green-500 flex items-center justify-center text-green-500"
+                className="h-20 w-20 rounded-full bg-success-soft border-4 border-success flex items-center justify-center text-success"
             >
                 <BsCheck className="h-10 w-10" />
             </motion.div>
 
             <div className="space-y-2">
-                <p className="text-xl font-medium text-black/85">完了しました！</p>
-                <p className="text-sm text-black/50">{totalCount}枚のカードを学習しました</p>
-                <p className="text-sm text-black/50">覚えた: {masteredCount}枚</p>
+                <p className="text-xl font-medium text-ink">完了しました！</p>
+                <p className="text-sm text-ink-muted">{totalCount}枚のカードを学習しました</p>
+                <p className="text-sm text-ink-muted">覚えた: {masteredCount}枚</p>
             </div>
 
             <div className="flex flex-col items-center gap-2">
@@ -44,7 +44,7 @@ export function CardResultScreen({
                     type="button"
                     disabled={isLoading}
                     onClick={onRestart}
-                    className="h-13 px-8 rounded-full bg-black text-white text-[15px] font-medium active:scale-[0.98] transition-transform disabled:opacity-60"
+                    className="h-13 px-8 rounded-full bg-ink text-white text-[15px] font-medium active:scale-[0.98] transition-transform disabled:opacity-60"
                 >
                     {isLoading ? '準備中...' : 'もう一度'}
                 </button>
@@ -55,7 +55,7 @@ export function CardResultScreen({
                         haptic('light')
                         onBack()
                     }}
-                    className="h-12 px-6 rounded-full text-black/45 text-[14px] font-medium active:scale-[0.98] transition-transform"
+                    className="h-12 px-6 rounded-full text-ink-muted text-[14px] font-medium active:scale-[0.98] transition-transform"
                 >
                     開始画面に戻る
                 </button>

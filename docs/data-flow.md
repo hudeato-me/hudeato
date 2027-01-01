@@ -1,40 +1,33 @@
 
 ### 単語の取得
 
-> **未実装（構想）**: 以下のユーザー別リストキャッシュ（`user:{uid}:words:list`）は現在実装されておらず、APIは毎回 Turso から取得している。導入時はこの図に沿う。
-
 ```mermaid
 sequenceDiagram
     autonumber
-    participant App as Mobile App
+    participant App as App (Web / Mobile)
+    participant Cache as 端末のキャッシュ<br/>(TanStack Query)
     participant API as API (Hono)
-    participant Redis as Upstash Redis<br/>(User Cache)
     participant DB as Turso (Main DB)
 
-    Note over App, DB: 1. 単語リスト取得（自分用キャッシュ）
-
-    App->>API: GET /words
-
-    API->>Redis: GET user:{uid}:words:list
-
-    alt キャッシュヒット (高速)
-        Redis-->>API: JSON Data
-    else キャッシュミス (初回/更新後)
-        Redis-->>API: null
-        API->>DB: SELECT * FROM words WHERE user_id = ...
-        DB-->>API: Words Data
-        API->>Redis: SETEX user:{uid}:words:list 3600 (Data)
-    end
-
-    API-->>App: 200 OK (Words List)
+    App->>Cache: 前回の一覧を復元（あればすぐ表示）
+    App->>API: GET /api/v1/sets/:setId/words（条件・続きの位置）
+    API->>DB: 表示する列だけを1ページ分 SELECT
+    DB-->>API: rows
+    API-->>App: 200 OK（次のページの位置つき）
+    App->>Cache: 保存（ログインした人ごと）
 ```
+
+補足:
+
+- サーバー側で一覧をキャッシュする仕組み（Redis の `user:{uid}:words:list`）は作っていない。毎回 Turso から取り、体感の速さは端末のキャッシュで出す。
+- 端末のキャッシュは持ち主を記録し、別の人がログインしたら表示の前に消す。認証まわり（`account`）は保存しない。
 
 ### 単語の追加
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant App as App (Web / Mobile)
+    participant App as App (Web / Mobile / 拡張機能)
     participant API as API (Hono)
     participant KV as Workers KV<br/>(Global Cache)
     participant DB as Turso (Main DB)
@@ -80,6 +73,8 @@ sequenceDiagram
 
 補足:
 
+- 画面は書かれていく意味をそのまま見せる（web はストリームの `partial` を順に描く）。取りこぼしても、保存された言葉を取り直して追いつく。
+- ブラウザ拡張機能も同じ `POST /words`（SSE）を使う。認証は web の Cookie で、API は `EXTENSION_IDS` の拡張機能だけを通す。選んだ一文・ページ名・URL を出典として送る。
 - `Accept: text/event-stream` を付けない `POST /words`・`/complete` は JSON を返し、同じ補完を `waitUntil` で即時に実行する（共有キャッシュにある言葉は応答前に反映して `done` で返す）。
 - SSE は切断されても生成と保存を続ける。応答後・切断後に Worker が生きられるのは約30秒なので、25秒で打ち切ってキューに引き継ぐ。
 - 補完中（pending）の言葉は重ねて実行しない。Worker が落ちて2分以上 pending のままの言葉は、`/complete` で再実行できる。
@@ -88,69 +83,55 @@ sequenceDiagram
 - カスタムprompt付き・上書き指定（targets）付きの生成は文脈依存のため、共有キャッシュを読まない・書かない。
 - 言葉や意味を手で編集したときは、埋め込みを `waitUntil` で作り直す。
 
-### 4択クイズ生成
+### 4択クイズと学習の記録
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant App as Mobile App
+    participant App as App (Web / Mobile)
+    participant Box as 送信箱（端末に保存）
     participant API as API (Hono)
-    participant DB as Turso (DB)
-    participant Vec as Turso Vector
+    participant DB as Turso (DB / Vector)
 
-    Note over App, Vec: 3. クイズ出題フロー
+    App->>API: GET /api/v1/quiz/:setId
+    API->>DB: 出題順（忘却曲線）で正解の言葉を選ぶ
+    API->>DB: 正解語のベクトルに近い言葉をダミーに選ぶ
+    API-->>App: 問題（正解の位置つき。正誤は端末で判定）
 
-    App->>API: GET /quiz (出題要求)
-
-    Note right of API: ① 正解の決定
-    API->>DB: 忘却曲線/スケジュールから正解語彙を選択
-    DB-->>API: 正解データ (Target Word)
-
-    Note right of API: ② ダミー選択肢の取得
-    API->>Vec: 正解語のVectorで近傍検索 (Limit 10)
-    Vec-->>API: 近い単語のIDリスト (Candidate IDs)
-
-    Note right of API: ③ 4択の構築
-    API->>DB: Candidate IDsの詳細情報を取得
-    DB-->>API: 詳細データ
-    API->>API: 正解1 + ダミー3 をランダム構成
-
-    API-->>App: クイズデータ (4択)
-
-    App->>App: ユーザー回答
-    App->>API: POST /quiz/answer (結果送信)
-    API->>DB: 正誤記録・次回スケジュール更新
+    App->>App: 回答・仕分け（画面はすぐ次へ進む）
+    App->>Box: 記録を積む（ID を付ける）
+    Box->>API: POST /quiz/:setId/answer・/sessions、/cards/:setId/swipe
+    API->>DB: 記録・次回の出題日を更新（同じ ID は1回だけ）
+    API-->>Box: 結果（失敗は後で送り直す）
 ```
 
 補足:
 
-- 回答は `POST /quiz/:setId/answer` が `review_log` 記録と `isRemembered`/`isMastered` の更新を同一トランザクションで行う。
-- セッション結果は `quiz_session` に表示用スナップショットとして保存され、履歴一覧・再表示に使う。
-- 発音音声は `GET /tts` が Google Cloud Text-to-Speech を呼び出し、結果を Workers KV に30日キャッシュする。
+- 記録は端末の送信箱に積んでから送る。圏外や通信の失敗、401 / 429 / 5xx は後で送り直し、画面は待たせない。web は localStorage、モバイルは端末内の保存領域を使い、ログインした人ごとに分ける。
+- 送り直しで二重に数えないように、端末が ID を作る。単語帳の仕分けと回答は `clientReviewId`（`client_review` テーブル）、クイズの結果は `clientSessionId`。同じ ID の2回目以降は記録せず、最初の応答を返す。
+- 単語帳の「戻す」も送信箱を通る。元の仕分けがまだ届いていなければ、同じ ID で送ってから取り消す。
+- 回答と仕分けは、`review_log` の記録と習得状態・次回の出題日の更新を同じトランザクションで行う。
+- セッション結果は `quiz_session` に表示用の写しとして保存する。
+- 発音は `GET /tts` が Google Cloud Text-to-Speech を呼び、結果を Workers KV に30日キャッシュする。新しく合成する回数には別の上限がある。
 
 ### 画像アップロード
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant App as Mobile App
+    participant App as App (Web / Mobile)
     participant API as API (Hono)
     participant R2 as Cloudflare R2
     participant DB as Turso (DB)
 
-    Note over App, DB: 4. 画像アップロード
+    App->>API: POST /api/v1/upload（multipart、5MB まで）
+    API->>API: 形式と大きさを確かめる
+    API->>R2: PUT（キーに利用者の ID を含める）
+    API-->>App: objectKey
 
-    App->>API: POST /upload/presign (拡張子等)
-    API->>R2: 署名付きPUT URL発行要求
-    R2-->>API: Signed URL
-    API-->>App: Signed URL + Object Key
-
-    Note right of App: モバイルから直接R2へ
-    App->>R2: PUT (画像バイナリ)
-    R2-->>App: 200 OK
-
-    Note right of App: DB紐付け
-    App->>API: PATCH /words/{id} (image_key, meta)
-    API->>DB: 画像パスとメタデータを保存
-    API-->>App: 更新完了
+    App->>API: POST / PUT /words（imageKey）
+    API->>DB: 言葉に紐付ける
+    App->>API: GET /api/v1/upload/:key
+    API->>R2: 本人のキーだけを読む
+    API-->>App: 画像
 ```

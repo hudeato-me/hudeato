@@ -1,50 +1,26 @@
 
-## ディレクトリ構成
+言葉を知った場所や写真と一緒に集め、思い出せるようにするアプリ。言葉だけ書けば、空いた欄は AI が書きます。
 
-### 全体
+- 要件と実装の状態: [docs/要件定義.md](docs/要件定義.md)
+- データの流れ: [docs/data-flow.md](docs/data-flow.md) / 構成: [docs/infra-architecture.md](docs/infra-architecture.md) / 技術選定: [docs/tech-stack.md](docs/tech-stack.md)
+- 公開の手順: [docs/deploy.md](docs/deploy.md) / 実機の確認: [docs/qa.md](docs/qa.md)
 
-```bash
-> % tree -D
- .
-├──  .turbo
-│   ├──  cookies
-│   └──  daemon
-├──  apps
-│   ├──  api
-│   ├──  mobile
-│   └──  web
-├──  docs
-├──  node_modules
-│   ├──  .bin
-│   ├──  .pnpm
-│   ├──  @eslint
-│   └──  @eslint-community
-└──  packages
-    ├──  config
-    ├──  schema
-    └──  shared
-```
+## 構成
 
-### apps/api
-```bash
-routes/                 # ルート登録
-      index.ts
-      users.ts
-      auth.ts
-      billing.ts
-      ai.ts
+pnpm workspace + turbo のモノレポです。
 
-    modules/                # ドメイン単位の実装（ビジネスロジック）
-      user/
-        service.ts
-        repository.ts
-      auth/
-        service.ts
-      billing/
-        service.ts
-      ai/
-        service.ts
-```
+| 場所 | 中身 |
+| --- | --- |
+| `apps/api` | Hono（Cloudflare Workers）。`routes/` と、ドメインごとの `modules/` |
+| `apps/web` | React + TanStack Start |
+| `apps/mobile` | React Native（Expo） |
+| `apps/extension` | ブラウザ拡張（Chrome / Edge）。[README](apps/extension/README.md) |
+| `packages/schema` | zod の共有の型（API との約束の正） |
+| `packages/shared` / `packages/config` | 共有の処理 / eslint・tsconfig |
+| `e2e` | Playwright |
+| `infra` | Alchemy（本番とプレビュー） |
+
+モバイルは `pnpm --filter mobile dev` で起動します。接続先は `apps/mobile/.env.example` を参照してください。
 
 ## ローカルで動かす（外部サービスなし）
 
@@ -88,7 +64,15 @@ pnpm e2e
 ```
 
 Playwright が API（ポート 8801）と web（ポート 3801）を起動し、デスクトップ幅とスマホ幅の両方で確かめます。
-データは `e2e/.data` に実行のたびに作り直します。ポートは `E2E_API_PORT` / `E2E_WEB_PORT` で変えられます。
+テストごとに別の利用者を作るので、繰り返し流せます。データは `e2e/.data` に実行のたびに作り直します。ポートは `E2E_API_PORT` / `E2E_WEB_PORT` で変えられます。
+
+モバイルアプリは、web 版に書き出したものを確かめます（ポート 8802 / 3802。`E2E_APP_API_PORT` / `E2E_APP_PORT`）。
+
+```bash
+pnpm --filter e2e e2e:app
+```
+
+CI では web（デスクトップ幅とスマホ幅で分割）とアプリを別の job で流し、失敗したときは画面の写しを成果物に残します。
 
 ブラウザは `/opt/pw-browsers/chromium` があればそれを、なければ Playwright の既定を使います
 （未取得なら `pnpm --filter e2e exec playwright install chromium`。別の場所のものは `PW_CHROMIUM_PATH` で指定）。

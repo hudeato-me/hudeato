@@ -1,5 +1,7 @@
 # P1: AI補完
 
+> **状態（2027-01）**: 実装済み。応答はストリーミングで返し、書いている様子を画面に出す。現行は [data-flow.md](../data-flow.md)。
+
 > 「言葉集めのハードルを極限まで下げる」中核機能。空欄を AI が補完し、ユーザー入力を最小化する。AI が生成する意味・例文の品質は後続のクイズ/カードに直結する。
 
 > **注記（2026-07）**: 本書の Gemini / Upstash Redis 前提は実装完了後に **Workers AI（gpt-oss-120b / embeddinggemma-300m）＋ Workers KV** へ移行済み。現行構成は `docs/tech-stack.md`・`docs/data-flow.md` が正。以下は計画当時の記録。

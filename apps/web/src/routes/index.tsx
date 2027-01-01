@@ -53,12 +53,13 @@ function Home() {
       </header>
 
       <main id="top" className="relative z-10 flex flex-col items-center px-5 pb-24 sm:px-6">
-        {/* 最初の画面: 何のアプリかと、その場で試せる見本 */}
+        {/* 最初の画面: 何のアプリかと、その場で試せる見本。
+            中身の高さで上下に中央寄せすると、HTML が届く途中で全体が動くので、位置は画面の高さから決める */}
         <section
           aria-labelledby="lp-title"
-          className="grid w-full max-w-md items-center gap-y-6 pt-[calc(4.75rem+env(safe-area-inset-top))] lg:min-h-dvh lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_minmax(0,29rem)] lg:grid-rows-[auto_auto] lg:gap-x-16 lg:pt-24 lg:pb-10"
+          className="grid w-full max-w-md gap-y-6 pt-[calc(4.75rem+env(safe-area-inset-top))] lg:min-h-dvh lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_minmax(0,29rem)] lg:grid-rows-[auto_1fr] lg:content-start lg:items-start lg:gap-x-16 lg:pt-[max(6rem,calc((100dvh-36rem)/2+2rem))] lg:pb-10"
         >
-          <div className="text-center lg:self-end lg:text-left">
+          <div className="text-center lg:pt-14 lg:text-left">
             <HeroSwirl className="mx-auto h-16 w-auto lg:mx-0 lg:h-36" />
             <h1 id="lp-title" className="font-brand text-[2.5rem] leading-tight font-bold tracking-tight text-slate-800 lg:mt-2 lg:text-6xl">
               hudeato.me
@@ -75,7 +76,7 @@ function Home() {
             <TryCapture signedIn={signedIn} />
           </div>
 
-          <div className="flex flex-col items-center gap-2 lg:col-start-1 lg:row-start-2 lg:items-start lg:self-start">
+          <div className="flex flex-col items-center gap-2 lg:col-start-1 lg:row-start-2 lg:items-start">
             <Link
               to={signedIn ? '/dashboard' : '/login'}
               className={buttonClassName({ size: 'lg', className: `${PRIMARY} px-10` })}

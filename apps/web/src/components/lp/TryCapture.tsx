@@ -100,7 +100,7 @@ export function TryCapture({ signedIn }: { signedIn: boolean }) {
         )}
 
         {/* 書体が届く前後で段数が変わらないように、3列に固定する */}
-        <ul aria-label="試せる言葉" className="mt-2 grid grid-cols-3 justify-items-center">
+        <ul aria-label="試せる言葉" className="mt-2 grid grid-cols-2 justify-items-center min-[375px]:grid-cols-3">
           {DEMO_WORDS.map((entry) => (
             <li key={entry.word}>
               <button

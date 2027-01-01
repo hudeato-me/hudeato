@@ -157,6 +157,12 @@ export const word = sqliteTable(
   (table) => [
     index("word_user_id_idx").on(table.userId),
     index("word_word_set_id_idx").on(table.wordSetId),
+    // 一覧のカーソル（セット内を新しい順に辿る）
+    index("word_word_set_id_created_at_id_idx").on(
+      table.wordSetId,
+      table.createdAt,
+      table.id,
+    ),
   ],
 );
 
@@ -250,6 +256,8 @@ export const reviewLog = sqliteTable(
     reviewedAt: integer("reviewed_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
+    // このレビューで変わる前の学習状態。取り消しで戻すために残す（null は戻せない記録）。
+    previousState: text("previous_state", { mode: "json" }),
   },
   (table) => [
     index("review_log_word_id_idx").on(table.wordId),

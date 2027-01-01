@@ -22,6 +22,7 @@
 		"test:watch": "vitest"
 	},
 	"dependencies": {
+		"@better-auth/passkey": "1.4.18",
 		"@hono/zod-validator": "^0.7.6",
 		"@hudeato/schema": "workspace:*",
 		"@hudeato/shared": "workspace:*",

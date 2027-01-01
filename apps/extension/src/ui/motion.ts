@@ -15,6 +15,10 @@ export const BUBBLE_ENTER_MS = 160;
 /** ボタンを続けて出すときは、この間は演出を省く */
 export const BUBBLE_WARM_MS = 300;
 export const STROKE_MS = 320;
+/** 行が増えたり空きが畳まれたりして、下の要素が移る時間 */
+export const SETTLE_MS = 200;
+/** これより大きな移動は、紙が歪むので滑らせない */
+export const SETTLE_MAX_SHIFT = 120;
 /** 着地で墨が一度沈む時間 */
 export const SINK_MS = 240;
 

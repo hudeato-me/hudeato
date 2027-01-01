@@ -9,6 +9,7 @@ import {
 	prefersReducedMotion,
 } from "./dom";
 import { createInkWriter, type InkSegment } from "./ink-writer";
+import { createReflow, ENTER_ANIMATION_ID } from "./reflow";
 import {
 	EASE_IN,
 	EASE_OUT,
@@ -262,6 +263,13 @@ export const createSlip = ({
 	);
 	if (variant === "inline") head.remove();
 
+	const reflow = createReflow({
+		container: content,
+		paper,
+		isAbove: () => element.parentElement?.classList.contains("above") ?? false,
+		reducedMotion: prefersReducedMotion,
+	});
+
 	const blocks: ReturnType<typeof createMeaningBlock>[] = [];
 	let actionKey = "";
 	let setsKey = "";
@@ -317,9 +325,6 @@ export const createSlip = ({
 		}
 		while (blocks.length > count) blocks.pop()!.root.remove();
 
-		// 書き終わっても高さが縮まないように、一度取った2行分は残す
-		if (state.phase === "already") meanings.classList.remove("reserved");
-		else if (inProgress) meanings.classList.add("reserved");
 		meanings.classList.toggle("drafting", inProgress);
 		meanings.classList.toggle("settled", !inProgress);
 
@@ -352,6 +357,26 @@ export const createSlip = ({
 		if (isEmpty) more.textContent = "意味はまだ書かれていません。";
 		more.hidden = !more.textContent;
 	};
+
+	const trackReflow = () =>
+		reflow.track([
+			...[head, title, foot, more, notice, source].map((part) => ({
+				element: part,
+			})),
+			...blocks.flatMap((block, index) => {
+				const fields = [block.meta, block.definition, block.example];
+				// 2つ目からの語義は、区切りの線ごと動かす
+				return index === 0
+					? fields.map((field) => ({ element: field }))
+					: [
+							{ element: block.root },
+							...fields.map((field) => ({
+								element: field,
+								within: block.root,
+							})),
+						];
+			}),
+		]);
 
 	const renderActions = (state: SlipState) => {
 		const next = actionsOf(state);
@@ -407,6 +432,7 @@ export const createSlip = ({
 			);
 
 			renderMeanings(state);
+			trackReflow();
 
 			const messageText = messageOf(state);
 			message.textContent = messageText ?? "";
@@ -441,9 +467,17 @@ export const createSlip = ({
 
 		enter(anchor, instant = false) {
 			if (instant) return;
+			// 紙の地は最初から不透明にする（透けると、後ろのページの文字と重なって読めない）
 			const fade = [{ opacity: 0 }, { opacity: 1 }];
+			const reveal = (part: Element, delay = 0) =>
+				part.animate(fade, {
+					duration: ENTER_MS,
+					delay,
+					easing: EASE_OUT,
+					fill: "backwards",
+				});
 			if (prefersReducedMotion()) {
-				element.animate(fade, { duration: ENTER_MS, easing: EASE_OUT });
+				reveal(content);
 				return;
 			}
 			const box = element.getBoundingClientRect();
@@ -458,26 +492,24 @@ export const createSlip = ({
 			}
 			const shift = below ? -ENTER_SHIFT : ENTER_SHIFT;
 			const paperIn = [
-				{ opacity: 0, transform: `translateY(${shift}px) scale(${ENTER_SCALE})` },
-				{ opacity: 1, transform: "none" },
+				{ transform: `translateY(${shift}px) scale(${ENTER_SCALE})` },
+				{ transform: "none" },
 			];
 			if (!anchor) {
 				element.animate(paperIn, { duration: ENTER_MS, easing: EASE_OUT });
+				reveal(content);
 				return;
 			}
 			const target = word.getBoundingClientRect();
 			paper.style.transformOrigin = element.style.transformOrigin;
-			paper.animate(paperIn, { duration: ENTER_MS, easing: EASE_OUT });
-			for (const part of [underline, message, foot, scroll]) {
-				part.animate(fade, { duration: ENTER_MS, easing: EASE_OUT });
-			}
-			// 見出しは、言葉がそこを通り過ぎてから出す
-			head.animate(fade, {
+			paper.animate(paperIn, {
+				id: ENTER_ANIMATION_ID,
 				duration: ENTER_MS,
-				delay: EXIT_MS,
 				easing: EASE_OUT,
-				fill: "backwards",
 			});
+			for (const part of [underline, message, foot, scroll]) reveal(part);
+			// 見出しは、言葉がそこを通り過ぎてから出す
+			reveal(head, EXIT_MS);
 
 			// 言葉だけは、ページの上の文字の位置から弧を描いて紙片に収まる
 			const scale = Math.min(Math.max(anchor.height / target.height, 0.5), 1.1);

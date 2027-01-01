@@ -86,14 +86,14 @@ const SLIP = `
 .meta{min-height:19px;font-size:12px;color:var(--color-ink-muted)}
 .meta.arrived{animation:ink-in 240ms ${EASE_OUT} both}
 .definition{min-height:22px;font-size:14px;line-height:22px}
-.reserved .meaning.first .definition{min-height:44px}
 .example{min-height:20px;margin-top:4px;color:var(--color-ink-soft);font-size:12.5px;line-height:20px}
-.meaning:not(.first) .meta:empty,.meaning:not(.first) .example:empty,.settled .field:empty{display:none}
+/* 畳むのは本文の無い欄だけ。画面の上で空でも、筆がこれから書く欄は場所を残す */
+.meaning:not(.first) .meta:not([data-has]),.meaning:not(.first) .example:not([data-has]),.settled .field:not([data-has]){display:none}
 /* これから書かれる行の下書き線 */
 .drafting .definition:empty::before,.drafting .example:empty::before{
 	content:"";position:absolute;left:0;height:1px;background:var(--color-line-strong);opacity:.6;
 }
-.drafting .definition:empty::before{top:15px;width:94%;box-shadow:0 22px 0 var(--color-line-strong)}
+.drafting .definition:empty::before{top:15px;width:94%}
 .drafting .example:empty::before{top:14px;width:62%}
 .wet{animation:ink-in 240ms ${EASE_OUT} both}
 @keyframes ink-in{from{opacity:.08}to{opacity:1}}

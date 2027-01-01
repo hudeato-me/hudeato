@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
+import { HTTPException } from "hono/http-exception";
 import { createDb } from "./db";
 import getAuth from "./lib/auth/auth";
 import { forwardRefreshedSessionCookie } from "./lib/auth/forward-refreshed-session-cookie";
@@ -21,6 +22,7 @@ import cards from "./routes/cards";
 import tts from "./routes/tts";
 import authConfig from "./routes/auth-config";
 import onboarding from "./routes/onboarding";
+import billing from "./routes/billing";
 import { rateLimiter } from "./utils/rate-limiter";
 
 const app = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>();
@@ -69,6 +71,11 @@ app.use(
 );
 
 app.onError((err, c) => {
+	// 上限超過（402）など、状態コードを決めて投げたものはそのまま返す
+	if (err instanceof HTTPException) {
+		const res = err.getResponse();
+		return c.newResponse(res.body, res);
+	}
 	console.error("Global Error Handler:", err);
 	return c.text("Internal Server Error", 500);
 });
@@ -87,7 +94,6 @@ app.on(["POST", "GET"], "/api/auth/*", (c) => {
 
 app.post("/api/webhooks/polar", handlePolarWebhook);
 
-
 const api = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 	// 他のサイトからの書き込みは、セッションを調べる前に断る
 	.use("*", originGuard)
@@ -102,6 +108,7 @@ const api = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 	.route("/v1/tts", tts)
 	.route("/v1/upload", upload)
 	.route("/v1/onboarding", onboarding)
+	.route("/v1/billing", billing)
 	.route("/dashboard", dashboard);
 
 // .route() の戻り値をチェーンして型を伝搬させる（Hono RPC に必要）

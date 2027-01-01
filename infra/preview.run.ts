@@ -79,7 +79,12 @@ export default Alchemy.Stack(
 				ANTHROPIC_COMPLETION_MODEL: yield* Config.String("PREVIEW_ANTHROPIC_COMPLETION_MODEL").pipe(
 					Config.withDefault(""),
 				),
+				// プレビューは Polar のテスト環境にだけつなぐ
+				POLAR_SERVER: "sandbox",
 				POLAR_ACCESS_TOKEN: yield* optionalSecret("PREVIEW_POLAR_ACCESS_TOKEN"),
+				POLAR_WEBHOOK_SECRET: yield* optionalSecret("PREVIEW_POLAR_WEBHOOK_SECRET"),
+				POLAR_PRO_PRODUCT_ID: yield* optionalSecret("PREVIEW_POLAR_PRO_PRODUCT_ID"),
+				WEB_ORIGIN: webOrigin,
 				IMAGES_BUCKET: imagesBucket,
 				MEANING_CACHE: meaningCache,
 				WORD_COMPLETION_QUEUE: wordCompletionQueue,

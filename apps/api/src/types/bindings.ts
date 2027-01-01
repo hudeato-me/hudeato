@@ -13,8 +13,8 @@ export type Bindings = {
 	BETTER_AUTH_BASE_URL?: string;
 	// "development" | "preview" | "production"。公開環境では開発用のオリジンを許可しない。
 	ENVIRONMENT?: string;
-	// Web アプリのオリジン。公開環境では省くと BETTER_AUTH_BASE_URL のオリジンになる。
-	// ローカル開発はポートが違うので、パスキーを試すときに指定する。
+	// Web アプリのオリジン。認証と決済の戻り先に使う。公開環境では省くと BETTER_AUTH_BASE_URL の
+	// オリジンになる。ローカル開発はポートが違うので、パスキーや決済を試すときに指定する。
 	WEB_ORIGIN?: string;
 	// 許可するブラウザ拡張の ID（カンマ区切り）。空なら開発環境だけすべて通す。
 	EXTENSION_IDS?: string;
@@ -24,7 +24,12 @@ export type Bindings = {
 	// パスワード再設定メール（Cloudflare Email の send_email）。両方あるときだけ有効。
 	EMAIL?: EmailSender;
 	EMAIL_FROM?: string;
+	// 決済(Polar)。下の3つが揃わなければ課金は無効で、プランの上限もかからない。
 	POLAR_ACCESS_TOKEN: string;
+	POLAR_WEBHOOK_SECRET?: string;
+	POLAR_PRO_PRODUCT_ID?: string;
+	// "sandbox" なら Polar のテスト環境につなぐ（既定は本番）
+	POLAR_SERVER?: string;
 	UPSTASH_REDIS_REST_URL: string;
 	UPSTASH_REDIS_REST_TOKEN: string;
 	IMAGES_BUCKET: R2Bucket;

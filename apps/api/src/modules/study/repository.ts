@@ -156,6 +156,8 @@ export const saveReviewInTx = async (
 		mode: ReviewMode;
 		result: ReviewResult;
 		reviewedAt?: Date;
+		// 取り消しで戻せるようにする記録。変更前の状態を呼び出し元が読んで渡す
+		previousState?: unknown;
 	},
 ) => {
 	const reviewedAt = params.reviewedAt ?? new Date();
@@ -167,6 +169,7 @@ export const saveReviewInTx = async (
 		mode: params.mode,
 		result: params.result,
 		reviewedAt,
+		previousState: params.previousState,
 	});
 
 	// 今の状態から次のスケジュールを計算して保存する（meaning 単位）。

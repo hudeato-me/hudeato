@@ -11,6 +11,7 @@ import {
 	findCardDeckWordIds,
 	findCardWordsByIds,
 	saveCardSwipe,
+	undoCardSwipe,
 } from "./repository";
 
 // フラッシュカード(P3)のビジネスロジック層。
@@ -90,3 +91,11 @@ export const recordCardSwipe = async (
 		remembered: params.remembered,
 	});
 };
+
+// 直前のスワイプを取り消し、変更前の学習状態に戻す。
+export const undoSwipe = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+	reviewLogIds: string[],
+) => undoCardSwipe(db, { userId, wordSetId, reviewLogIds });

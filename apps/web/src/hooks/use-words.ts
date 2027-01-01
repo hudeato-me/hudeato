@@ -16,7 +16,6 @@ import { client } from '~/lib/api-client'
 import {
 	applyWordDetail,
 	findCachedWord,
-	insertWord,
 	invalidateWordCounts,
 	patchWord,
 	patchWordDetail,
@@ -24,12 +23,11 @@ import {
 } from '~/lib/words/cache'
 import { getWord, listWords, lookupWord } from '~/lib/words/api'
 import { scheduleDeletion } from '~/lib/words/deletions'
-import { hideWord, showWord, useHiddenWords } from '~/lib/words/hidden'
+import { useHiddenWords } from '~/lib/words/hidden'
 import { wordKeys, wordSetKeys } from '~/lib/words/keys'
 import { flattenList, type WordListData } from '~/lib/words/list-cache'
-import { createTempWordId, isTempWordId, rememberRenderKey } from '~/lib/words/word-keys'
+import { isTempWordId } from '~/lib/words/word-keys'
 import type {
-	CompleteWordReq,
 	CreateWordReq,
 	CreateWordSetReq,
 	UpdateWordReq,
@@ -258,48 +256,6 @@ const refreshWord = async (queryClient: QueryClient, wordSetId: string, wordId: 
 	if (response?.data) applyWordDetail(queryClient, wordSetId, response.data)
 }
 
-type CreateWordRes = InferResponseType<typeof words.$post, 201>
-
-// 単語作成（応答を待たずに一覧へ足す。AI が書く様子を見せるときは useCompletionStream）
-export const useCreateWord = (wordSetId: string) => {
-	const queryClient = useQueryClient()
-	const limitDialog = useLimitDialog()
-	return useMutation({
-		mutationFn: async (data: CreateWordReq) =>
-			readJson<CreateWordRes>(await words.$post({ param: { setId: wordSetId }, json: data })),
-		onMutate: async (data) => {
-			const tempId = createTempWordId()
-			const now = new Date().toISOString()
-			rememberRenderKey(tempId, tempId)
-			await snapshotLists(queryClient, wordSetId)
-			insertWord(queryClient, wordSetId, {
-				id: tempId,
-				text: data.text,
-				isMastered: false,
-				completionStatus: data.autoComplete === false ? 'done' : 'pending',
-				createdAt: now,
-				updatedAt: now,
-				meanings: toListMeanings(data.meanings),
-			})
-			return { tempId }
-		},
-		onSuccess: (response, _, context) => {
-			const created = response.data
-			if (!created) return
-			rememberRenderKey(created.id, context.tempId)
-			patchWord(queryClient, wordSetId, context.tempId, {
-				id: created.id,
-				completionStatus: created.completionStatus,
-			})
-			invalidateWordCounts(queryClient, wordSetId)
-		},
-		onError: (error, _, context) => {
-			if (context) removeWordFromCache(queryClient, wordSetId, context.tempId)
-			limitDialog.handle(error)
-		},
-	})
-}
-
 // 単語更新
 export const useUpdateWord = (wordSetId: string) => {
 	const queryClient = useQueryClient()
@@ -334,29 +290,6 @@ export const useUpdateWord = (wordSetId: string) => {
 	})
 }
 
-// AI補完のキック（チャット文脈つき再補完 POST /:wordId/complete）
-// targets省略時は空欄のみ補完、targets指定時はその欄だけ上書き再生成
-export const useCompleteWord = (wordSetId: string) => {
-	const queryClient = useQueryClient()
-	const limitDialog = useLimitDialog()
-	return useMutation({
-		mutationFn: async ({ wordId, data }: { wordId: string; data: CompleteWordReq }) =>
-			readJson<InferResponseType<(typeof words)[':wordId']['complete']['$post'], 202>>(
-				await words[':wordId'].complete.$post({ param: { setId: wordSetId, wordId }, json: data }),
-			),
-		onMutate: async ({ wordId }) => {
-			const restore = await snapshotLists(queryClient, wordSetId)
-			patchWord(queryClient, wordSetId, wordId, { completionStatus: 'pending' })
-			return { restore }
-		},
-		onError: (error, _, context) => {
-			context?.restore()
-			limitDialog.handle(error)
-		},
-		onSuccess: (_, { wordId }) => refreshWord(queryClient, wordSetId, wordId),
-	})
-}
-
 const requestDelete = async (wordSetId: string, wordId: string) =>
 	readJson<unknown>(
 		await words[':wordId'].$delete(
@@ -365,24 +298,6 @@ const requestDelete = async (wordSetId: string, wordId: string) =>
 			{ init: { keepalive: true } },
 		),
 	)
-
-// 単語削除（すぐ送る）
-export const useDeleteWord = (wordSetId: string) => {
-	const queryClient = useQueryClient()
-	return useMutation({
-		mutationFn: (wordId: string) => requestDelete(wordSetId, wordId),
-		onMutate: async (wordId) => {
-			const restore = await snapshotLists(queryClient, wordSetId)
-			// 詳細を開いている画面は、これを見て閉じる
-			hideWord(wordId)
-			removeWordFromCache(queryClient, wordSetId, wordId)
-			return { restore }
-		},
-		onError: (_, __, context) => context?.restore(),
-		onSuccess: () => invalidateWordCounts(queryClient, wordSetId),
-		onSettled: (_, __, wordId) => showWord(wordId),
-	})
-}
 
 /**
  * すぐ画面から消して「取り消す」を出し、知らせが消えてからサーバーへ送る。

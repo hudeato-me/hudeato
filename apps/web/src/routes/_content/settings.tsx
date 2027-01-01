@@ -12,7 +12,8 @@ import {
 } from 'react-icons/lu'
 import { AccountSection } from '~/components/settings/AccountSection'
 import { ExtensionSection } from '~/components/settings/ExtensionSection'
-import { LEGAL_PAGES, LegalSection } from '~/components/settings/LegalSection'
+import { publishedLegalPages } from '~/components/public/LegalLinks'
+import { LegalSection } from '~/components/settings/LegalSection'
 import { PlanSection } from '~/components/settings/PlanSection'
 import { PreferenceSection } from '~/components/settings/PreferenceSection'
 import { ShortcutsSection } from '~/components/settings/ShortcutsSection'
@@ -20,6 +21,7 @@ import { PageContainer } from '~/components/shell/Page'
 import { HapticOverlay } from '~/components/ui/haptic'
 import { Skeleton } from '~/components/ui/Skeleton'
 import { useToast } from '~/components/ui/toast'
+import { STORE_LINKS } from '~/config/site'
 import { useBillingMe } from '~/hooks/use-billing'
 import { useIsDesktop } from '~/hooks/use-media-query'
 import { cn } from '~/lib/cn'
@@ -36,8 +38,6 @@ interface SettingsSearch {
     /** Google の連携に失敗して戻った */
     error?: string
 }
-
-const EXTENSION_STORE_URL = import.meta.env.VITE_EXTENSION_STORE_URL as string | undefined
 
 const META: Record<Section, { label: string; icon: ComponentType<{ className?: string }> }> = {
     account: { label: 'アカウント', icon: LuUser },
@@ -77,15 +77,14 @@ function SettingsPage() {
     const headingRef = useRef<HTMLHeadingElement>(null)
 
     const billingEnabled = billing.data?.billingEnabled
-    const legalPages = LEGAL_PAGES.filter((page) => page.path in router.routesByPath)
     const isAvailable: Record<Section, boolean> = {
         account: true,
         // 課金を使わない環境では、プランの項目ごと出さない
         plan: billingEnabled === true,
         sound: true,
-        extension: !!EXTENSION_STORE_URL,
+        extension: !!STORE_LINKS.extension,
         shortcuts: isDesktop,
-        legal: legalPages.length > 0,
+        legal: publishedLegalPages().length > 0,
     }
 
     const requested = search.section ?? (search.billing ? 'plan' : undefined)
@@ -189,11 +188,11 @@ function SettingsPage() {
                         <PlanSection isReturning={search.billing === 'success'} onSettled={clearBillingMark} />
                     )}
                     {current === 'sound' && <PreferenceSection />}
-                    {current === 'extension' && EXTENSION_STORE_URL && (
-                        <ExtensionSection storeUrl={EXTENSION_STORE_URL} />
+                    {current === 'extension' && STORE_LINKS.extension && (
+                        <ExtensionSection storeUrl={STORE_LINKS.extension} />
                     )}
                     {current === 'shortcuts' && <ShortcutsSection />}
-                    {current === 'legal' && <LegalSection pages={legalPages} />}
+                    {current === 'legal' && <LegalSection />}
                 </div>
             </div>
         </PageContainer>

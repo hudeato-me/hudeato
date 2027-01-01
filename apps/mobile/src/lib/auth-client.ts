@@ -1,4 +1,5 @@
 import { expoClient, getSetCookie, hasBetterAuthCookies } from '@better-auth/expo/client'
+import { inferAdditionalFields } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 import * as SecureStore from 'expo-secure-store'
 import { Platform } from 'react-native'
@@ -16,6 +17,10 @@ export const authClient = createAuthClient({
       scheme: 'hudeato',
       storagePrefix: STORAGE_PREFIX,
       storage: SecureStore,
+    }),
+    // 初回の案内を出すかどうかは、セッションの user で判断する
+    inferAdditionalFields({
+      user: { onboardingCompletedAt: { type: 'date', required: false, input: false } },
     }),
   ],
 })

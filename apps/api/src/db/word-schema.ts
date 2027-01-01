@@ -236,6 +236,25 @@ export const reviewState = sqliteTable("review_state", {
 });
 
 // レビュー履歴（正誤・モード別の記録、分析と忘却曲線の入力）。
+// クライアントが送った clientReviewId と、そのとき返した応答。
+// 通信が切れて同じスワイプが送り直されても二重に記録しない。
+// 取り消しで review_log が消えても残すので、遅れて届いた送り直しが復活させることもない。
+export const clientReview = sqliteTable(
+  "client_review",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    clientReviewId: text("client_review_id").notNull(),
+    wordId: text("word_id").notNull(),
+    response: text("response", { mode: "json" }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.clientReviewId] })],
+);
+
 export const reviewLog = sqliteTable(
   "review_log",
   {

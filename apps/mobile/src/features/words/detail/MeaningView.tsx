@@ -1,12 +1,15 @@
 // 意味1件。セットの設定で表示にした項目だけを、その順に出す。
 import { WORD_FIELDS, type PartialGeneratedMeaning, type WordFieldKey } from '@hudeato/schema'
-import { Linking, StyleSheet, View } from 'react-native'
+import { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { haptics } from '~/lib/haptics'
 import { colors, radius, space, TOUCH_TARGET } from '~/theme'
 import { PressableScale } from '~/ui/PressableScale'
 import { Text } from '~/ui/Text'
 import { DraftLines } from '../DraftLines'
+import { Enter } from '../Enter'
 import { InkText } from '../InkText'
+import { SourceView } from '../SourceView'
 import { SelectableText } from './SelectableText'
 
 export type MeaningValues = PartialGeneratedMeaning & { source?: string | null }
@@ -27,112 +30,134 @@ const splitSynonyms = (value: string) =>
     .filter(Boolean)
 
 export function MeaningView({ meaning, fields, number, writing, onSelect }: MeaningViewProps) {
-  const has = (field: WordFieldKey) => fields.includes(field) && !!meaning[field]
+  // この画面で書いた意味は、書き始めから項目の場所を取り、書き終えても詰めない
+  const [wasWriting, setWasWriting] = useState(writing)
+  if (writing && !wasWriting) setWasWriting(true)
+  const has = (field: WordFieldKey) => fields.includes(field) && (wasWriting || !!meaning[field])
   // 出典は書いた本人の記録なので、非表示の設定でも残っていれば見せる
   const source = meaning.source
+  const hasMeta = number !== undefined || has('partOfSpeech') || has('phonetic')
+
+  const sentence = (field: 'example' | 'etymology') => (
+    <Field field={field}>
+      {meaning[field] ? (
+        <SelectableText
+          writing={writing}
+          style={styles.sentence}
+          onSelect={(selected) => onSelect(selected, meaning[field]!)}
+        >
+          {meaning[field]!}
+        </SelectableText>
+      ) : (
+        <Blank writing={writing} />
+      )}
+    </Field>
+  )
 
   return (
     <View style={styles.block}>
-      <View style={styles.meta}>
-        {number !== undefined && (
+      {hasMeta && (
+        <View style={styles.meta}>
+          {number !== undefined && (
+            <Text variant="label" tone="muted">
+              {number}
+            </Text>
+          )}
+          {meaning.partOfSpeech && has('partOfSpeech') ? (
+            <Text variant="caption" tone="soft" style={styles.part}>
+              {meaning.partOfSpeech}
+            </Text>
+          ) : null}
+          {meaning.phonetic && has('phonetic') ? (
+            <Text variant="caption" tone="muted" selectable>
+              {meaning.phonetic}
+            </Text>
+          ) : null}
+        </View>
+      )}
+
+      <View style={wasWriting && styles.meaningSpace}>
+        {meaning.meaning ? (
+          <InkText
+            text={meaning.meaning}
+            writing={writing}
+            variant="body"
+            style={styles.meaning}
+          />
+        ) : writing ? (
+          <DraftLines widths={['90%', '54%']} lineHeight={30} />
+        ) : (
           <Text variant="label" tone="muted">
-            {number}
-          </Text>
-        )}
-        {has('partOfSpeech') && (
-          <Text variant="caption" tone="soft" style={styles.part}>
-            {meaning.partOfSpeech}
-          </Text>
-        )}
-        {has('phonetic') && (
-          <Text variant="caption" tone="muted" selectable>
-            {meaning.phonetic}
+            意味はまだありません
           </Text>
         )}
       </View>
 
-      {meaning.meaning ? (
-        <InkText text={meaning.meaning} writing={writing} variant="body" style={styles.meaning} />
-      ) : writing ? (
-        <DraftLines widths={['90%', '54%']} lineHeight={28} />
-      ) : (
-        <Text variant="label" tone="muted">
-          意味はまだありません
-        </Text>
-      )}
-
-      {has('example') && (
-        <Field field="example">
-          {writing ? (
+      {has('example') && sentence('example')}
+      {has('collocation') && (
+        <Field field="collocation">
+          {meaning.collocation ? (
             <InkText
-              text={meaning.example!}
-              writing
+              text={meaning.collocation}
+              writing={writing}
               variant="label"
               tone="soft"
               style={styles.body}
             />
           ) : (
-            <SelectableText
-              style={styles.selectable}
-              onSelect={(selected) => onSelect(selected, meaning.example!)}
-            >
-              {meaning.example!}
-            </SelectableText>
+            <Blank writing={writing} />
           )}
-        </Field>
-      )}
-      {has('collocation') && (
-        <Field field="collocation">
-          <InkText
-            text={meaning.collocation!}
-            writing={writing}
-            variant="label"
-            tone="soft"
-            style={styles.body}
-          />
         </Field>
       )}
       {has('synonym') && (
         <Field field="synonym">
-          <View style={styles.chips}>
-            {splitSynonyms(meaning.synonym!).map((synonym) => (
-              <PressableScale
-                key={synonym}
-                accessibilityLabel={`${synonym}を選ぶ`}
-                onPress={() => {
-                  haptics.selection()
-                  onSelect(synonym, '')
-                }}
-                style={styles.chip}
-              >
-                <Text variant="label">{synonym}</Text>
-              </PressableScale>
-            ))}
+          <View style={[styles.chips, wasWriting && styles.chipsSpace]}>
+            {meaning.synonym ? (
+              // 書き終わるまでは、途中の字を押せないようにする
+              splitSynonyms(meaning.synonym).map((synonym, index) => (
+                <Enter key={index} fromY={4} active={wasWriting}>
+                  <PressableScale
+                    accessibilityLabel={`${synonym}を選ぶ`}
+                    disabled={writing}
+                    onPress={() => {
+                      haptics.selection()
+                      onSelect(synonym, '')
+                    }}
+                    style={styles.chip}
+                  >
+                    <Text variant="label">{synonym}</Text>
+                  </PressableScale>
+                </Enter>
+              ))
+            ) : (
+              <View style={styles.blankChip}>
+                <Blank writing={writing} />
+              </View>
+            )}
           </View>
         </Field>
       )}
-      {has('etymology') && (
-        <Field field="etymology">
-          {writing ? (
-            <InkText
-              text={meaning.etymology!}
-              writing
-              variant="label"
-              tone="soft"
-              style={styles.body}
-            />
-          ) : (
-            <SelectableText
-              style={styles.selectable}
-              onSelect={(selected) => onSelect(selected, meaning.etymology!)}
-            >
-              {meaning.etymology!}
-            </SelectableText>
-          )}
-        </Field>
-      )}
-      {source ? <Source value={source} /> : null}
+      {has('etymology') && sentence('etymology')}
+      {source ? (
+        <View style={styles.source}>
+          <Text variant="caption" tone="muted">
+            {WORD_FIELDS.source.label}
+          </Text>
+          <SourceView value={source} />
+        </View>
+      ) : null}
     </View>
+  )
+}
+
+// まだ届いていない項目。書き終えても空なら、そのまま「なし」を示す
+function Blank({ writing }: { writing: boolean }) {
+  return writing ? (
+    <DraftLines widths={['62%']} quiet />
+  ) : (
+    <Text variant="label" tone="muted" accessibilityLabel="なし">
+      —
+    </Text>
   )
 }
 
@@ -147,49 +172,22 @@ function Field({ field, children }: { field: WordFieldKey; children: React.React
   )
 }
 
-// 出会った場面。URL の行は開ける
-function Source({ value }: { value: string }) {
-  return (
-    <View style={styles.source}>
-      <Text variant="caption" tone="muted">
-        {WORD_FIELDS.source.label}
-      </Text>
-      {value.split('\n').map((line, index) =>
-        /^https?:\/\/\S+$/.test(line) ? (
-          <PressableScale
-            key={index}
-            accessibilityRole="link"
-            accessibilityLabel={`${line} を開く`}
-            onPress={() => void Linking.openURL(line)}
-            style={styles.link}
-          >
-            <Text variant="caption" tone="accent" numberOfLines={1} style={styles.linkText}>
-              {line}
-            </Text>
-          </PressableScale>
-        ) : (
-          <Text key={index} variant="label" tone="soft" selectable style={styles.body}>
-            {line}
-          </Text>
-        ),
-      )}
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
   block: { gap: space(2.5) },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space(2), minHeight: 20 },
   part: {
     paddingHorizontal: space(2),
     borderRadius: 6,
     backgroundColor: colors.wash,
   },
   meaning: { fontSize: 18, lineHeight: 30 },
+  meaningSpace: { minHeight: 60 },
   field: { gap: space(1) },
   body: { fontWeight: '400', lineHeight: 24 },
-  selectable: { fontSize: 15, lineHeight: 24, color: colors.inkSoft },
+  sentence: { fontSize: 15, lineHeight: 24, fontWeight: '400', color: colors.inkSoft },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
+  chipsSpace: { minHeight: TOUCH_TARGET },
+  blankChip: { flex: 1, justifyContent: 'center' },
   chip: {
     justifyContent: 'center',
     minHeight: TOUCH_TARGET,
@@ -205,6 +203,4 @@ const styles = StyleSheet.create({
     borderLeftWidth: 2,
     borderLeftColor: colors.lineStrong,
   },
-  link: { minHeight: TOUCH_TARGET - 12, justifyContent: 'center' },
-  linkText: { textDecorationLine: 'underline' },
 })

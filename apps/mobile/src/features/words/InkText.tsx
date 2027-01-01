@@ -18,6 +18,8 @@ type InkTextProps = Omit<TextProps, 'children' | 'tone' | 'style'> & {
   text: string
   /** 生成の途中。false で表示した文字は、最初から書き上がっている */
   writing: boolean
+  /** 生成が終わり、最後の字まで乗ったら呼ぶ */
+  onSettled?: () => void
   tone?: keyof typeof INK
   style?: StyleProp<TextStyle>
 }
@@ -39,7 +41,14 @@ const withAlpha = (hex: string, alpha: number) =>
     .toString(16)
     .padStart(2, '0')}`
 
-export function InkText({ text, writing, tone = 'ink', style, ...props }: InkTextProps) {
+export function InkText({
+  text,
+  writing,
+  onSettled,
+  tone = 'ink',
+  style,
+  ...props
+}: InkTextProps) {
   const reduceMotion = useReducedMotion()
   const characters = Array.from(text)
   const length = characters.length
@@ -49,16 +58,21 @@ export function InkText({ text, writing, tone = 'ink', style, ...props }: InkTex
     settled: text,
     from: 0,
   }))
-  if (!ink.isAnimated && text !== ink.settled) {
+  const { isAnimated, from } = ink
+  const [shown, setShown] = useState(isAnimated ? 0 : length)
+  // ここまでの字は濃くなった。続きが届いても薄く戻さない
+  const [dried, setDried] = useState(isAnimated ? 0 : length)
+  if (!isAnimated && text !== ink.settled) {
     // 書き直しでは、前の文と同じ書き出しは残して、違うところから書く
     if (writing && !reduceMotion) {
-      setInk({ ...ink, isAnimated: true, from: commonPrefixLength(ink.settled, text) })
+      const kept = commonPrefixLength(ink.settled, text)
+      setInk({ ...ink, isAnimated: true, from: kept })
+      setShown(kept)
+      setDried(kept)
     } else {
       setInk({ ...ink, settled: text })
     }
   }
-  const { isAnimated, from } = ink
-  const [shown, setShown] = useState(isAnimated ? 0 : length)
   const progress = useRef({ revealed: 0, speed: MIN_SPEED, doneAt: 0 })
 
   useEffect(() => {
@@ -93,9 +107,17 @@ export function InkText({ text, writing, tone = 'ink', style, ...props }: InkTex
   const count = isAnimated ? Math.min(Math.max(shown, from), length) : length
   const color = INK[tone]
 
-  // 全文を常に組んでおく（見せていない字は透明）。書き進んでも行送りや高さが動かない
   const isSettled = count >= length
-  const wet = Math.min(2, count)
+  // 筆先の2字だけを薄くする
+  const dry = Math.min(count, Math.max(dried, isSettled ? count : count - 2))
+  if (dry > dried) setDried(dry)
+
+  const isFinished = isSettled && !writing
+  useEffect(() => {
+    if (isFinished) onSettled?.()
+  }, [isFinished, onSettled])
+
+  // 全文を常に組んでおく（見せていない字は透明）。書き進んでも行送りや高さが動かない
   return (
     <Text
       {...props}
@@ -107,13 +129,13 @@ export function InkText({ text, writing, tone = 'ink', style, ...props }: InkTex
         text
       ) : (
         <>
-          {characters.slice(0, count - wet).join('')}
+          {characters.slice(0, dry).join('')}
           {/* 中の区切りは色だけを変える（組み方は外の Text のまま） */}
           <Span style={{ color: withAlpha(color, 0.7) }}>
-            {characters.slice(count - wet, count - wet + 1).join('')}
+            {characters.slice(dry, count - 1).join('')}
           </Span>
           <Span style={{ color: withAlpha(color, 0.35) }}>
-            {characters.slice(count - wet + 1, count).join('')}
+            {characters.slice(Math.max(dry, count - 1), count).join('')}
           </Span>
           <Span style={styles.unwritten}>{characters.slice(count).join('')}</Span>
         </>

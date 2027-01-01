@@ -9,9 +9,13 @@ import { Text } from '~/ui/Text'
 
 type Sample = { id: string; text: string }
 
+// 見た目の幅。全角は半角の2字分と数える
+const width = (text: string) =>
+  [...text].reduce((total, letter) => total + (letter.codePointAt(0)! > 0x2e7f ? 2 : 1), 0)
+
 const short = (words: Sample[], count: number) =>
   // 絵柄に使うので、紙に収まる短い言葉を選ぶ
-  [...words.filter((word) => [...word.text].length <= 10), ...words].slice(0, count)
+  [...words.filter((word) => width(word.text) <= 10), ...words].slice(0, count)
 
 /** 4択クイズ・単語帳・眺めるの入口。絵柄は集めた言葉で描く。 */
 export function StudyCards({ words, unmastered }: { words: Sample[]; unmastered: number }) {

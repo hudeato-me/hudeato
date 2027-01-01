@@ -112,5 +112,8 @@ test("深いリンクで開くと、言葉と出会った場面が入った状�
 
 	await expect(page.getByLabel("集める言葉", { exact: true })).toHaveValue("halcyon");
 	await expect(page.getByText("「Those halcyon days.」")).toBeVisible();
-	await expect(page.getByText("https://example.com/words")).toBeVisible();
+	// 出典はページ名とドメインだけを見せ、URL の全文は出さない
+	await expect(page.getByText("季節の言葉")).toBeVisible();
+	await expect(page.getByText("example.com", { exact: true })).toBeVisible();
+	await expect(page.getByText("https://example.com/words")).toHaveCount(0);
 });

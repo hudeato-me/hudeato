@@ -15,7 +15,9 @@ import { Icon } from '~/ui/Icon'
 import { Sheet } from '~/ui/Sheet'
 import { Skeleton, SkeletonRegion } from '~/ui/Skeleton'
 import { Text } from '~/ui/Text'
+import { meaningText } from './meaning-text'
 import { useWordPeek } from './peek-queries'
+import { SourceView } from './SourceView'
 
 const FIELDS = WordFieldKeySchema.options.filter((key) => key !== 'meaning')
 
@@ -138,7 +140,13 @@ function Meaning({ meaning, number }: { meaning: WordMeaningDetail; number: numb
           意味 {number}
         </Text>
       )}
-      <Text style={styles.meaningText}>{meaning.meaning}</Text>
+      {meaningText(meaning.meaning) ? (
+        <Text style={styles.meaningText}>{meaning.meaning}</Text>
+      ) : (
+        <Text variant="label" tone="muted">
+          意味はまだありません
+        </Text>
+      )}
       {FIELDS.map((field) => {
         const value = meaning[field]?.trim()
         if (!value) return null
@@ -147,9 +155,15 @@ function Meaning({ meaning, number }: { meaning: WordMeaningDetail; number: numb
             <Text variant="caption" tone="muted" style={styles.fieldLabel}>
               {WORD_FIELDS[field].label}
             </Text>
-            <Text variant="label" tone="soft" style={styles.fieldValue}>
-              {value}
-            </Text>
+            {field === 'source' ? (
+              <View style={styles.fieldValue}>
+                <SourceView value={value} />
+              </View>
+            ) : (
+              <Text variant="label" tone="soft" style={styles.fieldValue}>
+                {value}
+              </Text>
+            )}
           </View>
         )
       })}

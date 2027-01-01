@@ -11,7 +11,8 @@ export function useLogout() {
   const toast = useToast()
   const [isLoggingOut, setLoggingOut] = useState(false)
 
-  const logout = useCallback(async () => {
+  /** beforeRemove は、端末のデータを消す直前に呼ぶ（書き戻しを止める） */
+  const logout = useCallback(async (beforeRemove?: () => void) => {
     setLoggingOut(true)
     if (!(await signOut())) {
       setLoggingOut(false)
@@ -21,6 +22,7 @@ export function useLogout() {
       })
       return
     }
+    beforeRemove?.()
     queryClient.clear()
     await removeUserData()
   }, [queryClient, signOut, toast])

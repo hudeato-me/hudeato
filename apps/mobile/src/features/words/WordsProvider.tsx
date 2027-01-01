@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useStore } from '~/lib/store'
 import { useToast } from '~/ui/Toast'
+import { createCaptureDraft } from './capture-draft'
 import { captureOfWord, createCaptureStore, type Capture } from './capture-store'
 import { createDeletionStore } from './deletion'
 import { FlightOverlay } from './Flight'
@@ -11,24 +12,25 @@ type WordsContextValue = {
   captures: ReturnType<typeof createCaptureStore>
   deletions: ReturnType<typeof createDeletionStore>
   landing: ReturnType<typeof createLandingStore>
-  /** 集める画面で書きかけのまま閉じた言葉 */
-  captureDraft: { current: { text: string; source: string | null } | null }
+  /** 集める画面の書きかけ */
+  captureDraft: ReturnType<typeof createCaptureDraft>
 }
 
 const WordsContext = createContext<WordsContextValue | null>(null)
 
 /** 言葉まわりの、画面をまたいで持つ状態。UserDataProvider の内側に置く（1人分ずつ）。 */
-export function WordsProvider({ children }: { children: ReactNode }) {
+export function WordsProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [value] = useState<WordsContextValue>(() => ({
-    captures: createCaptureStore(queryClient),
+    captures: createCaptureStore(queryClient, userId, toast),
     deletions: createDeletionStore(queryClient, toast),
     landing: createLandingStore(),
-    captureDraft: { current: null },
+    captureDraft: createCaptureDraft(userId),
   }))
 
   useEffect(() => () => value.deletions.dispose(), [value])
+  useEffect(() => value.captures.start(), [value])
 
   return (
     <WordsContext.Provider value={value}>

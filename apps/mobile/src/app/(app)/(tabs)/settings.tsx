@@ -6,6 +6,7 @@ import { ChangePasswordSheet } from '~/features/settings/ChangePasswordSheet'
 import { DeleteAccountSheet } from '~/features/settings/DeleteAccountSheet'
 import { useBillingMe, useHasPassword } from '~/features/settings/queries'
 import { Section } from '~/features/settings/Section'
+import { useLocalWork } from '~/features/settings/local-work'
 import { UsageSection } from '~/features/settings/UsageSection'
 import { WordSetList } from '~/features/word-sets/WordSetList'
 import { useWordSets } from '~/features/word-sets/WordSetProvider'
@@ -32,6 +33,8 @@ export default function SettingsScreen() {
   const user = useCurrentUser()
   const { openSetSheet } = useWordSets()
   const { logout, isLoggingOut } = useLogout()
+  const localWork = useLocalWork()
+  const [isSending, setSending] = useState(false)
   const { preferences, updatePreferences } = usePreferences()
   const billing = useBillingMe()
   const hasPassword = useHasPassword()
@@ -39,13 +42,19 @@ export default function SettingsScreen() {
   const [sheet, setSheet] = useState<'password' | 'delete' | null>(null)
 
   const confirmLogout = async () => {
+    // 端末の分を消す前に、送れていない記録を送り切る
+    setSending(true)
+    const unsent = await localWork.send()
+    setSending(false)
     const accepted = await confirm({
       title: 'ログアウトしますか',
-      message: '集めた言葉は消えません。この端末に残した控えだけを消します。',
-      confirmLabel: 'ログアウト',
+      message: unsent
+        ? `まだ送れていない言葉や学習の記録が${unsent}件あります。ログアウトすると消えます。`
+        : '集めた言葉は消えません。この端末に残した控えだけを消します。',
+      confirmLabel: unsent ? '消してログアウト' : 'ログアウト',
       destructive: true,
     })
-    if (accepted) await logout()
+    if (accepted) await logout(localWork.stop)
   }
 
   const openDocument = async (path: string) => {
@@ -111,7 +120,7 @@ export default function SettingsScreen() {
           <ListRow
             title={isLoggingOut ? 'ログアウトしています' : 'ログアウト'}
             icon="log-out"
-            onPress={isLoggingOut ? undefined : () => void confirmLogout()}
+            onPress={isLoggingOut || isSending ? undefined : () => void confirmLogout()}
             last
           />
         </Card>

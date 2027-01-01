@@ -1,18 +1,37 @@
 // アプリ内の文章から言葉を選んで集める。OS の選択メニューは残したまま、
 // 選んだ範囲を受け取って画面下の「集める」に渡す。
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Platform, StyleSheet, TextInput, type StyleProp, type TextStyle } from 'react-native'
 import { colors } from '~/theme'
+import { InkText } from '../InkText'
 
 export type SelectableTextProps = {
   children: string
+  /** AI が書いている途中 */
+  writing: boolean
   /** 選んでいる部分。選択が無くなれば null */
   onSelect: (selected: string | null) => void
   style?: StyleProp<TextStyle>
 }
 
-export function SelectableText({ children, onSelect, style }: SelectableTextProps) {
+export function SelectableText({ children, writing, onSelect, style }: SelectableTextProps) {
   const [selected, setSelected] = useState<string | null>(null)
+  const [isWritten, setWritten] = useState(!writing)
+  if (writing && isWritten) setWritten(false)
+  const finish = useCallback(() => setWritten(true), [])
+  // 書いている間は筆の表示。書き終えたら、選べる欄に同じ組み方で置き換える
+  if (!isWritten) {
+    return (
+      <InkText
+        text={children}
+        writing={writing}
+        onSettled={finish}
+        variant="label"
+        tone="soft"
+        style={style}
+      />
+    )
+  }
   return (
     <TextInput
       value={children}

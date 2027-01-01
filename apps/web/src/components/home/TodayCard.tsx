@@ -4,16 +4,19 @@ import { BrushStroke } from '~/components/motion/BrushStroke'
 import { Button, buttonClassName } from '~/components/ui/Button'
 import { HapticOverlay } from '~/components/ui/haptic'
 import { haptic } from '~/lib/haptic'
+import { QUIZ_MIN_WORDS } from '~/lib/study/settings'
 
 const dateLabel = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })
 
 /**
  * ホームの最初に目に入る「今日やること」。
- * 復習の日が来た言葉があれば1タップで始められ、無ければ次にできることを出す
+ * 復習の日が来た言葉を大きな数で出し、まだ解いていない言葉は分けて書く。
+ * どちらかがあれば1タップで始められ、無ければ次にできることを出す
  */
 export function TodayCard({
   setName,
   due,
+  fresh,
   dueElsewhere,
   wordCount,
   streak,
@@ -23,7 +26,9 @@ export function TodayCard({
   setName: string
   /** 選んでいるセットで、復習の日が来た言葉の数 */
   due: number
-  /** ほかのセットの分 */
+  /** 選んでいるセットで、まだ一度も解いていない言葉の数 */
+  fresh: number
+  /** ほかのセットの復習の日が来た言葉の数 */
   dueElsewhere: number
   /** 選んでいるセットの言葉の数 */
   wordCount: number
@@ -48,6 +53,7 @@ export function TodayCard({
             <span className="text-sm text-ink-muted">語が復習の日を迎えました</span>
           </h2>
           <BrushStroke variant="underline" drawOnMount className="mt-1 h-2.5 w-24 text-ink" />
+          {fresh > 0 && <p className="mt-2 text-[13px] text-ink-muted">はじめて解く {fresh}語</p>}
           <div className="mt-4 flex flex-col gap-2">
             <StudyLink to="/cards" variant="primary">
               単語帳で復習する
@@ -55,6 +61,25 @@ export function TodayCard({
             <StudyLink to="/quiz" variant="secondary">
               4択クイズ
             </StudyLink>
+          </div>
+        </>
+      ) : fresh > 0 ? (
+        <>
+          <h2 className="text-phrase mt-3 text-xl leading-relaxed">
+            {/* 文節で折り返す */}
+            <span className="inline-block">はじめて解く言葉が、</span>
+            <span className="inline-block tabular-nums">{fresh}語あります</span>
+          </h2>
+          <BrushStroke variant="underline" drawOnMount className="mt-1 h-2.5 w-24 text-ink" />
+          <div className="mt-4 flex flex-col gap-2">
+            <StudyLink to="/cards" variant="primary">
+              単語帳でめくる
+            </StudyLink>
+            {wordCount >= QUIZ_MIN_WORDS && (
+              <StudyLink to="/quiz" variant="secondary">
+                4択クイズ
+              </StudyLink>
+            )}
           </div>
         </>
       ) : wordCount > 0 ? (
@@ -111,7 +136,8 @@ function StudyLink({
   children: string
 }) {
   return (
-    <Link to={to} onClick={() => haptic('medium')} className={buttonClassName({ variant, block: true })}>
+    // 復習の日が来た言葉が、設定した範囲から漏れないようにする
+    <Link to={to} search={{ review: true }} onClick={() => haptic('medium')} className={buttonClassName({ variant, block: true })}>
       {children}
       <HapticOverlay />
     </Link>

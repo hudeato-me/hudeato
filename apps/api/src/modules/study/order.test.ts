@@ -7,7 +7,7 @@ import {
 	findCardWordsByIds,
 } from "../cards/repository";
 import { generateQuiz } from "../quiz/service";
-import { countDueWords, findTargetWordIds } from "./repository";
+import { countDueWords, countSetReview, findTargetWordIds } from "./repository";
 
 // ===========================================================================
 // 出題順（P4-4 / P4-5）
@@ -43,9 +43,9 @@ const multiLateMeaningId = "order-meaning-multi-late";
 const multiEarlyMeaningId = "order-meaning-multi-early";
 
 const expectedOrder = [
+	words.overdue,
 	words.new1,
 	words.new2,
-	words.overdue,
 	words.justForgotten,
 	words.multi,
 	words.late,
@@ -112,10 +112,11 @@ afterAll(() => {
 });
 
 describe("出題順", () => {
-	it("出題対象: 未着手 → 次回出題日が早い順 → 直近に覚えていた言葉", async () => {
+	it("出題対象: 期限が来た言葉 → 未着手 → 次回出題日が早い順 → 直近に覚えていた言葉", async () => {
 		const ids = await findTargetWordIds(db, userId, setId, "all", now);
 		// 意味を持たない言葉は未着手として、登録順で未着手の先頭に入る
-		expect(ids).toEqual([words.noMeaning, ...expectedOrder]);
+		const [overdue, ...rest] = expectedOrder;
+		expect(ids).toEqual([overdue, words.noMeaning, ...rest]);
 	});
 
 	it("カード: 同じ順で、意味を持たない言葉は含めない", async () => {
@@ -146,10 +147,10 @@ describe("出題順", () => {
 		const ids = await findTargetWordIds(db, userId, setId, "all", later);
 		// justRemembered と justForgotten は次回出題日が同じなので、登録順で並ぶ
 		expect(ids).toEqual([
+			words.overdue,
 			words.noMeaning,
 			words.new1,
 			words.new2,
-			words.overdue,
 			words.justRemembered,
 			words.justForgotten,
 			words.multi,
@@ -170,6 +171,12 @@ describe("期限が来ている言葉の数", () => {
 	it("時間が進むと、期限が来た言葉が増える（言葉単位で数える）", async () => {
 		// 25 日後: late / overdue / justRemembered / justForgotten / multi(2件とも期限切れ) の 5 語
 		expect(await countDueWords(db, userId, fromNow(25 * DAY_MS))).toBe(5);
+	});
+
+	it("セットの中の数は、期限が来た言葉と一度も解いていない言葉を分けて数える", async () => {
+		// 未着手は意味のある new1 と new2 だけ
+		expect(await countSetReview(db, userId, setId, now)).toEqual({ dueWords: 1, newWords: 2 });
+		expect(await countSetReview(db, userId, otherSetId, now)).toEqual({ dueWords: 0, newWords: 0 });
 	});
 
 	it("一度も解いていなければ 0", async () => {

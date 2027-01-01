@@ -26,6 +26,7 @@ import {
 	mergeEmptyFields,
 	mergeTargetedFields,
 } from "./completion";
+import { runCompletionJob } from "./job";
 import type { CompletionMeaningRow } from "./repository";
 
 // 補完テスト用のインメモリ共有キャッシュ（Workers KV 相当）。
@@ -295,6 +296,40 @@ describe("completeWord", () => {
 		expect(m?.example).toBe("手入力の例文"); // 入力済みは保持
 		const w = await db.query.word.findFirst({ where: eq(word.id, "w1") });
 		expect(w?.completionStatus).toBe("done");
+	});
+
+	it("生成中に言葉が削除されたら、何も書かずに終える（再試行に回さない）", async () => {
+		await db.insert(word).values({
+			id: "w-deleted",
+			userId: "u1",
+			wordSetId: "s1",
+			text: "petrichor",
+			completionStatus: "pending",
+		});
+		generateWordCompletion.mockImplementation(async () => {
+			await db.delete(word).where(eq(word.id, "w-deleted"));
+			return { meanings: [{ meaning: "雨の匂い" }] };
+		});
+		const queue = { send: vi.fn() };
+
+		const outcome = await runCompletionJob(
+			{
+				db,
+				generator: fakeGenerator,
+				cache,
+				quota: unlimitedQuota,
+				queue: queue as never,
+			},
+			{ wordId: "w-deleted", userId: "u1", wordSetId: "s1", lang: "ja", prompt: null },
+		);
+
+		expect(outcome).toBe("done");
+		expect(queue.send).not.toHaveBeenCalled();
+		const orphans = await db
+			.select()
+			.from(wordMeaning)
+			.where(eq(wordMeaning.wordId, "w-deleted"));
+		expect(orphans).toEqual([]);
 	});
 
 	it("意味が無い単語には AI 語義を新規追加する", async () => {

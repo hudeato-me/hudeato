@@ -51,6 +51,24 @@ const prepare = async (context: BrowserContext, page: Page) => {
 const row = (page: Page, text: string) =>
 	page.locator("li").filter({ has: page.locator("[data-word-row]", { hasText: text }) });
 
+// 端末（IndexedDB）に残してある、画面のデータ
+const readPersistedCache = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<string>((resolve) => {
+				const open = indexedDB.open("keyval-store");
+				open.onsuccess = () => {
+					const request = open.result
+						.transaction("keyval")
+						.objectStore("keyval")
+						.get("REACT_QUERY_OFFLINE_CACHE");
+					request.onsuccess = () => resolve(JSON.stringify(request.result ?? null));
+					request.onerror = () => resolve("");
+				};
+				open.onerror = () => resolve("");
+			}),
+	);
+
 // 覚えた言葉の行には、印と読み上げ用の「覚えた」がつく
 const mark = (page: Page, text: string) =>
 	row(page, text).locator("span.sr-only", { hasText: "覚えた" });
@@ -145,6 +163,53 @@ test("無い言葉へのリンクは、一覧を出して知らせる", async ({
 	await expect(page.getByText(/この言葉は見つかりませんでした/).first()).toBeVisible();
 	await expect(page).not.toHaveURL(/word=/);
 	await expect(row(page, NEWEST)).toBeVisible();
+});
+
+// 拡張機能など、この画面の外で集めたあとに開くリンク。端末に残した一覧はまだ古い
+test("外で集めた言葉へのリンクは、直前に一覧を見ていても、一覧と詳細の両方に出る", async ({
+	page,
+	context,
+	isMobile,
+}) => {
+	const { setId } = await prepare(context, page);
+	await page.goto("/list");
+	await expect(row(page, NEWEST)).toBeVisible();
+	// 一覧が端末に保存されるのは少し後。保存される前では、古い一覧にならない
+	await expect.poll(() => readPersistedCache(page)).toContain(NEWEST);
+	const headers = { origin: WEB_URL };
+	// 画面を待つ間に手元のサーバーが閉じた接続を使い回すことがあるので、その時だけ送り直す
+	const maxRetries = 2;
+
+	// 選んでいるセットとは別の、いま作ったばかりのセットに入れる
+	const created = await context.request.post(`${API_URL}/api/v1/sets`, {
+		headers,
+		maxRetries,
+		data: { name: "旅の言葉" },
+	});
+	expect(created.ok()).toBe(true);
+	const sets = await (await context.request.get(`${API_URL}/api/v1/sets`, { headers, maxRetries })).json();
+	const otherId: string = sets.find((set: { id: string }) => set.id !== setId).id;
+
+	for (const [targetSet, text] of [
+		[setId, "潮騒"],
+		[otherId, "旅愁"],
+	]) {
+		const response = await context.request.post(`${API_URL}/api/v1/sets/${targetSet}/words`, {
+			headers,
+			maxRetries,
+			data: { text, meanings: [{ meaning: `${text}の意味`, slot: 1 }] },
+		});
+		expect(response.ok()).toBe(true);
+		const list = await (
+			await context.request.get(`${API_URL}/api/v1/sets/${targetSet}/words`, { headers, maxRetries })
+		).json();
+		const wordId: string = list.items.find((word: { text: string }) => word.text === text).id;
+
+		await page.goto(`/list?set=${targetSet}&word=${wordId}`);
+		await expect(page.getByText(`${text}の意味`).filter({ visible: true }).first()).toBeVisible();
+		if (!isMobile) await expect(row(page, text)).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`word=${wordId}`));
+	}
 });
 
 test("ホームの紙に言葉が置かれ、選ぶと詳しく見られる", async ({ page, context }) => {

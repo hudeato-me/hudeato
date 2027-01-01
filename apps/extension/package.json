@@ -1,0 +1,26 @@
+{
+	"name": "extension",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "node scripts/build.mjs",
+		"dev": "node scripts/build.mjs --watch",
+		"package": "node scripts/package.mjs",
+		"typecheck": "tsc --noEmit",
+		"lint": "eslint .",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@hudeato/schema": "workspace:*",
+		"@hudeato/shared": "workspace:*",
+		"zod": "^3.0.0"
+	},
+	"devDependencies": {
+		"@hudeato/config": "workspace:*",
+		"@types/chrome": "^0.3.10",
+		"esbuild": "^0.27.3",
+		"typescript": "^5.0.0",
+		"vitest": "^4.0.18"
+	}
+}

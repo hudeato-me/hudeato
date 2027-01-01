@@ -28,6 +28,20 @@ const float32Blob = customType<{ data: number[]; driverData: string }>({
   },
 });
 
+// 以前は、意味が無いことを「意味なし」という文字列で保存していた。
+// 新しく保存せず、残っている行も読むときに空として扱う。
+export const LEGACY_EMPTY_MEANING = "意味なし";
+const withoutPlaceholder = (value: string) =>
+  value.trim() === LEGACY_EMPTY_MEANING ? "" : value;
+
+const meaningText = customType<{ data: string; driverData: string }>({
+  dataType() {
+    return "text";
+  },
+  toDriver: withoutPlaceholder,
+  fromDriver: withoutPlaceholder,
+});
+
 // 言葉のセットのひな形（プリセット）。全ユーザー共通で、運営が SQL で編集する。
 // セットを作るときに項目の設定をコピーするため、あとで直しても既存のセットは変わらない。
 export const wordSetPreset = sqliteTable(
@@ -174,7 +188,7 @@ export const wordMeaning = sqliteTable(
       .notNull()
       .references(() => word.id, { onDelete: "cascade" }),
     // 意味
-    meaning: text("meaning").notNull(),
+    meaning: meaningText("meaning").notNull(),
     // 品詞
     partOfSpeech: text("part_of_speech"),
     // 発音記号

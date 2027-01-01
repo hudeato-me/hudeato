@@ -220,6 +220,23 @@
   animation: ink-check var(--motion-check) var(--ease-brush) both;
 }
 
+/* 読み込みがすぐ済むときに、骨組みを一瞬だけ見せない（待つ長さは components/ui/Skeleton と同じ値） */
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@utility skeleton-delay {
+  animation: skeleton-in 1ms linear 150ms both;
+}
+/* 端末に控えがある画面の読み込み直しは、中身がすぐ描けるので骨組みを出さない（遅すぎるときだけ出す） */
+html[data-cached] .skeleton-delay {
+  animation-delay: 1200ms;
+}
+
 /* 差し替わった文言を重ねずに浮かび上がらせる */
 @keyframes ink-appear {
   from {

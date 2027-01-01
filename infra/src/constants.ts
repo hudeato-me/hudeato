@@ -3,6 +3,11 @@ import path from "node:path";
 // リポジトリのルート。Worker のエントリやマイグレーションをここからの絶対パスで指す。
 export const repoRoot = path.resolve(import.meta.dirname, "../..");
 
+// Workers の互換日付とフラグ。日付はローカル開発の apps/api/wrangler.toml と揃える。
+// Alchemy のバンドラ（新しい unenv）はネイティブの `process` を前提にするため、
+// この古い日付では nodejs_compat_v2 を明示しないと起動時に落ちる（wrangler の古い unenv は不要）。
+export const apiCompatibility = { date: "2024-04-01", flags: ["nodejs_compat", "nodejs_compat_v2"] };
+
 // GitHub 上のリポジトリ。プレビュー URL を PR にコメントするときに使う。
 export const githubOwner = "hudeato-me";
 export const githubRepository = "hudeato";

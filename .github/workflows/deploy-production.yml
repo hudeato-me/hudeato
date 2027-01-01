@@ -1,0 +1,101 @@
+name: Deploy (production)
+
+# 本番への反映。手動実行だけで動く（push や merge では動かない。on: に足さないこと）。
+# environment: production に承認者を設定してから使う。手順は docs/deploy.md。
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: plan は変更内容を表示するだけ。deploy は反映する
+        type: choice
+        options: [plan, deploy]
+        default: plan
+
+# 反映は1つずつ。途中で取り消すと状態が中途半端に残るため cancel はしない
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: ${{ inputs.mode }} production
+    # main からだけ。実行できる人は preview.yml と同じメンテナーに絞る
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      contains(fromJSON('["syuya2036", "ssk-yt", "hudeato-me"]'), github.actor)
+    runs-on: ubuntu-latest
+    # 秘密はこの environment に置く。承認されるまで job は始まらない
+    environment: production
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      TURSO_ORGANIZATION: ${{ vars.TURSO_ORGANIZATION }}
+      TURSO_API_TOKEN: ${{ secrets.TURSO_API_TOKEN }}
+      PRODUCTION_WEB_HOSTNAME: ${{ vars.PRODUCTION_WEB_HOSTNAME }}
+      PRODUCTION_TURSO_LOCATION: ${{ vars.PRODUCTION_TURSO_LOCATION }}
+      PRODUCTION_BETTER_AUTH_SECRET: ${{ secrets.PRODUCTION_BETTER_AUTH_SECRET }}
+      PRODUCTION_UPSTASH_REDIS_REST_URL: ${{ secrets.PRODUCTION_UPSTASH_REDIS_REST_URL }}
+      PRODUCTION_UPSTASH_REDIS_REST_TOKEN: ${{ secrets.PRODUCTION_UPSTASH_REDIS_REST_TOKEN }}
+      PRODUCTION_GOOGLE_CLIENT_ID: ${{ secrets.PRODUCTION_GOOGLE_CLIENT_ID }}
+      PRODUCTION_GOOGLE_CLIENT_SECRET: ${{ secrets.PRODUCTION_GOOGLE_CLIENT_SECRET }}
+      PRODUCTION_EMAIL_FROM: ${{ vars.PRODUCTION_EMAIL_FROM }}
+      PRODUCTION_GOOGLE_TTS_API_KEY: ${{ secrets.PRODUCTION_GOOGLE_TTS_API_KEY }}
+      PRODUCTION_ANTHROPIC_API_KEY: ${{ secrets.PRODUCTION_ANTHROPIC_API_KEY }}
+      PRODUCTION_ANTHROPIC_COMPLETION_MODEL: ${{ vars.PRODUCTION_ANTHROPIC_COMPLETION_MODEL }}
+      PRODUCTION_POLAR_ACCESS_TOKEN: ${{ secrets.PRODUCTION_POLAR_ACCESS_TOKEN }}
+      PRODUCTION_POLAR_WEBHOOK_SECRET: ${{ secrets.PRODUCTION_POLAR_WEBHOOK_SECRET }}
+      PRODUCTION_POLAR_PRO_PRODUCT_ID: ${{ secrets.PRODUCTION_POLAR_PRO_PRODUCT_ID }}
+      PRODUCTION_EXTENSION_IDS: ${{ vars.PRODUCTION_EXTENSION_IDS }}
+      PRODUCTION_HEALTH_CHECK_TOKEN: ${{ secrets.PRODUCTION_HEALTH_CHECK_TOKEN }}
+      VITE_OPERATOR_NAME: ${{ vars.VITE_OPERATOR_NAME }}
+      VITE_OPERATOR_REPRESENTATIVE: ${{ vars.VITE_OPERATOR_REPRESENTATIVE }}
+      VITE_OPERATOR_ADDRESS: ${{ vars.VITE_OPERATOR_ADDRESS }}
+      VITE_OPERATOR_PHONE: ${{ vars.VITE_OPERATOR_PHONE }}
+      VITE_OPERATOR_EMAIL: ${{ vars.VITE_OPERATOR_EMAIL }}
+      VITE_OPERATOR_EFFECTIVE_DATE: ${{ vars.VITE_OPERATOR_EFFECTIVE_DATE }}
+      VITE_OPERATOR_REFUND_POLICY: ${{ vars.VITE_OPERATOR_REFUND_POLICY }}
+      VITE_EXTENSION_STORE_URL: ${{ vars.VITE_EXTENSION_STORE_URL }}
+      VITE_APP_STORE_URL: ${{ vars.VITE_APP_STORE_URL }}
+      VITE_PLAY_STORE_URL: ${{ vars.VITE_PLAY_STORE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Test
+        run: pnpm test
+
+      - name: Plan
+        working-directory: infra
+        run: pnpm exec alchemy deploy production.run.ts --stage production --dry-run --no-input
+
+      # 順序は マイグレーション → API → Web。
+      # どの step も依存している資源を含めて反映し、指定していないものには触らない。
+      - name: Migrate database
+        if: inputs.mode == 'deploy'
+        working-directory: infra
+        run: pnpm exec alchemy deploy production.run.ts --stage production --include Database --yes --no-input
+
+      - name: Deploy API
+        if: inputs.mode == 'deploy'
+        working-directory: infra
+        run: >-
+          pnpm exec alchemy deploy production.run.ts --stage production
+          --include Api --include WordCompletionConsumer --yes --no-input
+
+      - name: Deploy Web
+        if: inputs.mode == 'deploy'
+        working-directory: infra
+        run: pnpm exec alchemy deploy production.run.ts --stage production --yes --no-input
+
+      - name: Check health
+        if: inputs.mode == 'deploy'
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors "https://$PRODUCTION_WEB_HOSTNAME/health"

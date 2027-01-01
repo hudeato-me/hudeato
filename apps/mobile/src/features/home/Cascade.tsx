@@ -9,7 +9,6 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated'
 import { useLandingTarget } from '~/features/words/landing'
-import { LandingInk } from '~/features/words/LandingInk'
 import { useWordsStores } from '~/features/words/WordsProvider'
 import { SPRING_PAPER, SPRING_UI } from '~/lib/motion'
 import { colors, space, TOUCH_TARGET } from '~/theme'
@@ -112,7 +111,6 @@ const CascadeItem = memo(function CascadeItem({
         onPress={() => onOpen(word.id)}
         style={styles.press}
       >
-        <LandingInk active={justLanded} />
         <View ref={ref} collapsable={false} style={isFlying && styles.flying}>
           <Text
             font="brush"

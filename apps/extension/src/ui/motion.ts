@@ -19,8 +19,6 @@ export const STROKE_MS = 320;
 export const SETTLE_MS = 200;
 /** これより大きな移動は、紙が歪むので滑らせない */
 export const SETTLE_MAX_SHIFT = 120;
-/** 着地で墨が一度沈む時間 */
-export const SINK_MS = 240;
 
 export const ENTER_SCALE = 0.96;
 export const ENTER_SHIFT = 6;

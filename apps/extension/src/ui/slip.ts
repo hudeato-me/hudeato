@@ -19,7 +19,6 @@ import {
 	EXIT_MS,
 	EXIT_SHIFT,
 	FLIGHT_LIFT,
-	SINK_MS,
 	SPRING_PAPER,
 	springSamples,
 } from "./motion";
@@ -529,14 +528,8 @@ export const createSlip = ({
 				}),
 				{ duration, easing: "linear" },
 			);
-			// 着いたところで墨が一度沈み、下の一画が引かれる
+			// 着くころに、下の一画が引かれる
 			const landing = Math.round(duration * 0.55);
-			word.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], {
-				duration: SINK_MS,
-				delay: landing,
-				easing: EASE_OUT,
-				pseudoElement: "::before",
-			});
 			element.style.setProperty("--ink-delay", `${landing}ms`);
 			setTimeout(
 				() => element.style.removeProperty("--ink-delay"),

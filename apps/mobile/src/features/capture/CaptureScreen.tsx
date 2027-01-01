@@ -94,7 +94,6 @@ export function CaptureScreen() {
   const [airborne, setAirborne] = useState<string | null>(null)
   // 飛び立つ直前の言葉。入力欄を空にしてから飛び立つまで、同じ場所に残して瞬きを防ぐ
   const [departing, setDeparting] = useState<string | null>(null)
-  const [landed, setLanded] = useState<string | null>(null)
   const [isPickingSet, setPickingSet] = useState(false)
   const [isClosing, setClosing] = useState(false)
   const [inputHeight, setInputHeight] = useState(INPUT_LINE)
@@ -326,7 +325,6 @@ export function CaptureScreen() {
     const arrive = () => {
       setDeparting(null)
       setAirborne((current) => (current === departure.key ? null : current))
-      setLanded(departure.key)
     }
     const frame = requestAnimationFrame(async () => {
       const to = await measureRect(slipRefs.current.get(departure.key))
@@ -598,7 +596,6 @@ export function CaptureScreen() {
                   captureKey={key}
                   expanded={index === 0}
                   hideWord={airborne === key}
-                  landed={landed === key}
                   onOpen={openWord}
                 />
               ))}

@@ -65,15 +65,10 @@ const SLIP = `
 .scroll{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:0 8px}
 .head,.foot{flex:none}
 .word{
-	position:relative;isolation:isolate;display:inline-block;max-width:100%;font-family:var(--font-word);font-size:24px;line-height:1.4;
+	display:inline-block;max-width:100%;font-family:var(--font-word);font-size:24px;line-height:1.4;
 	overflow-wrap:anywhere;transform-origin:left center;
 }
 .word.long{font-size:17px;line-height:1.6}
-/* 着地で沈む薄墨の下地 */
-.word::before{
-	content:"";position:absolute;inset:2px -6px;z-index:-1;border-radius:8px;
-	background:var(--color-wash-strong);opacity:0;
-}
 .underline{
 	display:block;width:72px;height:11px;color:var(--color-ink);margin:1px 0 6px -2px;
 	clip-path:inset(0 100% 0 0);

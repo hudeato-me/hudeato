@@ -11,7 +11,6 @@ import { isWriting } from './capture-store'
 import { DraftLines } from './DraftLines'
 import { InkText } from './InkText'
 import { useLandingTarget } from './landing'
-import { LandingInk } from './LandingInk'
 import { useSwipedJustNow } from './SwipeableRow'
 import { useWordCapture, useWordsStores } from './WordsProvider'
 
@@ -64,7 +63,6 @@ export const WordRow = memo(function WordRow({
     >
       <View style={styles.texts}>
         <Animated.View style={[styles.word, settleStyle]}>
-          <LandingInk active={justLanded} />
           <View ref={ref} collapsable={false} style={isFlying && styles.flying}>
             <Text font="word" numberOfLines={1} style={styles.wordText}>
               {word.text}

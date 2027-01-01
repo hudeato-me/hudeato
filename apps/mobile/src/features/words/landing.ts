@@ -25,19 +25,19 @@ export type FlightPlan = {
 type LandingState = {
   /** 空中にある言葉。着くまで、行き先の本物は隠しておく */
   flying: string | null
-  /** いま着いた言葉。墨が一度だけ沈む */
+  /** いま着いた言葉。その言葉が一度だけ沈む */
   landed: string | null
   flights: readonly FlightPlan[]
 }
 
-/** 墨が沈んで乾くまで */
+/** 言葉が沈んで戻るまで */
 const LANDED_MS = 900
 
 export function createLandingStore() {
   const store = createStore<LandingState>({ flying: null, landed: null, flights: [] })
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  /** 紙片が着いた。手応えを返し、墨を沈ませる */
+  /** 紙片が着いた。手応えを返し、言葉を沈ませる */
   const land = (wordId: string) => {
     haptics.land()
     clearTimeout(timer)

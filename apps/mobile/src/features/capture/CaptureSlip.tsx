@@ -6,7 +6,6 @@ import Animated, { LinearTransition } from 'react-native-reanimated'
 import { DraftLines } from '~/features/words/DraftLines'
 import { Enter } from '~/features/words/Enter'
 import { InkText } from '~/features/words/InkText'
-import { LandingInk } from '~/features/words/LandingInk'
 import { isWriting, type Capture } from '~/features/words/capture-store'
 import { useCapture, useWordsStores } from '~/features/words/WordsProvider'
 import { SPRING_UI } from '~/lib/motion'
@@ -35,12 +34,11 @@ type CaptureSlipProps = {
   expanded: boolean
   /** 言葉が飛んでいる間は、紙片の側の言葉を隠す */
   hideWord: boolean
-  landed: boolean
   onOpen: (wordId: string) => void
 }
 
 export const CaptureSlip = forwardRef<View, CaptureSlipProps>(function CaptureSlip(
-  { captureKey, expanded, hideWord, landed, onOpen },
+  { captureKey, expanded, hideWord, onOpen },
   wordRef,
 ) {
   const capture = useCapture(captureKey)
@@ -80,7 +78,6 @@ export const CaptureSlip = forwardRef<View, CaptureSlipProps>(function CaptureSl
           <View style={styles.head}>
             <View style={styles.word}>
               <View style={styles.wordBox}>
-                <LandingInk active={landed} />
                 <View ref={wordRef} collapsable={false} style={hideWord && styles.hidden}>
                   <Text font="word" numberOfLines={1} style={styles.wordText}>
                     {capture.text}

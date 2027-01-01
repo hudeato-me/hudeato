@@ -22,7 +22,6 @@ describe('CSS と JS の動きの値', () => {
       'brush',
       'check',
       'ink',
-      'sink',
       'wait',
       'toastEnter',
       'toastExit',

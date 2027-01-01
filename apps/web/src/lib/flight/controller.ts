@@ -191,31 +191,12 @@ const createSlip = (text: string, source: Source) => {
   return { slip, paper, label }
 }
 
-/** 着地した場所に、墨がしみて消える */
-const sinkInk = (element: HTMLElement) => {
-  if (!layer) return
-  const rect = element.getBoundingClientRect()
-  const wash = document.createElement('div')
-  wash.className = 'rounded-control bg-ink'
-  // 動き出す前の1コマが濃く出ないよう、始まりの濃さを先に置く
-  wash.style.cssText = `opacity:0.1;position:fixed;left:${rect.left - 6}px;top:${rect.top - 2}px;width:${
-    rect.width + 12
-  }px;height:${rect.height + 4}px;`
-  layer.append(wash)
-  void animate(wash, { opacity: [0.1, 0] }, { duration: DURATION.sink, ease: 'linear' }).then(() =>
-    wash.remove(),
-  )
-}
-
-const land = (element: HTMLElement | null, cover: Element | null) => {
+// 紙片の紙は飛ぶうちに消えるので、着いたことは言葉そのものが一度沈んで知らせる
+const land = (element: HTMLElement | null) => {
   if (!element?.isConnected) return
   haptic('light')
-  // 飛んでいる間に手前の面が伸びて隠れた場所には、面の上へ墨が浮かないようにする
-  if (boxOf(element, cover) === HIDDEN_BOX) return
-  if (!prefersReducedMotion()) {
-    animate(element, { scale: [0.96, 1] }, SPRING_PAPER)
-  }
-  sinkInk(element)
+  if (prefersReducedMotion()) animate(element, { opacity: [0, 1] }, TRANSITION.fade)
+  else animate(element, { scale: [0.96, 1] }, SPRING_PAPER)
 }
 
 function launch({ text, from, to, cover = null }: FlightRequest) {
@@ -247,7 +228,7 @@ function launch({ text, from, to, cover = null }: FlightRequest) {
     // 飛んできた言葉は、もう一度書き入れない
     landedOn?.removeAttribute('data-write')
     reveal(ids)
-    land(landedOn, cover)
+    land(landedOn)
   }
   const flight: Flight = { key: ids[0], ids, cancel: () => finish(null) }
   flights.add(flight)
@@ -348,7 +329,7 @@ function launch({ text, from, to, cover = null }: FlightRequest) {
       return
     }
     if (prefersReducedMotion()) {
-      // 移動はせず、着地先で墨がしみるだけにする
+      // 移動はせず、着地先に短く現れるだけにする
       const target = findTarget(ids, cover)
       finish(target?.onScreen ? target.value.element : null)
       return

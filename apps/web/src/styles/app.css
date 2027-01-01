@@ -1,5 +1,69 @@
 @import 'tailwindcss' source('../');
 
+/* ---- デザイントークン ----------------------------------------------
+   白い紙と墨。色は紙と墨の濃淡を主役にし、藍は操作と選択、朱と常盤は正誤にだけ使う。
+   static にしているのは、CSS の var() だけから参照するトークンも必ず出力するため */
+@theme static {
+  /* 紙: 下地 / 浮いた面 / 一段沈んだ面 */
+  --color-paper: #fcfbf8;
+  --color-paper-raised: #ffffff;
+  --color-paper-sunken: #f4f2ed;
+
+  /* 墨の段階。本文と操作ラベルは muted まで（紙の上で WCAG AA を満たす）。
+     faint は装飾・無効状態にだけ使う */
+  --color-ink: #1d1c1a;
+  --color-ink-soft: #45423d;
+  --color-ink-muted: #69655e;
+  --color-ink-faint: #a5a097;
+
+  /* 罫線と、墨を薄く溶いた面（hover・選択中） */
+  --color-line: rgb(29 28 26 / 0.09);
+  --color-line-strong: rgb(29 28 26 / 0.2);
+  --color-wash: rgb(29 28 26 / 0.05);
+  --color-wash-strong: rgb(29 28 26 / 0.09);
+  --color-scrim: rgb(29 28 26 / 0.36);
+
+  /* 藍 */
+  --color-accent: #264b73;
+  --color-accent-strong: #1a3555;
+  --color-accent-soft: #e9eef5;
+
+  /* 正誤 */
+  --color-success: #2c6a49;
+  --color-success-soft: #e6f1ea;
+  --color-danger: #ae3a2d;
+  --color-danger-strong: #8f2e23;
+  --color-danger-soft: #f9eae7;
+
+  --radius-control: 0.75rem;
+  --radius-card: 1.125rem;
+  --radius-sheet: 1.75rem;
+
+  --shadow-paper: 0 1px 2px rgb(29 28 26 / 0.04), 0 2px 10px rgb(29 28 26 / 0.03);
+  --shadow-float: 0 10px 30px rgb(29 28 26 / 0.12), 0 2px 6px rgb(29 28 26 / 0.06);
+  --shadow-overlay: 0 28px 70px rgb(29 28 26 / 0.22);
+
+  /* UI の文字。読み込めない環境では各 OS の和文書体に落ちる */
+  --font-sans: 'Inter', 'Noto Sans JP', system-ui, -apple-system, 'Hiragino Kaku Gothic ProN',
+    'Yu Gothic UI', sans-serif;
+  /* 集めた言葉そのもの */
+  --font-word: 'Klee One', 'Klee', 'YuKyokasho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  /* 筆書体（見せ場だけ） */
+  --font-brush: 'Yuji Syuku', 'Klee One', 'Klee', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  /* 筆を置いて払うような、速く入って静かに止まる動き */
+  --ease-brush: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* 没入モード（クイズ出題中・単語帳）の本文の上下余白。
+   画面の高さいっぱいを使う画面は、この合計を 100dvh から引いて高さを決める */
+:root {
+  --immersive-pad-top: max(1.25rem, env(safe-area-inset-top));
+  --immersive-pad-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
 @layer base {
   *,
   ::after,
@@ -34,9 +98,29 @@
 
   html,
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* iOS は 16px 未満の入力欄にフォーカスすると画面を拡大する。
+   レイヤーの外に置き、text-sm などのユーティリティより優先させる */
+@media (pointer: coarse) {
+  input:not(.text-lg, .text-xl, .text-2xl, .text-3xl),
+  textarea:not(.text-lg, .text-xl, .text-2xl, .text-3xl),
+  select {
+    font-size: 16px;
   }
 }
 

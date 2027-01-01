@@ -18,15 +18,18 @@ export const validateImage = (file: File): ValidationError | null => {
 	return null;
 };
 
+// ユーザーの画像はすべてこの下に置く
+export const userObjectPrefix = (userId: string): string => `users/${userId}/`;
+
 export const generateObjectKey = (userId: string, contentType: string): string => {
 	const ext = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
 	const uuid = crypto.randomUUID();
-	return `users/${userId}/${uuid}.${ext}`;
+	return `${userObjectPrefix(userId)}${uuid}.${ext}`;
 };
 
 // 自分のオブジェクトかどうかを prefix で判定 (他人のobjectKeyを叩かれても403で守る)
 export const isOwnObject = (userId: string, key: string): boolean => {
-	return key.startsWith(`users/${userId}/`);
+	return key.startsWith(userObjectPrefix(userId));
 };
 
 export const uploadImage = async (

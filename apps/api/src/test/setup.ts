@@ -1,7 +1,4 @@
 import { createClient } from "@libsql/client";
-import { betterAuth } from "better-auth";
-import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { openAPI } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/libsql";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -9,6 +6,9 @@ import * as path from "node:path";
 import * as authSchema from "../db/auth-schema";
 import * as billingSchema from "../db/billing-schema";
 import * as wordSchema from "../db/word-schema";
+import { createDiskR2 } from "../dev/fake-r2";
+import { createAuth, type Auth } from "../lib/auth/better-auth-config";
+import type { Bindings } from "../types";
 
 // auth + billing + word(学習系含む) の全スキーマをマージし、テストでも全テーブルの
 // relational query API を使えるようにする。
@@ -95,7 +95,7 @@ function loadAllMigrationsSql(): string {
 }
 
 export interface TestContext {
-	auth: ReturnType<typeof betterAuth>;
+	auth: Auth;
 	db: ReturnType<typeof drizzle>;
 	dbPath: string;
 	storage: InMemoryStorage;
@@ -123,14 +123,17 @@ export function createTestContext(): TestContext {
 
 	const storage = createInMemoryStorage();
 
-	const auth = betterAuth({
-		database: drizzleAdapter(db, { provider: "sqlite" }),
+	// 設定は本番と同じものを使い、相手（DB・保管先・R2）だけを手元のものにする
+	const env = {
+		BETTER_AUTH_BASE_URL: "http://localhost/api/auth",
+		BETTER_AUTH_SECRET: "test-secret-key-for-integration-tests",
+		IMAGES_BUCKET: createDiskR2(`${dbPath}-r2`),
+	} as Bindings;
+	const auth = createAuth({
+		env,
+		db,
 		secondaryStorage: storage,
-		emailAndPassword: { enabled: true },
-		plugins: [openAPI()],
-		baseURL: "http://localhost/api/auth",
-		secret: "test-secret-key-for-integration-tests",
-		trustedOrigins: ["http://localhost"],
+		rateLimit: false,
 	});
 
 	const cleanup = () => {
@@ -147,6 +150,7 @@ export function createTestContext(): TestContext {
 		} catch {
 			// ignore
 		}
+		fs.rmSync(`${dbPath}-r2`, { recursive: true, force: true });
 		storage._clear();
 	};
 

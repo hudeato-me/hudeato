@@ -7,3 +7,11 @@ export const AuthConfigSchema = z.object({
 	passwordReset: z.boolean(),
 });
 export type AuthConfig = z.infer<typeof AuthConfigSchema>;
+
+// POST /onboarding/complete のレスポンス。時刻は ISO 8601。
+export const OnboardingCompleteResponseSchema = z.object({
+	onboardingCompletedAt: z.string(),
+});
+export type OnboardingCompleteResponse = z.infer<
+	typeof OnboardingCompleteResponseSchema
+>;

@@ -10,8 +10,8 @@
 	},
 	"scripts": {
 		"dev": "wrangler dev --ip 0.0.0.0",
-		"dev:local": "tsx --conditions=import src/dev/local-server.ts",
-		"seed:local": "tsx --conditions=import src/dev/seed-local.ts",
+		"dev:local": "tsx --conditions=hudeato-source src/dev/local-server.ts",
+		"seed:local": "tsx --conditions=hudeato-source src/dev/seed-local.ts",
 		"deploy": "wrangler deploy",
 		"cf-typegen": "wrangler types",
 		"typecheck": "tsc --noEmit",
@@ -25,6 +25,7 @@
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "^1.25.0",
+		"@better-auth/expo": "1.4.18",
 		"@better-auth/passkey": "1.4.18",
 		"@hono/zod-validator": "^0.7.6",
 		"@hudeato/schema": "workspace:*",

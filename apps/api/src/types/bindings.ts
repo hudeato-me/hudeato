@@ -1,4 +1,5 @@
 import type { KVNamespace, Queue, R2Bucket } from "@cloudflare/workers-types";
+import type { EmailSender } from "../lib/auth/reset-password-email";
 import type { WordCompletionMessage } from "../modules/ai/completion";
 import type { AiClient } from "../modules/ai/workers-ai";
 
@@ -8,6 +9,21 @@ export type Bindings = {
 	// better-auth のセッション署名鍵。プレビュー環境では infra が生成して渡す。
 	// ローカル開発では未設定でもよく、その場合 better-auth が環境変数から読む。
 	BETTER_AUTH_SECRET?: string;
+	// 認証 API の URL。公開環境では Web のオリジン + /api/auth。
+	BETTER_AUTH_BASE_URL?: string;
+	// "development" | "preview" | "production"。公開環境では開発用のオリジンを許可しない。
+	ENVIRONMENT?: string;
+	// Web アプリのオリジン。公開環境では省くと BETTER_AUTH_BASE_URL のオリジンになる。
+	// ローカル開発はポートが違うので、パスキーを試すときに指定する。
+	WEB_ORIGIN?: string;
+	// 許可するブラウザ拡張の ID（カンマ区切り）。空なら開発環境だけすべて通す。
+	EXTENSION_IDS?: string;
+	// Google ログイン。両方あるときだけ有効。
+	GOOGLE_CLIENT_ID?: string;
+	GOOGLE_CLIENT_SECRET?: string;
+	// パスワード再設定メール（Cloudflare Email の send_email）。両方あるときだけ有効。
+	EMAIL?: EmailSender;
+	EMAIL_FROM?: string;
 	POLAR_ACCESS_TOKEN: string;
 	UPSTASH_REDIS_REST_URL: string;
 	UPSTASH_REDIS_REST_TOKEN: string;

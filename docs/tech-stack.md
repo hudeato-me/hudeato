@@ -6,6 +6,10 @@
   - チームプランはお金がかかるので，開発時はローカルのsqliteを使う．
   - デプロイするときとかテストの時に本番を使う
 - better auth
+  - ログイン手段: メール+パスワード / Google / パスキー。モバイルは @better-auth/expo
+  - セッションは Redis に置き、60秒だけ署名付き Cookie の写しで確かめる（ログアウトや削除がほかの端末に届くまで最大60秒）
+  - パスワード再設定メールは Cloudflare Email Service（`send_email` バインディング）
+  - 公開環境で許可するオリジンは `WEB_ORIGIN` / `DEV_ALLOWED_ORIGINS` / 拡張機能の `EXTENSION_IDS` だけ
 
 ### orm
 

@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createStudyTestApp, requestWithSession, signUpAndGetSession } from "./helpers";
+import { waitForSessionCacheToExpire } from "./session-cache";
 import { createTestContext, type TestContext } from "./setup";
 
 // ===========================================================================
@@ -28,6 +29,10 @@ afterAll(() => {
 	ctx.cleanup();
 });
 
+afterEach(() => {
+	vi.useRealTimers();
+});
+
 /** ストア上のセッションの期限を書き換え、延長が必要な古さにする */
 async function ageStoredSession(expiresInFromNowMs: number) {
 	const sessionToken = decodeURIComponent(
@@ -51,6 +56,8 @@ function sessionCookieMaxAge(res: Response): number | null {
 
 describe("API ルートでのセッション延長", () => {
 	it("延長が必要なセッションで API を叩くと、延長後の Cookie が返る", async () => {
+		// 延長は保管先を見に行くときに起きる。Cookie の写しが有効な間は見に行かない
+		waitForSessionCacheToExpire();
 		await ageStoredSession(2 * ONE_DAY_IN_MS);
 
 		const res = await requestWithSession(app, "/api/v1/study/any-set/targets", cookie);

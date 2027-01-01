@@ -1,20 +1,24 @@
 import { useRef, useState } from 'react'
 import {
   KeyboardAvoidingView,
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
   type TextInput,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { ForgotPasswordSheet } from '~/features/auth/ForgotPasswordSheet'
+import { GoogleSignIn } from '~/features/auth/GoogleSignIn'
+import { useAuthConfig } from '~/features/auth/use-auth-config'
 import { authErrorMessage } from '~/lib/auth-errors'
 import { authClient } from '~/lib/auth-client'
 import { haptics } from '~/lib/haptics'
 import { useSession } from '~/lib/session'
-import { colors, radius, SCREEN_PADDING, space } from '~/theme'
+import { colors, SCREEN_PADDING, space, TOUCH_TARGET } from '~/theme'
 import { BrushStroke } from '~/ui/BrushStroke'
 import { Button } from '~/ui/Button'
-import { Icon } from '~/ui/Icon'
+import { FormError } from '~/ui/FormError'
 import { IconButton } from '~/ui/IconButton'
 import { SegmentedControl } from '~/ui/SegmentedControl'
 import { Text } from '~/ui/Text'
@@ -34,6 +38,8 @@ type FieldErrors = { email?: string; password?: string }
 
 export default function LoginScreen() {
   const { retry } = useSession()
+  const authConfig = useAuthConfig()
+  const [isResetOpen, setResetOpen] = useState(false)
   const [mode, setMode] = useState<Mode>('login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -180,14 +186,19 @@ export default function LoginScreen() {
               }
             />
 
-            {formError !== '' && (
-              <View style={styles.formError} accessibilityLiveRegion="assertive" role="alert">
-                <Icon name="alert-circle" size={18} color={colors.danger} />
-                <Text variant="label" tone="danger" style={styles.formErrorText}>
-                  {formError}
+            {authConfig.passwordReset && !isSignup && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setResetOpen(true)}
+                style={styles.forgot}
+              >
+                <Text variant="label" tone="muted" style={styles.forgotText}>
+                  パスワードを忘れたとき
                 </Text>
-              </View>
+              </Pressable>
             )}
+
+            <FormError message={formError} />
 
             <Button
               label={isSignup ? '登録して始める' : 'ログイン'}
@@ -198,9 +209,15 @@ export default function LoginScreen() {
               onPress={() => void submit()}
               style={styles.submit}
             />
+            {authConfig.google && <GoogleSignIn />}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <ForgotPasswordSheet
+        visible={isResetOpen}
+        initialEmail={email}
+        onClose={() => setResetOpen(false)}
+      />
     </SafeAreaView>
   )
 }
@@ -214,14 +231,13 @@ const styles = StyleSheet.create({
   wordmark: { fontSize: 44, lineHeight: 60 },
   tagline: { fontWeight: '400', marginTop: space(2) },
   reveal: { marginRight: -space(3) },
-  formError: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space(2),
-    padding: space(3),
-    borderRadius: radius.control,
-    backgroundColor: colors.dangerSoft,
+  forgot: {
+    alignSelf: 'flex-end',
+    minHeight: TOUCH_TARGET,
+    justifyContent: 'center',
+    marginTop: -space(2),
+    marginBottom: -space(2),
   },
-  formErrorText: { flex: 1 },
+  forgotText: { textDecorationLine: 'underline', fontWeight: '400' },
   submit: { marginTop: space(2) },
 })

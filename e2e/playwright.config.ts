@@ -11,6 +11,8 @@ const executablePath =
 
 export default defineConfig({
 	testDir: "./tests",
+	// アプリの画面は playwright.app.config.ts で確かめる
+	testIgnore: "mobile-*.spec.ts",
 	outputDir: "./test-results",
 	globalSetup: "./global-setup.ts",
 	fullyParallel: true,

@@ -1,7 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
-import { persistQueryClient } from '@tanstack/react-query-persist-client';
+import { persistQueryClient, type PersistedClient } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
+import { resetCompletionStore } from '~/lib/completion/client-store';
 
 const PERSIST_KEY = 'REACT_QUERY_OFFLINE_CACHE';
 // 端末に残したデータが誰のものか
@@ -26,7 +27,7 @@ const asyncPersister = createAsyncStoragePersister({
   },
   // idb-keyvalはオブジェクトを直接保存できるため、JSON文字列化のオーバーヘッドをバイパスする
   serialize: (client) => client as unknown as string,
-  deserialize: (cachedString) => cachedString as unknown as any,
+  deserialize: (cachedString) => cachedString as unknown as PersistedClient,
 });
 
 let markRestored: () => void;
@@ -41,15 +42,15 @@ export function persistUserCache(queryClient: QueryClient) {
     queryClient,
     persister: asyncPersister,
     maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-    // 保存済みデータの形を変えたら上げる（v2: 意味に id を追加。id の無い古いデータで
-    // 編集すると学習記録が消えるため、古い保存分は使わない）
-    buster: 'v2',
+    // 保存済みデータの形を変えたら上げる（v3: 一覧を続き読みの形に変えた）
+    buster: 'v3',
   });
   restorePromise.catch(console.error).finally(() => markRestored());
 }
 
 /** ログイン中の人に紐づくデータを、メモリと端末の両方から消す。 */
 export async function clearUserCache(queryClient: QueryClient) {
+  resetCompletionStore(queryClient);
   queryClient.clear();
   // 端末の保存領域が使えない環境では、残るものも無いので続行する
   await del(PERSIST_KEY).catch(() => {});

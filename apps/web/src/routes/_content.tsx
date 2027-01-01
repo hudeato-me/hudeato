@@ -1,7 +1,7 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useState } from 'react'
-import { AnimatedOutlet } from '~/components/AnimatedOutlet'
+import { LimitDialogProvider } from '~/components/billing/limit-dialog'
 import { ConnectionErrorScreen } from '~/components/ConnectionErrorScreen'
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
 import { AppSkeleton } from '~/components/shell/AppSkeleton'
@@ -14,22 +14,28 @@ import { WordSetDialogs, type WordSetDialog } from '~/components/shell/WordSetDi
 import { WordSetList, type WordSetListProps } from '~/components/shell/WordSetList'
 import { Button } from '~/components/ui/Button'
 import { ErrorState } from '~/components/ui/ErrorState'
+import { FlightLayer } from '~/components/motion/flight'
+import { WordPanelHost } from '~/components/word/WordPanelHost'
 import { Sheet } from '~/components/ui/Sheet'
 import { useHotkeys } from '~/hooks/use-hotkeys'
 import { useIsDesktop } from '~/hooks/use-media-query'
+import { usePendingCompletion } from '~/hooks/use-pending-completion'
+import { parseWordSearch } from '~/hooks/use-word-detail'
 import { useOwnedCache } from '~/hooks/use-owned-cache'
 import { useSelectedWordSet } from '~/hooks/use-selected-word-set'
 import { useWordSets } from '~/hooks/use-words'
 import { cn } from '~/lib/cn'
 import { ContentContext } from '~/lib/content-context'
 import { loginSearchFor } from '~/lib/login-redirect'
-import { fetchSession, SessionUnavailableError } from '~/lib/session'
+import { getSession, SessionUnavailableError } from '~/lib/session'
 
 export const Route = createFileRoute('/_content')({
     ssr: false,
+    validateSearch: parseWordSearch,
     beforeLoad: async ({ location }) => {
         // 未ログインのときだけログインページへ移す。確認に失敗したときは errorComponent に任せる
-        const session = await fetchSession()
+        // ログイン中と分かっていれば通信を待たない（画面の移動を遅らせない）
+        const session = await getSession()
         if (!session) {
             throw redirect({ to: '/login', search: loginSearchFor(location.href) })
         }
@@ -58,6 +64,7 @@ function ContentLayout() {
     const [selectedWordSetId, selectWordSet] = useSelectedWordSet(wordSets)
     const selectedWordSet = wordSets.find((set) => set.id === selectedWordSetId)
     const isSetsUnavailable = wordSetsQuery.isError && !wordSetsQuery.data
+    usePendingCompletion(selectedWordSetId)
     // 没入モード（クイズ出題中）。ONの間はサイドバー・ヘッダー・下部ナビを退場させる。
     const [immersive, setImmersive] = useState(false)
     const [setsDialog, setSetsDialog] = useState<WordSetDialog | null>(null)
@@ -93,6 +100,7 @@ function ContentLayout() {
                 setImmersive,
             }}
         >
+            <LimitDialogProvider>
             <CaptureProvider wordSetId={selectedWordSetId} onMissingSet={openCreateSet}>
                 <ShellHotkeys enabled={!immersive} onOpenSearch={openSearch} />
                 <a
@@ -151,7 +159,7 @@ function ContentLayout() {
                                     className="pt-24"
                                 />
                             ) : (
-                                <AnimatedOutlet />
+                                <Outlet />
                             )}
                         </main>
                     </div>
@@ -195,7 +203,10 @@ function ContentLayout() {
                     onClose={() => setSetsDialog(null)}
                     onCreated={selectWordSet}
                 />
+                <WordPanelHost />
+                <FlightLayer />
             </CaptureProvider>
+            </LimitDialogProvider>
         </ContentContext.Provider>
     )
 }

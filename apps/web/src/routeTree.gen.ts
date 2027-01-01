@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ContentRouteImport } from './routes/_content'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DevMotionRouteImport } from './routes/dev.motion'
 import { Route as ContentStudyRouteImport } from './routes/_content/study'
 import { Route as ContentSettingsRouteImport } from './routes/_content/settings'
 import { Route as ContentQuizRouteImport } from './routes/_content/quiz'
@@ -32,6 +33,11 @@ const ContentRoute = ContentRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevMotionRoute = DevMotionRouteImport.update({
+  id: '/dev/motion',
+  path: '/dev/motion',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContentStudyRoute = ContentStudyRouteImport.update({
@@ -80,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/quiz': typeof ContentQuizRoute
   '/settings': typeof ContentSettingsRoute
   '/study': typeof ContentStudyRoute
+  '/dev/motion': typeof DevMotionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/quiz': typeof ContentQuizRoute
   '/settings': typeof ContentSettingsRoute
   '/study': typeof ContentStudyRoute
+  '/dev/motion': typeof DevMotionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/_content/quiz': typeof ContentQuizRoute
   '/_content/settings': typeof ContentSettingsRoute
   '/_content/study': typeof ContentStudyRoute
+  '/dev/motion': typeof DevMotionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -117,6 +126,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/settings'
     | '/study'
+    | '/dev/motion'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/settings'
     | '/study'
+    | '/dev/motion'
   id:
     | '__root__'
     | '/'
@@ -140,12 +151,14 @@ export interface FileRouteTypes {
     | '/_content/quiz'
     | '/_content/settings'
     | '/_content/study'
+    | '/dev/motion'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ContentRoute: typeof ContentRouteWithChildren
   LoginRoute: typeof LoginRoute
+  DevMotionRoute: typeof DevMotionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -169,6 +182,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/motion': {
+      id: '/dev/motion'
+      path: '/dev/motion'
+      fullPath: '/dev/motion'
+      preLoaderRoute: typeof DevMotionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_content/study': {
@@ -250,6 +270,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ContentRoute: ContentRouteWithChildren,
   LoginRoute: LoginRoute,
+  DevMotionRoute: DevMotionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

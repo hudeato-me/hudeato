@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { LuBookOpen, LuLayers, LuPlus, LuSearch, LuSearchX, LuSparkles } from 'react-icons/lu'
 import { useCapture } from '~/components/shell/capture-context'
 import { PageContainer, PageHeader } from '~/components/shell/Page'
@@ -7,10 +7,12 @@ import { Button } from '~/components/ui/Button'
 import { EmptyState } from '~/components/ui/EmptyState'
 import { ErrorState } from '~/components/ui/ErrorState'
 import { HapticButton } from '~/components/ui/haptic'
+import { LoadMore } from '~/components/ui/LoadMore'
 import { SegmentedControl } from '~/components/ui/SegmentedControl'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
 import { TextField } from '~/components/ui/TextField'
-import { useWords, useCompleteWord } from '~/hooks/use-words'
+import { useDebouncedValue } from '~/hooks/use-debounced-value'
+import { useCompleteWord, useWords, wordRenderKey } from '~/hooks/use-words'
 import { useContentContext } from '~/lib/content-context'
 import { haptic } from '~/lib/haptic'
 import type { Word } from '~/types'
@@ -27,42 +29,25 @@ function WordsPage() {
     const { selectedWordSetId, wordSets, isWordSetsLoading, openCreateSet } = useContentContext()
     const { openCapture, openWord } = useCapture()
 
-    const {
-        data: words,
-        isError,
-        isFetching,
-        refetch,
-    } = useWords(selectedWordSetId ?? '', !!selectedWordSetId)
-    // AI補完失敗時の再試行（空欄のみ補完）。送信中は再試行ボタンを無効化して連打を防ぐ
-    const { mutate: retryCompletion, isPending: isRetryPending } = useCompleteWord(selectedWordSetId ?? '')
-
     const [searchQuery, setSearchQuery] = useState('')
     const [filterType, setFilterType] = useState<FilterType>('all')
+    // 絞り込みと検索はサーバーで行い、必要な分だけ読む
+    const query = useDebouncedValue(searchQuery.trim())
 
-    // filteredWordsはドロワーが開いても再計算されない
-    const filteredWords = useMemo(() => {
-        // 検索クエリを小文字に変換
-        const normalizedQuery = searchQuery ? searchQuery.toLowerCase() : ''
-        return (words ?? []).filter((word: Word) => {
-            // allだったらそのまま
-            // masterdだったら未習得の単語を除外
-            if (filterType === 'mastered' && !word.isMastered) return false
-            // unmasterdだったら習得済みの単語を除外
-            if (filterType === 'unmastered' && word.isMastered) return false
-
-            // 検索欄に文字が入っていたら
-            if (normalizedQuery) {
-                // 単語、意味、複数の意味を小文字に変換
-                const searchTarget = `${word.text} ${word.meanings?.map((m) => m.meaning).join(' ') ?? ''}`.toLowerCase()
-                // 検索欄の文字が含まれていなかったら除外
-                if (!searchTarget.includes(normalizedQuery)) {
-                    return false
-                }
-            }
-
-            return true
-        })
-    }, [words, searchQuery, filterType])
+    const {
+        words,
+        isError,
+        isFetching,
+        isPlaceholderData,
+        refetch,
+        fetchNextPage,
+        hasNextPage,
+        isFetchingNextPage,
+        isFetchNextPageError,
+    } = useWords(selectedWordSetId ?? '', { filter: filterType, q: query })
+    // AI補完失敗時の再試行（空欄のみ補完）。送信中は再試行ボタンを無効化して連打を防ぐ
+    const { mutate: retryCompletion, isPending: isRetryPending } = useCompleteWord(selectedWordSetId ?? '')
+    const isFiltered = !!query || filterType !== 'all'
 
     const renderWords = () => {
         if (!isWordSetsLoading && wordSets.length === 0) {
@@ -93,7 +78,7 @@ function WordsPage() {
                 </SkeletonRegion>
             )
         }
-        if (words.length === 0) {
+        if (words.length === 0 && !isFiltered && !isPlaceholderData) {
             return (
                 <EmptyState
                     icon={<LuBookOpen />}
@@ -107,8 +92,7 @@ function WordsPage() {
                 />
             )
         }
-        if (filteredWords.length === 0) {
-            const query = searchQuery.trim()
+        if (words.length === 0) {
             return (
                 <EmptyState
                     icon={<LuSearchX />}
@@ -136,8 +120,9 @@ function WordsPage() {
         }
 
         return (
+            <>
             <ul className="grid gap-2.5 lg:grid-cols-2">
-                {filteredWords.map((word: Word) => {
+                {words.map((word: Word) => {
                     const mainMeaning = word.meanings?.[0]?.meaning || '意味未登録'
                     const partOfSpeech = word.meanings?.[0]?.partOfSpeech
                     const isCompleting = word.completionStatus === 'pending'
@@ -146,7 +131,7 @@ function WordsPage() {
                     return (
                         // カード遷移と再試行は兄弟のネイティブボタンにする
                         // （インタラクティブ要素の入れ子はフォーカス/操作が曖昧になるため）
-                        <li key={word.id} className="relative min-w-0">
+                        <li key={wordRenderKey(word.id)} className="relative min-w-0">
                             <HapticButton
                                 onClick={() => {
                                     haptic('medium')
@@ -204,6 +189,13 @@ function WordsPage() {
                     )
                 })}
             </ul>
+            <LoadMore
+                hasMore={hasNextPage}
+                isLoading={isFetchingNextPage}
+                isError={isFetchNextPageError}
+                onLoadMore={() => void fetchNextPage()}
+            />
+            </>
         )
     }
 

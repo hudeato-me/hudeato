@@ -6,10 +6,19 @@ import { AppState, Platform } from 'react-native'
 import { errorStatus } from './api-client'
 
 // 端末に残すキーは、すべて持ち主の userId を含める（別の人のデータを読まない）
-const USER_KEY_PREFIXES = ['hudeato:query-cache:', 'hudeato:selected-set:'] as const
+const USER_KEY_PREFIXES = [
+  'hudeato:query-cache:',
+  'hudeato:selected-set:',
+  'hudeato:study-outbox:',
+  'hudeato:unsent-words:',
+  'hudeato:capture-draft:',
+] as const
 
 export const queryCacheKey = (userId: string) => `${USER_KEY_PREFIXES[0]}${userId}`
 export const selectedSetKey = (userId: string) => `${USER_KEY_PREFIXES[1]}${userId}`
+export const studyOutboxKey = (userId: string) => `${USER_KEY_PREFIXES[2]}${userId}`
+export const unsentWordsKey = (userId: string) => `${USER_KEY_PREFIXES[3]}${userId}`
+export const captureDraftKey = (userId: string) => `${USER_KEY_PREFIXES[4]}${userId}`
 
 const DAY_MS = 1000 * 60 * 60 * 24
 export const CACHE_MAX_AGE_MS = DAY_MS * 7

@@ -17,12 +17,18 @@ import { radius } from '~/theme'
 export function DraftLines({
   widths = ['82%'],
   lineHeight = 24,
+  quiet = false,
 }: {
   widths?: readonly `${number}%`[]
   lineHeight?: number
+  /** 同じ画面に何本も引くときは、読み上げを1か所にする */
+  quiet?: boolean
 }) {
   return (
-    <View accessibilityLabel="AI が意味を書いています" accessible>
+    <View
+      accessibilityLabel={quiet ? undefined : 'AI が意味を書いています'}
+      accessible={!quiet}
+    >
       {widths.map((width, index) => (
         <View key={index} style={[styles.line, { height: lineHeight }]}>
           <Line width={width} delay={index * 120} />

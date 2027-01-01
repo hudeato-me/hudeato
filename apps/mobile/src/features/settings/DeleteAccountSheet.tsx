@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { StyleSheet } from 'react-native'
+import { useLocalWork } from '~/features/settings/local-work'
 import { authClient } from '~/lib/auth-client'
 import { authErrorMessage } from '~/lib/auth-errors'
 import { haptics } from '~/lib/haptics'
@@ -27,6 +28,7 @@ export function DeleteAccountSheet({
 }) {
   const queryClient = useQueryClient()
   const { signOut } = useSession()
+  const localWork = useLocalWork()
   const [password, setPassword] = useState('')
   const [fieldError, setFieldError] = useState('')
   const [formError, setFormError] = useState('')
@@ -70,6 +72,7 @@ export function DeleteAccountSheet({
         return
       }
       // この端末の控えと Cookie を消すと、認証の入口がログイン画面へ移す
+      localWork.stop()
       queryClient.clear()
       await removeUserData()
       await signOut()

@@ -1,4 +1,5 @@
 // 続けた日の記録。1日を1つの墨の点にして、多く集めた日ほど濃くする。
+// 集めていない日は、ごく小さく薄い点にして、集めた日と見分けられるようにする。
 import { memo, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Svg, { Circle, G } from 'react-native-svg'
@@ -9,7 +10,8 @@ import { dayKey } from './streak'
 const WEEKS = 10
 const LABEL_WIDTH = 20
 const MAX_CELL = 30
-const OPACITY = [0.07, 0.24, 0.42, 0.62, 0.84]
+const OPACITY = [0.18, 0.36, 0.52, 0.7, 0.9]
+const EMPTY_RADIUS = 0.07
 
 // 筆で打った点のように、位置と大きさを少しだけ揺らす（日ごとに固定）
 const jitter = (seed: number) => {
@@ -101,7 +103,8 @@ export const Footprints = memo(function Footprints({
               {days.map((day) => {
                 const x = Math.floor(day.index / 7) * cell + cell / 2
                 const y = (day.index % 7) * cell + cell / 2
-                const radius = cell * (0.26 + jitter(day.index + 3) * 0.08)
+                const radius =
+                  cell * (day.level ? 0.26 + jitter(day.index + 3) * 0.08 : EMPTY_RADIUS)
                 const dx = (jitter(day.index * 5 + 1) - 0.5) * cell * 0.08
                 const dy = (jitter(day.index * 7 + 2) - 0.5) * cell * 0.08
                 return (

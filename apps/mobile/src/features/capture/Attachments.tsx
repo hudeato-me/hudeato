@@ -2,7 +2,13 @@
 import { Image } from 'expo-image'
 import { useEffect, useRef, useState } from 'react'
 import { Linking, Platform, StyleSheet, TextInput, View, type TextStyle } from 'react-native'
-import { discardPhoto, pickPhoto, uploadPhoto, type PickSource } from '~/features/words/photo'
+import {
+  discardPhoto,
+  pickPhoto,
+  uploadPhoto,
+  type Picked,
+  type PickSource,
+} from '~/features/words/photo'
 import { findPlace } from '~/features/words/place'
 import { haptics } from '~/lib/haptics'
 import { colors, radius, space, TOUCH_TARGET } from '~/theme'
@@ -10,8 +16,7 @@ import { Icon, type IconName } from '~/ui/Icon'
 import { PressableScale } from '~/ui/PressableScale'
 import { Text } from '~/ui/Text'
 
-export type PhotoDraft = {
-  uri: string
+export type PhotoDraft = Picked & {
   upload: Promise<string>
   failed?: boolean
 }
@@ -47,9 +52,9 @@ export function Attachments({ photo, onPhotoChange, place, onPlaceChange }: Atta
     placeRef.current = place
   }, [place])
 
-  const attach = (uri: string, upload: Promise<string>) => {
-    upload.catch(() => onPhotoChange({ uri, upload, failed: true }))
-    onPhotoChange({ uri, upload })
+  const attach = (picked: Picked, upload: Promise<string>) => {
+    upload.catch(() => onPhotoChange({ ...picked, upload, failed: true }))
+    onPhotoChange({ ...picked, upload })
   }
 
   const pick = async (source: PickSource) => {
@@ -60,7 +65,7 @@ export function Attachments({ photo, onPhotoChange, place, onPlaceChange }: Atta
     if (!picked) return
     haptics.selection()
     releasePhoto(photo)
-    attach(picked.uri, uploadPhoto(picked))
+    attach(picked, uploadPhoto(picked))
   }
 
   const locate = async () => {

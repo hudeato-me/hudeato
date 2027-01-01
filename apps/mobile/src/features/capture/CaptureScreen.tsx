@@ -36,6 +36,7 @@ import {
 } from '~/features/words/capture-store'
 import { anchorKey, measureRect, tabAnchorKey, type Rect } from '~/features/words/landing'
 import { OfflineNotice } from '~/features/words/OfflineNotice'
+import { SourceView } from '~/features/words/SourceView'
 import { useWordsStores } from '~/features/words/WordsProvider'
 import { client, parseResponse } from '~/lib/api-client'
 import { haptics } from '~/lib/haptics'
@@ -83,15 +84,13 @@ export function CaptureScreen() {
   const setId = selectedSet?.id
   const isWide = window.width >= WIDE_BREAKPOINT
 
-  const restored = params.text ? null : captureDraft.current
+  const restored = params.text ? null : captureDraft.get()
   const [text, setText] = useState(params.text ?? restored?.text ?? '')
   const [source, setSource] = useState(() => sourceFromParams(params) ?? restored?.source ?? null)
   const [photo, setPhoto] = useState<PhotoDraft | null>(null)
   const [place, setPlace] = useState<PlaceDraft>({ status: 'idle' })
   // この画面で集めた言葉（新しい順）。前に保存できなかったものも引き続き見せる
-  const [keys, setKeys] = useState<string[]>(() =>
-    [...captures.get().values()].filter((item) => item.phase === 'failed').map((item) => item.key),
-  )
+  const [keys, setKeys] = useState<string[]>([])
   const [airborne, setAirborne] = useState<string | null>(null)
   // 飛び立つ直前の言葉。入力欄を空にしてから飛び立つまで、同じ場所に残して瞬きを防ぐ
   const [departing, setDeparting] = useState<string | null>(null)
@@ -115,6 +114,12 @@ export function CaptureScreen() {
   const isTooLong = word.length > WORD_TEXT_MAX_LENGTH
   const lookup = useLookup(setId, isTooLong ? '' : word)
   const sessionCaptures = useStore(captures, (state) => state)
+  // 送れなかった言葉は、開き直しても（アプリを開き直しても）ここに並べる
+  const missing = [...sessionCaptures.values()]
+    .filter((item) => item.phase === 'failed' && !keys.includes(item.key))
+    .map((item) => item.key)
+  if (missing.length > 0) setKeys([...keys, ...missing])
+  const shownKeys = keys.filter((key) => sessionCaptures.has(key))
   const collectedHere = [...sessionCaptures.values()].find(
     (item) =>
       item.setId === setId && item.wordId && normalizeWord(item.text) === normalizeWord(word),
@@ -128,19 +133,26 @@ export function CaptureScreen() {
   const slipRefs = useRef(new Map<string, View>())
   const departureRef = useRef<{ key: string; from: Rect } | null>(null)
 
-  // 閉じずに書いた分は、次に開いたときに残しておく
-  const draftRef = useRef({ text, source, photo })
+  // 書きかけは打つたびに残す（閉じても、アプリが終わっても、次に開くとそのまま）
+  const isTouched = useRef(!!params.text)
   useEffect(() => {
-    draftRef.current = { text, source, photo }
-  }, [text, source, photo])
-  useEffect(
-    () => () => {
-      const draft = draftRef.current
-      captureDraft.current = draft.text.trim() ? { text: draft.text, source: draft.source } : null
-      releasePhoto(draft.photo)
-    },
-    [captureDraft],
-  )
+    if (text || source) isTouched.current = true
+    if (isTouched.current) captureDraft.set({ text, source })
+  }, [captureDraft, text, source])
+  // 起動してすぐ開いたときは、端末から読めてから戻す
+  useEffect(() => {
+    void captureDraft.ready.then(() => {
+      const draft = captureDraft.get()
+      if (!draft || isTouched.current) return
+      setText(draft.text)
+      setSource(draft.source)
+    })
+  }, [captureDraft])
+  const photoRef = useRef(photo)
+  useEffect(() => {
+    photoRef.current = photo
+  }, [photo])
+  useEffect(() => () => releasePhoto(photoRef.current), [])
 
   // ---- 出入り ----
   const progress = useSharedValue(0)
@@ -284,7 +296,12 @@ export function CaptureScreen() {
       text: word,
       source,
       locationLabel: placeName(place),
-      photo: photo && !photo.failed ? photo.upload : null,
+      photo: photo
+        ? {
+            source: { uri: photo.uri, width: photo.width, height: photo.height },
+            upload: photo.upload,
+          }
+        : null,
     })
     if (from) {
       departureRef.current = { key, from: { ...from, height: INPUT_LINE } }
@@ -293,7 +310,7 @@ export function CaptureScreen() {
     }
     setKeys((current) => [key, ...current.filter((item) => item !== key)])
     // 写真は1語だけのもの。場所は同じ場所で続けて集めることが多いので残す
-    draftRef.current = { text: '', source: null, photo: null }
+    photoRef.current = null
     setText('')
     setSource(null)
     setPhoto(null)
@@ -407,7 +424,7 @@ export function CaptureScreen() {
         >
           <View style={styles.header}>
             <View style={styles.headerSide}>
-              {keys.length > 0 ? (
+              {shownKeys.length > 0 ? (
                 <Button
                   label="完了"
                   variant="ghost"
@@ -453,7 +470,7 @@ export function CaptureScreen() {
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
           >
-            <OfflineNotice message="オフラインです。つながると集められます" />
+            <OfflineNotice message="オフラインです。つながったら保存します" />
             <View style={styles.inputArea}>
               <View ref={inputBoxRef} collapsable={false}>
                 <TextInput
@@ -483,7 +500,7 @@ export function CaptureScreen() {
                       ? (event) => setInputHeight(event.nativeEvent.contentSize.height)
                       : undefined
                   }
-                  placeholder="言葉を書く"
+                  placeholder="気になった言葉"
                   // 書いた言葉が飛び立つまで、同じ場所に案内の文字を出さない
                   placeholderTextColor={airborne ? 'transparent' : colors.inkFaint}
                   accessibilityLabel="集める言葉"
@@ -543,9 +560,7 @@ export function CaptureScreen() {
                     <Text variant="caption" tone="muted">
                       出会った場面
                     </Text>
-                    <Text variant="caption" tone="soft" numberOfLines={4} selectable>
-                      {source}
-                    </Text>
+                    <SourceView value={source} variant="caption" linked={false} />
                   </View>
                   <IconButton
                     label="出会った場面を付けない"
@@ -573,7 +588,7 @@ export function CaptureScreen() {
             )}
 
             <View style={styles.slips}>
-              {keys.map((key, index) => (
+              {shownKeys.map((key, index) => (
                 <CaptureSlip
                   key={key}
                   ref={(view) => {
@@ -588,7 +603,9 @@ export function CaptureScreen() {
                 />
               ))}
             </View>
-            <PendingAnnouncement capture={keys[0] ? sessionCaptures.get(keys[0]) : undefined} />
+            <PendingAnnouncement
+              capture={shownKeys[0] ? sessionCaptures.get(shownKeys[0]) : undefined}
+            />
           </ScrollView>
 
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space(3)) }]}>
@@ -656,6 +673,8 @@ function watchAfterClose(captures: CaptureStore, key: string, toast: ReturnType<
     unsubscribe()
     if (capture.phase === 'duplicate') {
       toast.show({ message: `「${capture.text}」はもう集めています` })
+    } else if (capture.phase === 'failed' && capture.isWaiting) {
+      toast.show({ message: `「${capture.text}」は、つながったら保存します` })
     } else if (capture.phase === 'failed') {
       toast.show({
         tone: 'danger',

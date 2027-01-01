@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { Text } from 'react-native'
+import type { Text } from 'react-native'
+import { InkText } from '../InkText'
 import type { SelectableTextProps } from './SelectableText'
 
-export function SelectableText({ children, onSelect, style }: SelectableTextProps) {
+export function SelectableText({ children, writing, onSelect, style }: SelectableTextProps) {
   const ref = useRef<Text>(null)
   const selected = useRef<string | null>(null)
 
@@ -27,8 +28,14 @@ export function SelectableText({ children, onSelect, style }: SelectableTextProp
   }, [onSelect])
 
   return (
-    <Text ref={ref} selectable style={style}>
-      {children}
-    </Text>
+    <InkText
+      ref={ref}
+      text={children}
+      writing={writing}
+      selectable
+      variant="label"
+      tone="soft"
+      style={style}
+    />
   )
 }

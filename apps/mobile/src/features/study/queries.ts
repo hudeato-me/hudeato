@@ -17,3 +17,14 @@ export function useWordTexts(setId: string | undefined) {
     enabled: !!setId,
   })
 }
+
+// 今日の復習の数。ホームと学習で同じ値を出すために、どちらもここから読む
+export function useStudySummary(setId: string | undefined) {
+  return useQuery({
+    ...FAIL_FAST,
+    queryKey: ['words', setId ?? '', 'study-summary'],
+    queryFn: () =>
+      parseResponse(client.api.v1.study[':setId'].summary.$get({ param: { setId: setId! } })),
+    enabled: !!setId,
+  })
+}

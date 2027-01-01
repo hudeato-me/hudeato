@@ -1,3 +1,4 @@
+import type { StudyScope } from '@hudeato/schema'
 import { StyleSheet, View } from 'react-native'
 import { usePreferences } from '~/lib/preferences'
 import { space } from '~/theme'
@@ -17,9 +18,14 @@ const DIRECTIONS = [
 
 export function CardsOptionsSheet({
   visible,
+  scope,
+  onChooseScope,
   onClose,
 }: {
   visible: boolean
+  /** いまめくっている範囲 */
+  scope: StudyScope
+  onChooseScope: () => void
   onClose: () => void
 }) {
   const { preferences, updatePreferences } = usePreferences()
@@ -34,8 +40,11 @@ export function CardsOptionsSheet({
         <SegmentedControl
           label="めくる範囲。変えると最初から"
           options={SCOPES}
-          value={cards.scope}
-          onChange={(scope) => updatePreferences({ cards: { ...cards, scope } })}
+          value={scope}
+          onChange={(next) => {
+            onChooseScope()
+            updatePreferences({ cards: { ...cards, scope: next } })
+          }}
         />
       </View>
       <View style={styles.field}>

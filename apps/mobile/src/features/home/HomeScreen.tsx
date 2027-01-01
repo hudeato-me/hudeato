@@ -1,10 +1,13 @@
 import { router } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
 import { RefreshControl, StyleSheet, View } from 'react-native'
+import { useStudySummary } from '~/features/study/queries'
+import { TodayCard } from '~/features/study/TodayCard'
 import { WordSetGate } from '~/features/word-sets/WordSetGate'
 import { useWordSets } from '~/features/word-sets/WordSetProvider'
 import { WordSetSwitcher } from '~/features/word-sets/WordSetSwitcher'
 import { OfflineNotice } from '~/features/words/OfflineNotice'
+import { UnsentNotice } from '~/features/words/UnsentNotice'
 import { useDashboard, useWordTexts, type Dashboard } from '~/features/words/queries'
 import { WordRow } from '~/features/words/WordRow'
 import { useHiddenWords } from '~/features/words/WordsProvider'
@@ -17,7 +20,7 @@ import { Skeleton, SkeletonRegion } from '~/ui/Skeleton'
 import { Text } from '~/ui/Text'
 import { Cascade } from './Cascade'
 import { Footprints } from './Footprints'
-import { countStreak } from './streak'
+import { countStreak, dayKey } from './streak'
 
 const RECENT_LIMIT = 5
 
@@ -26,11 +29,12 @@ export function HomeScreen() {
   const setId = selectedSet?.id
   const dashboard = useDashboard(setId)
   const texts = useWordTexts(setId)
+  const summary = useStudySummary(setId)
   const [isRefreshing, setRefreshing] = useState(false)
 
   const refresh = async () => {
     setRefreshing(true)
-    await Promise.all([dashboard.refetch(), texts.refetch()])
+    await Promise.all([dashboard.refetch(), texts.refetch(), summary.refetch()])
     setRefreshing(false)
   }
 
@@ -48,7 +52,8 @@ export function HomeScreen() {
     >
       <WordSetGate>
         <OfflineNotice />
-        <HomeContent dashboard={dashboard} texts={texts} />
+        <UnsentNotice />
+        <HomeContent dashboard={dashboard} texts={texts} summary={summary} />
       </WordSetGate>
     </Screen>
   )
@@ -59,9 +64,11 @@ const openCapture = () => router.push('/capture')
 function HomeContent({
   dashboard,
   texts,
+  summary,
 }: {
   dashboard: ReturnType<typeof useDashboard>
   texts: ReturnType<typeof useWordTexts>
+  summary: ReturnType<typeof useStudySummary>
 }) {
   const { selectedSet } = useWordSets()
   const setId = selectedSet!.id
@@ -76,7 +83,7 @@ function HomeContent({
     [setId],
   )
 
-  if (dashboard.isPending || texts.isPending) return <HomeSkeleton />
+  if (dashboard.isPending || texts.isPending || summary.isPending) return <HomeSkeleton />
   if (!dashboard.data || !words) {
     return (
       <ErrorState
@@ -96,8 +103,8 @@ function HomeContent({
       <>
         <EmptyState
           icon="feather"
-          title={data.totalWords > 0 ? 'このセットに言葉を集める' : '最初の言葉を集める'}
-          description="本や会話で気になった言葉を1つ書くだけ。意味は AI が書き添えます。"
+          title={data.totalWords > 0 ? 'このセットに言葉を集めましょう' : '最初の言葉を集めましょう'}
+          description="気になった言葉を書くだけで、意味と例文は AI が補います。"
           action={<Button label="言葉を集める" icon="plus" onPress={openCapture} />}
           style={styles.paper}
         />
@@ -111,6 +118,14 @@ function HomeContent({
 
   return (
     <>
+      {summary.data && (
+        <TodayCard
+          setName={selectedSet!.name}
+          summary={summary.data}
+          footer={<Streak data={data} dueElsewhere={data.dueWords - summary.data.dueWords} />}
+        />
+      )}
+
       <View style={[styles.paper, styles.cascadeCard]}>
         <Cascade key={setId} setId={setId} words={words} onOpen={open} />
         <Button
@@ -122,20 +137,6 @@ function HomeContent({
           style={styles.browse}
         />
       </View>
-
-      {data.dueWords > 0 && (
-        <View style={[styles.paper, styles.review]}>
-          <View style={styles.reviewText}>
-            <Text variant="label" tone="soft">
-              復習の日が来た言葉
-            </Text>
-            <Text variant="display" tone="accent" style={styles.number}>
-              {data.dueWords}
-            </Text>
-          </View>
-          <Button label="復習する" onPress={() => router.navigate('/study')} />
-        </View>
-      )}
 
       <Record data={data} />
 
@@ -172,6 +173,31 @@ function HomeContent({
         </View>
       </View>
     </>
+  )
+}
+
+/** 続けている日数と、ほかのセットの復習 */
+function Streak({ data, dueElsewhere }: { data: Dashboard; dueElsewhere: number }) {
+  const streak = countStreak(data.activityTimestamps)
+  const today = dayKey(new Date())
+  const collectedToday = data.activityTimestamps.filter(
+    (time) => dayKey(new Date(time)) === today,
+  ).length
+  return (
+    <View>
+      <Text variant="caption" tone="muted">
+        {streak === 0
+          ? '今日の1語から、記録が始まります'
+          : collectedToday > 0
+            ? `${streak}日つづけて集めています。今日は${collectedToday}語`
+            : `${streak}日つづいています。今日も1語集めると${streak + 1}日になります`}
+      </Text>
+      {dueElsewhere > 0 && (
+        <Text variant="caption" tone="muted">
+          ほかのセットにも復習が{dueElsewhere}語あります
+        </Text>
+      )}
+    </View>
   )
 }
 
@@ -214,6 +240,7 @@ function Record({ data }: { data: Dashboard }) {
 function HomeSkeleton() {
   return (
     <SkeletonRegion style={styles.skeleton}>
+      <Skeleton height={262} radius={radius.card} />
       <Skeleton height={236} radius={radius.card} />
       <Skeleton height={328} radius={radius.card} />
       <Skeleton height={230} radius={radius.card} />
@@ -231,15 +258,6 @@ const styles = StyleSheet.create({
   },
   cascadeCard: { paddingHorizontal: space(3), paddingTop: space(5), paddingBottom: space(1) },
   browse: { alignSelf: 'flex-end', marginTop: space(2) },
-  review: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space(3),
-    paddingHorizontal: space(5),
-    paddingVertical: space(4),
-  },
-  reviewText: { flexShrink: 1 },
   number: { fontVariant: ['tabular-nums'] },
   record: { padding: space(4), gap: space(4) },
   stats: { flexDirection: 'row' },

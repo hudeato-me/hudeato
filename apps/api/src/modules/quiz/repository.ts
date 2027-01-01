@@ -22,6 +22,7 @@ import {
 	type ClientReviewKey,
 } from "../study/client-review";
 import {
+	answerableMeaning,
 	recalcMasteredInTx,
 	saveReviewInTx,
 	studyPriority,
@@ -54,7 +55,8 @@ export const findQuizCandidates = async (
 	const conditions = [
 		eq(word.userId, userId),
 		eq(word.wordSetId, wordSetId),
-		ne(wordMeaning.meaning, ""),
+		// 意味が空の行（以前の「意味なし」を含む）は、問題にも選択肢にも使わない
+		answerableMeaning,
 	];
 	if (scope === "unanswered") {
 		conditions.push(eq(wordMeaning.isRemembered, false));

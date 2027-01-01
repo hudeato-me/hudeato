@@ -5,7 +5,7 @@ import {
 	type GeneratedMeaning,
 	type PartialGeneratedMeaning,
 } from "@hudeato/schema";
-import { createDb } from "../../db";
+import { createDb, LEGACY_EMPTY_MEANING } from "../../db";
 import { logError } from "../../lib/log";
 import { createAiQuota, PlanLimitError } from "../billing/limits";
 import type { Bindings } from "../../types";
@@ -57,8 +57,9 @@ export interface WordCompletionMessage {
 	targets?: CompletionTarget[] | null;
 }
 
+// 以前の画面が送っていた「意味なし」も、空欄として扱う
 const isEmpty = (v: string | null | undefined): boolean =>
-	v == null || v.trim() === "";
+	v == null || v.trim() === "" || v.trim() === LEGACY_EMPTY_MEANING;
 
 // 登録リクエストの意味配列に、補完すべき空欄があるか判定する。
 // 意味が0件（全てAI任せ）、またはいずれかの補完対象フィールドが空なら true。

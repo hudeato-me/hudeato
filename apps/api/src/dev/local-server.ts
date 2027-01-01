@@ -8,6 +8,7 @@ import worker from "../index";
 import type { WordCompletionMessage } from "../modules/ai/completion";
 import type { Bindings } from "../types";
 import { createFakeAi } from "./fake-ai";
+import { createConsoleEmail } from "./fake-email";
 import { createMemoryKv } from "./fake-kv";
 import { createLocalQueue } from "./fake-queue";
 import { createDiskR2 } from "./fake-r2";
@@ -45,7 +46,8 @@ const main = async () => {
 	await migrateDatabase(databaseUrl);
 	const redis = await startFakeRedisServer();
 
-	const env: Bindings & { BETTER_AUTH_BASE_URL: string } = {
+	const env: Bindings = {
+		ENVIRONMENT: "development",
 		TURSO_DATABASE_URL: databaseUrl,
 		TURSO_AUTH_TOKEN: "",
 		BETTER_AUTH_BASE_URL: `http://localhost:${port}`,
@@ -65,7 +67,13 @@ const main = async () => {
 		WORD_COMPLETION_QUEUE: createLocalQueue<WordCompletionMessage>({
 			consume: (batch) => worker.queue(batch, env),
 		}),
+		WEB_ORIGIN: webOrigin,
 		DEV_ALLOWED_ORIGINS: webOrigin,
+		EMAIL: createConsoleEmail(),
+		EMAIL_FROM: "noreply@localhost.test",
+		// 手元の OAuth クライアントで Google ログインを試すときだけ渡す
+		GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+		GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
 	};
 
 	serve(

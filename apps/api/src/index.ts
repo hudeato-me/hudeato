@@ -4,6 +4,8 @@ import { createMiddleware } from "hono/factory";
 import { createDb } from "./db";
 import getAuth from "./lib/auth/auth";
 import { forwardRefreshedSessionCookie } from "./lib/auth/forward-refreshed-session-cookie";
+import { originGuard } from "./lib/auth/origin-guard";
+import { isAllowedWebOrigin } from "./lib/auth/origins";
 import { RedisParams } from "./lib/redis/redis";
 import { handleWordCompletionQueue } from "./modules/ai/completion";
 import { handlePolarWebhook } from "./polar";
@@ -17,18 +19,11 @@ import study from "./routes/study";
 import quiz from "./routes/quiz";
 import cards from "./routes/cards";
 import tts from "./routes/tts";
+import authConfig from "./routes/auth-config";
+import onboarding from "./routes/onboarding";
 import { rateLimiter } from "./utils/rate-limiter";
 
 const app = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>();
-
-// .dev.vars の DEV_ALLOWED_ORIGINS（カンマ区切り）に含まれるオリジンかを判定する。
-// 実機（スマホ・別マシン）からの動作確認で使い、値はリポジトリに含めない。
-export const isAllowedByEnv = (origin: string, allowList?: string) =>
-	(allowList ?? "")
-		.split(",")
-		.map((entry) => entry.trim())
-		.filter(Boolean)
-		.includes(origin);
 
 // ログインしているか検証し、その後の処理で使う DB やユーザー情報をまとめて次に渡す
 const protectedMiddleware = createMiddleware<{
@@ -63,21 +58,8 @@ const protectedMiddleware = createMiddleware<{
 app.use(
 	"*",
 	cors({
-		origin: (origin, c) => {
-			if (
-				!origin ||
-				origin.startsWith("http://localhost:") ||
-				origin.startsWith("http://192.168.")
-			) {
-				return origin;
-			}
-			// 追加の許可オリジンは .dev.vars（DEV_ALLOWED_ORIGINS, カンマ区切り）で渡す。
-			// 実機確認用のホストをコードに直書きしないため。
-			if (isAllowedByEnv(origin, c.env.DEV_ALLOWED_ORIGINS)) {
-				return origin;
-			}
-			return "http://localhost:3000";
-		},
+		// 公開環境では設定したオリジンだけ。許可しない相手にはヘッダーを返さない。
+		origin: (origin, c) => (isAllowedWebOrigin(origin, c.env) ? origin : null),
 		allowHeaders: ["Content-Type", "Authorization"],
 		allowMethods: ["POST", "GET", "OPTIONS", "PUT", "DELETE", "PATCH"],
 		exposeHeaders: ["Content-Length"],
@@ -94,7 +76,9 @@ app.onError((err, c) => {
 app.on(["POST", "GET"], "/api/auth/*", (c) => {
 	try {
 		const auth = getAuth(c);
-		return auth.handler(c.req.raw);
+		// 受け取ったままのリクエストはヘッダーを書き換えられず、モバイル向けの
+		// expo プラグインが Origin を足すところで失敗するので、作り直して渡す。
+		return auth.handler(new Request(c.req.raw));
 	} catch (e) {
 		console.error("Error in auth handler:", e);
 		throw e;
@@ -105,6 +89,8 @@ app.post("/api/webhooks/polar", handlePolarWebhook);
 
 
 const api = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
+	// 他のサイトからの書き込みは、セッションを調べる前に断る
+	.use("*", originGuard)
 	.use("*", protectedMiddleware)
 	.use("*", rateLimiter)
 	.route("/v1/presets", presets)
@@ -115,11 +101,13 @@ const api = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 	.route("/v1/cards", cards)
 	.route("/v1/tts", tts)
 	.route("/v1/upload", upload)
+	.route("/v1/onboarding", onboarding)
 	.route("/dashboard", dashboard);
 
 // .route() の戻り値をチェーンして型を伝搬させる（Hono RPC に必要）
+// auth-config はログイン前に読むので、認証のかかる api より先に置く
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-const routes = app.route("/api", api);
+const routes = app.route("/api/auth-config", authConfig).route("/api", api);
 
 app.get("/", (c) => {
 	return c.text("Hello Hono on Cloudflare Workers!");

@@ -1,18 +1,20 @@
 import { Context } from "hono";
-import { betterAuthConfig } from "./better-auth-config";
+import { createDb } from "../../db";
+import type { Bindings } from "../../types/bindings";
+import { upstashSecondaryStorage } from "../redis/auth-storage";
+import { createAuth } from "./better-auth-config";
 
 const getAuth = (c: Context) => {
-	return betterAuthConfig(
-		{
-			tursoDatabaseUrl: c.env.TURSO_DATABASE_URL,
-			tursoAuthToken: c.env.TURSO_AUTH_TOKEN,
-			betterAuthBaseUrl: c.env.BETTER_AUTH_BASE_URL,
-			betterAuthSecret: c.env.BETTER_AUTH_SECRET,
-			upstashRedisRestUrl: c.env.UPSTASH_REDIS_REST_URL,
-			upstashRedisRestToken: c.env.UPSTASH_REDIS_REST_TOKEN,
-			devAllowedOrigins: c.env.DEV_ALLOWED_ORIGINS,
-		}
-	)
+	const env = c.env as Bindings;
+	return createAuth({
+		env,
+		db: createDb(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN),
+		secondaryStorage: upstashSecondaryStorage({
+			upstashRedisRestUrl: env.UPSTASH_REDIS_REST_URL,
+			upstashRedisRestToken: env.UPSTASH_REDIS_REST_TOKEN,
+		}),
+		waitUntil: (task) => c.executionCtx.waitUntil(task),
+	});
 };
 
 export default getAuth;

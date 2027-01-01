@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { waitForSessionCacheToExpire } from "./session-cache";
 import { account as accountTable, user as userTable } from "../db/auth-schema";
 import {
 	createTestApp,
@@ -31,6 +32,10 @@ beforeAll(async () => {
 
 afterAll(() => {
 	ctx.cleanup();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
 });
 
 // ---------------------------------------------------------------------------
@@ -286,6 +291,7 @@ describe("Story 5: E2Eフルフロー", () => {
 		expect(signOutRes.status).toBe(200);
 
 		// Step 6: サインアウト後は保護リソースにアクセスできない
+		waitForSessionCacheToExpire();
 		const afterSignOutRes = await requestWithSession(
 			app,
 			"/api/protected",
@@ -404,6 +410,7 @@ describe("Story 6: データ層直接検証", () => {
 
 		// 最重要: サインアウト後にそのCookieでセッションが取得できないことを
 		// データ層レベルで確認（APIからも確認）
+		waitForSessionCacheToExpire();
 		const sessionRes = await requestWithSession(
 			app,
 			"/api/auth/get-session",

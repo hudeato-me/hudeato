@@ -4,8 +4,14 @@ compatibility_date = "2024-04-01"
 compatibility_flags = ["nodejs_compat"]
 account_id = "bc9cb60e2eb972c1aa1fbe7c33891028"
 
+# 本番は ENVIRONMENT = "production" にして、開発用のオリジンの許可を切る
 [vars]
 ENVIRONMENT = "development"
+
+# パスワード再設定メール。Cloudflare Email Service に送信ドメインを登録してから有効にし、
+# 変数 EMAIL_FROM にそのドメインの差出人アドレスを設定する。
+# [[send_email]]
+# name = "EMAIL"
 
 [[r2_buckets]]
 binding = "IMAGES_BUCKET"

@@ -2,6 +2,15 @@ TURSO_DATABASE_URL="libsql://hudeato-dev-hudeato-me.aws-ap-northeast-1.turso.io"
 TURSO_AUTH_TOKEN="hoge"
 BETTER_AUTH_BASE_URL="http://localhost:8787/api/auth"
 BETTER_AUTH_SECRET="random_secret_string"
+# web のオリジン。パスキーを試すときと、再設定メールのリンクから web に戻るときに使う
+WEB_ORIGIN="http://localhost:3000"
+# Google ログイン（両方あるときだけ有効）。承認済みのリダイレクト URI は <BETTER_AUTH_BASE_URL>/callback/google
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
+# 再設定メールの差出人。wrangler.toml の send_email バインディング EMAIL と両方あるときだけ有効
+EMAIL_FROM=""
+# 許可するブラウザ拡張の ID（カンマ区切り）。空なら開発中はすべて通し、公開環境では通さない
+EXTENSION_IDS=""
 UPSTASH_REDIS_REST_URL="http://127.0.0.1:6379"
 UPSTASH_REDIS_REST_TOKEN="eyJVc2VySUQiOiJkZWZhdWx0VXNlciIsIlBhc3N3b3JkIjoiZGVmYXVsdFBhc3N3b3JkIn0="
 GEMINI_API_KEY="your-gemini-api-key"

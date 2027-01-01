@@ -1,64 +1,177 @@
-import { betterAuth } from "better-auth";
+import { expo } from "@better-auth/expo";
+import { passkey } from "@better-auth/passkey";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { openAPI } from "better-auth/plugins";
-import { createDb } from "../../db";
-import { upstashSecondaryStorage } from "../redis/auth-storage";
+import { prepareAccountDeletion } from "../../modules/account/service";
+import type { Bindings } from "../../types/bindings";
+import type { Db } from "../../types/words-route-type";
+import { isDeployed, primaryWebOrigin, trustedAuthOrigins } from "./origins";
+import { buildResetPasswordEmail } from "./reset-password-email";
+import { withSessionDefaults } from "./session-defaults";
 
-export interface BetterAuthConfigType {
-	tursoDatabaseUrl: string;
-	tursoAuthToken: string;
+// API はセッションを署名付き Cookie の写しで確かめ、毎回は保管先を見に行かない。
+// ログアウトやパスワード変更の後も、ほかの端末ではこの秒数だけ有効なままになる。
+export const SESSION_CACHE_MAX_AGE_SECONDS = 60;
 
-	betterAuthBaseUrl: string;
-	// セッションの署名鍵。未指定なら better-auth が環境変数 BETTER_AUTH_SECRET を読む（ローカル開発）。
-	betterAuthSecret?: string;
+const RESET_PASSWORD_TOKEN_MINUTES = 60;
 
-	upstashRedisRestUrl: string;
-	upstashRedisRestToken: string;
-
-	// 追加で信頼するオリジン（カンマ区切り）。実機確認用に .dev.vars で渡す。
-	devAllowedOrigins?: string;
+export interface AuthDependencies {
+	env: Bindings;
+	db: Db;
+	secondaryStorage: NonNullable<BetterAuthOptions["secondaryStorage"]>;
+	// 応答を返したあとも処理を続けさせる。渡さない場合は終わるまで待つ。
+	waitUntil?: (task: Promise<unknown>) => void;
+	// 同じ相手から続けて叩くテストのためだけに止める
+	rateLimit?: boolean;
 }
 
-export const betterAuthConfig = (
-	{
-		tursoDatabaseUrl,
-		tursoAuthToken,
-		betterAuthBaseUrl,
-		betterAuthSecret,
-		upstashRedisRestUrl,
-		upstashRedisRestToken,
-		devAllowedOrigins,
-	}: BetterAuthConfigType
-) => {
-	const db = createDb(tursoDatabaseUrl, tursoAuthToken);
-	return betterAuth({
-		database: drizzleAdapter(db, {
-			provider: "sqlite",
-		}),
-		secondaryStorage: upstashSecondaryStorage({
-			upstashRedisRestUrl,
-			upstashRedisRestToken,
-		}),
+// どのログイン手段が使えるか。設定が揃っていないものは画面にも出さない。
+export const googleCredentials = (env: Bindings) =>
+	env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+		? {
+				clientId: env.GOOGLE_CLIENT_ID,
+				clientSecret: env.GOOGLE_CLIENT_SECRET,
+			}
+		: null;
+
+export const emailSettings = (env: Bindings) =>
+	env.EMAIL && env.EMAIL_FROM
+		? { sender: env.EMAIL, from: env.EMAIL_FROM }
+		: null;
+
+// パスキーは Web が開かれるドメインに結びつく。ローカル開発で WEB_ORIGIN が無いときは、
+// API と同じホスト名を rpID にし、オリジンはブラウザが送ってきた値を使う。
+export const passkeySettings = (env: Bindings) => {
+	const origin = primaryWebOrigin(env);
+	const url = origin ?? env.BETTER_AUTH_BASE_URL;
+	return {
+		rpName: "hudeato",
+		rpID: url ? new URL(url).hostname : undefined,
+		origin,
+	};
+};
+
+export const createAuthOptions = ({
+	env,
+	db,
+	secondaryStorage,
+	waitUntil,
+	rateLimit = true,
+}: AuthDependencies) => {
+	const google = googleCredentials(env);
+	const email = emailSettings(env);
+	const webOrigin = primaryWebOrigin(env);
+
+	return {
+		database: drizzleAdapter(db, { provider: "sqlite" }),
+		secondaryStorage: withSessionDefaults(secondaryStorage),
+		baseURL: env.BETTER_AUTH_BASE_URL,
+		secret: env.BETTER_AUTH_SECRET,
+		trustedOrigins: (request?: Request) => trustedAuthOrigins(env, request),
+		session: {
+			cookieCache: {
+				enabled: true,
+				maxAge: SESSION_CACHE_MAX_AGE_SECONDS,
+			},
+		},
+		user: {
+			additionalFields: {
+				// 案内を終えた時刻は専用の API だけが書く
+				onboardingCompletedAt: {
+					type: "date",
+					required: false,
+					input: false,
+				},
+			},
+			deleteUser: {
+				enabled: true,
+				beforeDelete: async (user: { id: string }) => {
+					await prepareAccountDeletion({ userId: user.id, env, db });
+				},
+			},
+		},
 		emailAndPassword: {
 			enabled: true,
+			revokeSessionsOnPasswordReset: true,
+			resetPasswordTokenExpiresIn: RESET_PASSWORD_TOKEN_MINUTES * 60,
+			...(email && {
+				sendResetPassword: async ({
+					user,
+					url,
+				}: {
+					user: { email: string };
+					url: string;
+				}) => {
+					const sending = email.sender
+						.send(
+							buildResetPasswordEmail({
+								from: email.from,
+								to: user.email,
+								url,
+								expiresInMinutes: RESET_PASSWORD_TOKEN_MINUTES,
+							}),
+						)
+						.catch((error: { code?: string; name?: string }) => {
+							// message には宛先が含まれうるので、種類だけを残す
+							console.error(
+								"再設定メールを送れませんでした",
+								error.code ?? error.name,
+							);
+						});
+					// 登録のあるメールかどうかが応答時間に表れないよう、送信は待たせない
+					if (waitUntil) waitUntil(sending);
+					else await sending;
+				},
+			}),
 		},
-		plugins: [openAPI()],
-		baseURL: betterAuthBaseUrl,
-		secret: betterAuthSecret,
-		trustedOrigins: (request) => {
-			const origin = request?.headers.get("origin")
-			if (!origin) return []
-			// localhost / 127.0.0.1 / RFC1918 private IPs を任意ポートで許可（開発用）
-			const devOriginPattern = /^http:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}):\d+$/
-			if (devOriginPattern.test(origin)) return [origin]
-			// それ以外は .dev.vars の DEV_ALLOWED_ORIGINS（カンマ区切り）で明示的に許可する。
-			// 実機確認用のホストをコードに直書きしないため。
-			const allowed = (devAllowedOrigins ?? "")
-				.split(",")
-				.map((entry) => entry.trim())
-				.filter(Boolean)
-			if (allowed.includes(origin)) return [origin]
-			return []
+		socialProviders: google
+			? { google: { ...google, prompt: "select_account" as const } }
+			: {},
+		account: {
+			// このアプリはメールの持ち主かを確かめずに登録を受けるので、同じメールの Google を
+			// 自動では結びつけない（他人が先に登録しておくと、本人のデータを覗けてしまう）。
+			accountLinking: { disableImplicitLinking: true },
 		},
-	})
-}
+		// Google から戻るときの失敗は、Web のログイン画面に ?error= を付けて見せる
+		onAPIError: webOrigin ? { errorURL: `${webOrigin}/login` } : undefined,
+		rateLimit: {
+			enabled: rateLimit,
+			storage: "secondary-storage",
+			customRules: {
+				// 画面を開くたびに呼ばれるので数えない（数えると保管先への往復が増える）
+				"/get-session": false,
+				"/sign-in/*": { window: 60, max: 10 },
+				"/sign-up/*": { window: 60, max: 5 },
+				"/request-password-reset": { window: 60, max: 3 },
+				"/reset-password": { window: 60, max: 5 },
+				"/passkey/verify-authentication": { window: 60, max: 10 },
+				"/delete-user": { window: 60, max: 5 },
+			},
+		},
+		logger: {
+			// better-auth は付帯情報にメールアドレスを載せるので、本文と例外だけを残す
+			log: (level, message, ...details: unknown[]) => {
+				console[level](
+					`[auth] ${message}`,
+					...details.filter((detail) => detail instanceof Error),
+				);
+			},
+		},
+		advanced: {
+			// 利用者が書き換えられないヘッダーだけを信じる
+			ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+		},
+		plugins: [
+			passkey(passkeySettings(env)),
+			expo(),
+			// API の一覧ページは開発中だけ出す
+			...(isDeployed(env) ? [] : [openAPI()]),
+		],
+	} satisfies BetterAuthOptions;
+};
+
+export const createAuth = (dependencies: AuthDependencies) =>
+	betterAuth(createAuthOptions(dependencies));
+
+export type Auth = ReturnType<typeof createAuth>;

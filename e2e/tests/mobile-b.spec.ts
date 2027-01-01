@@ -118,6 +118,34 @@ test("単語帳は、はらって仕分け、1枚戻せる", async ({ page, requ
 	await expect(page.getByLabel("覚えた 9、まだ 0")).toBeVisible();
 });
 
+test("通信が切れている間の仕分けは、つながると1回ずつ届く", async ({
+	page,
+	request,
+	context,
+}) => {
+	await signedIn(page, request);
+	await page.goto("/cards");
+	await expect(counter(page)).toHaveText("1 / 9");
+
+	const statuses: number[] = [];
+	const reviewIds: string[] = [];
+	page.on("response", (response) => {
+		if (response.request().method() !== "POST" || !/\/swipe$/.test(response.url())) return;
+		statuses.push(response.status());
+		reviewIds.push(response.request().postDataJSON().clientReviewId);
+	});
+
+	await context.setOffline(true);
+	await page.keyboard.press("ArrowRight");
+	await page.keyboard.press("ArrowLeft");
+	await expect(counter(page)).toHaveText("3 / 9");
+	expect(statuses).toHaveLength(0);
+
+	await context.setOffline(false);
+	await expect.poll(() => statuses).toEqual([201, 201]);
+	expect(new Set(reviewIds).size).toBe(2);
+});
+
 test("眺めるはページをめくり、言葉の中身を開ける", async ({ page, request }) => {
 	await signedIn(page, request);
 	await page.goto("/browse");

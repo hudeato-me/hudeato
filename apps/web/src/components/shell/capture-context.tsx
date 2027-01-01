@@ -3,6 +3,7 @@ import { CaptureSheet } from '~/components/capture/CaptureSheet'
 import { useCaptureSession, type FlightOrigin } from '~/components/capture/use-capture-session'
 import { useToast } from '~/components/ui/toast'
 import { useWordDetail } from '~/hooks/use-word-detail'
+import { useRemoveWordNow } from '~/hooks/use-words'
 import { completionStoreFor } from '~/lib/completion/client-store'
 import { EMPTY_DRAFT, type CaptureDraft } from '~/lib/capture/draft'
 import { useQueryClient } from '@tanstack/react-query'
@@ -11,7 +12,12 @@ export interface CaptureApi {
   /** 言葉を集める面を開く。text や source を渡すと入力済みの状態で始める */
   openCapture: (options?: { text?: string; source?: string }) => void
   /** 面を開かずに集めて、知らせる（本文で選んだ言葉など） */
-  collectNow: (word: { text: string; source?: string }, origin: FlightOrigin) => void
+  collectNow: (
+    word: { text: string; source?: string },
+    origin: FlightOrigin,
+    /** undoable なら、知らせから取り消せる（入力欄を通さずに集めたとき） */
+    options?: { undoable?: boolean },
+  ) => void
   /** 集めた言葉の詳細を開く（選択中のセットの言葉） */
   openWord: (wordId: string, options?: { setId?: string }) => void
 }
@@ -52,7 +58,8 @@ export function CaptureProvider({
       setIsOpen(true)
     },
   })
-  const { setDraft, collectWord, forgetFinished } = session
+  const { setDraft, collectWord, forget, forgetFinished } = session
+  const removeWord = useRemoveWordNow(wordSetId ?? '')
 
   const openCapture = useCallback<CaptureApi['openCapture']>(
     (options) => {
@@ -71,7 +78,7 @@ export function CaptureProvider({
   )
 
   const collectNow = useCallback<CaptureApi['collectNow']>(
-    (word, origin) => {
+    (word, origin, options) => {
       if (!wordSetId) {
         onMissingSet()
         return
@@ -79,25 +86,33 @@ export function CaptureProvider({
       const text = word.text.trim()
       const draft = { ...EMPTY_DRAFT, text, source: word.source ?? '' }
       void collectWord(wordSetId, draft, origin).then((result) => {
-        const show = (message: string, wordId: string | null) =>
-          toast.show({
-            id: `collect:${text}`,
-            message,
-            action: wordId
-              ? { label: '見る', onAction: () => openWord(wordId, { setId: wordSetId }) }
-              : undefined,
-          })
+        const show = (
+          message: string,
+          wordId: string | null,
+          action = wordId
+            ? { label: '見る', onAction: () => openWord(wordId, { setId: wordSetId }) }
+            : undefined,
+        ) => toast.show({ id: `collect:${text}`, message, action })
         if (!result) return show(`「${text}」はすでに集めています`, null)
         if ('duplicate' in result) return show(`「${text}」はすでに集めています`, result.duplicate.id)
         void result.handle.saved.then((wordId) => {
-          if (wordId) show(`「${text}」を集めました`, wordId)
+          if (wordId) {
+            const undo = {
+              label: '取り消す',
+              onAction: () => {
+                forget(result.handle.key)
+                removeWord({ id: wordId, text })
+              },
+            }
+            show(`「${text}」を集めました`, wordId, options?.undoable ? undo : undefined)
+          }
           else if (completionStoreFor(queryClient).get(result.handle.key)?.phase === 'rejected') {
             show(`「${text}」を保存できませんでした`, null)
           }
         })
       })
     },
-    [wordSetId, onMissingSet, collectWord, toast, openWord, queryClient],
+    [wordSetId, onMissingSet, collectWord, forget, removeWord, toast, openWord, queryClient],
   )
 
   const close = useCallback(() => {

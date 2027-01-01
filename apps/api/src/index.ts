@@ -92,8 +92,6 @@ app.onError((err, c) => {
 });
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => {
-	console.log("Request to /api/auth/*");
-	console.log("DB URL:", c.env.TURSO_DATABASE_URL);
 	try {
 		const auth = getAuth(c);
 		return auth.handler(c.req.raw);

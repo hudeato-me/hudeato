@@ -70,9 +70,6 @@ export function useWordAutoSave({
         // 初回ロード直後など、変更がない場合はスキップ
         if (currentData === lastSavedData.current) return;
 
-        console.log('[DEBUG] Auto-save triggered. Difference detected.');
-        console.log(' - lastSavedData:', lastSavedData.current);
-        console.log(' - currentData:', currentData);
 
         // useEffectが呼ばれたということは変更があったため、setIsSavingをtrueにして保存中を示す
         setIsSaving(true);
@@ -81,7 +78,6 @@ export function useWordAutoSave({
         debounceTimerRef.current = setTimeout(() => {
             const previousSave = inFlightSaveRef.current;
             const run = (async (): Promise<string | null> => {
-                console.log('[DEBUG] Executing debounced save for effectiveWordId:', effectiveWordId);
                 const payload = buildPayload();
                 // 新規作成の応答を待つ間に次の保存が来たら、作成を重ねず、作成された単語を更新する
                 // （二重に作成すると、同じ意味IDが重複して保存に失敗する）
@@ -92,16 +88,12 @@ export function useWordAutoSave({
                     // 既存の単語の更新である場合
                     if (targetWordId) {
                         // Update
-                        console.log('[DEBUG] Calling updateWord API now');
                         // updateWordAsyncを呼び出して保存
                         await updateWordAsync({ wordId: targetWordId, data: payload });
-                        console.log('[DEBUG] Auto-save (updateWord) SUCCESS');
                     } else {
                         // Create
-                        console.log('[DEBUG] Calling createWord API now for auto-save');
                         // createWordAsyncを呼び出して保存
                         const response = await createWordAsync(payload);
-                        console.log('[DEBUG] Auto-save (createWord) SUCCESS. New ID:', response.data?.id);
                         // 新規作成された単語のIDを保持
                         // （閉じた後に解決した場合はセットしない。リセット済みの
                         //  createdWordId を復活させ、次回の新規作成が前の単語を

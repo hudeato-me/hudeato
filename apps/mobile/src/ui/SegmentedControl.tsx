@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, {
-  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated'
 import { haptics } from '~/lib/haptics'
-import { colors, duration, easing, radius, shadow, space, TOUCH_TARGET } from '~/theme'
+import { SPRING_SNAP } from '~/lib/motion'
+import { colors, radius, space, TOUCH_TARGET } from '~/theme'
 import { Text } from './Text'
 
 type Option<T extends string> = { value: T; label: string }
@@ -39,14 +39,16 @@ export function SegmentedControl<T extends string>({
   const position = useSharedValue(index)
 
   useEffect(() => {
-    position.value = withTiming(index, {
-      duration: reduceMotion ? 0 : duration.base,
-      easing: Easing.bezier(...easing.brush),
-    })
+    position.value = reduceMotion ? index : withSpring(index, SPRING_SNAP)
   }, [index, position, reduceMotion])
 
   const thumbStyle = useAnimatedStyle(
     () => ({ transform: [{ translateX: position.value * segmentWidth }] }),
+    [segmentWidth],
+  )
+  // 面の中の白い文字は、面と逆に動かして下の文字と位置をそろえる
+  const inkTextStyle = useAnimatedStyle(
+    () => ({ transform: [{ translateX: -position.value * segmentWidth }] }),
     [segmentWidth],
   )
 
@@ -57,9 +59,6 @@ export function SegmentedControl<T extends string>({
       style={styles.track}
       onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
     >
-      {segmentWidth > 0 && (
-        <Animated.View style={[styles.thumb, { width: segmentWidth }, thumbStyle]} />
-      )}
       {options.map((option) => {
         const isSelected = option.value === value
         return (
@@ -75,17 +74,34 @@ export function SegmentedControl<T extends string>({
               onChange(option.value)
             }}
           >
-            <Text
-              variant="label"
-              tone={isSelected ? 'ink' : 'muted'}
-              align="center"
-              maxFontSizeMultiplier={1.5}
-            >
+            <Text variant="label" tone="muted" align="center" maxFontSizeMultiplier={1.5}>
               {option.label}
             </Text>
           </Pressable>
         )
       })}
+      {/* 墨の面がすべり、面の下にある文字だけが白抜きになる */}
+      {segmentWidth > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          aria-hidden
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.thumb, { width: segmentWidth }, thumbStyle]}
+        >
+          <Animated.View
+            style={[styles.inkRow, { width: segmentWidth * options.length }, inkTextStyle]}
+          >
+            {options.map((option) => (
+              <View key={option.value} style={styles.segment}>
+                <Text variant="label" tone="paper" align="center" maxFontSizeMultiplier={1.5}>
+                  {option.label}
+                </Text>
+              </View>
+            ))}
+          </Animated.View>
+        </Animated.View>
+      )}
     </View>
   )
 }
@@ -103,14 +119,15 @@ const styles = StyleSheet.create({
     bottom: INSET,
     left: INSET,
     borderRadius: radius.pill,
-    backgroundColor: colors.paperRaised,
-    boxShadow: shadow.paper,
+    backgroundColor: colors.ink,
+    overflow: 'hidden',
   },
+  inkRow: { flexDirection: 'row', height: '100%' },
   segment: {
     flex: 1,
     minHeight: TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space(2),
+    paddingHorizontal: space(1),
   },
 })

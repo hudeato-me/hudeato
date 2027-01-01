@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native'
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated'
+import { AccessibilityInfo, AppState, Platform, Pressable, StyleSheet, View } from 'react-native'
+import Animated, { Keyframe, ReduceMotion, useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { FullWindowOverlay } from 'react-native-screens'
 import { haptics } from '~/lib/haptics'
-import { colors, CONTENT_MAX_WIDTH, duration, radius, shadow, space, TOUCH_TARGET } from '~/theme'
+import { DURATION, EASE_IN, EASE_OUT } from '~/lib/motion'
+import { colors, CONTENT_MAX_WIDTH, radius, shadow, space, TOUCH_TARGET } from '~/theme'
 import { Text } from './Text'
 
 type ToastOptions = {
@@ -13,6 +14,8 @@ type ToastOptions = {
   message: string
   tone?: 'neutral' | 'success' | 'danger'
   action?: { label: string; onAction: () => void }
+  /** 操作ボタンを押さずに閉じたとき（時間切れ・次の通知への交代・取り下げ） */
+  onClose?: () => void
 }
 
 type ToastApi = {
@@ -28,30 +31,70 @@ const VISIBLE_WITH_ACTION_MS = 6000
 // タブバーや画面下の主ボタンに重ならない高さ
 const BOTTOM_OFFSET = 68
 
+type ActiveToast = ToastOptions & { id: string }
+
 export function ToastProvider({ children }: { children: React.ReactNode }) {
-  const [toast, setToast] = useState<(ToastOptions & { id: string }) | null>(null)
+  const [toast, setToast] = useState<ActiveToast | null>(null)
+  const current = useRef<ActiveToast | null>(null)
   const sequence = useRef(0)
 
-  const show = useCallback((options: ToastOptions) => {
-    const id = options.id ?? `toast-${++sequence.current}`
-    if (options.tone === 'danger') haptics.error()
-    else if (options.tone === 'success') haptics.success()
-    AccessibilityInfo.announceForAccessibility(options.message)
-    setToast({ ...options, id })
-    return id
+  // 表示中の通知を入れ替える。別の通知に替わったら、前の通知は閉じたことにする
+  const replace = useCallback((next: ActiveToast | null) => {
+    const previous = current.current
+    current.current = next
+    setToast(next)
+    if (previous && previous.id !== next?.id) previous.onClose?.()
   }, [])
 
-  const dismiss = useCallback((id: string) => {
-    setToast((current) => (current?.id === id ? null : current))
+  // 操作ボタンで閉じるときは onClose を呼ばない
+  const consume = useCallback((id: string) => {
+    if (current.current?.id !== id) return
+    current.current = null
+    setToast(null)
   }, [])
 
+  const show = useCallback(
+    (options: ToastOptions) => {
+      const id = options.id ?? `toast-${++sequence.current}`
+      if (options.tone === 'danger') haptics.error()
+      else if (options.tone === 'success') haptics.success()
+      AccessibilityInfo.announceForAccessibility(options.message)
+      replace({ ...options, id })
+      return id
+    },
+    [replace],
+  )
+
+  const dismiss = useCallback(
+    (id: string) => {
+      if (current.current?.id === id) replace(null)
+    },
+    [replace],
+  )
+
+  // 画面を離れている間は時間を進めない。戻ってから読んで押せるようにする
   useEffect(() => {
     if (!toast) return
-    const timer = setTimeout(
+    let remaining = toast.action ? VISIBLE_WITH_ACTION_MS : VISIBLE_MS
+    let startedAt = Date.now()
+    let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(
       () => dismiss(toast.id),
-      toast.action ? VISIBLE_WITH_ACTION_MS : VISIBLE_MS,
+      remaining,
     )
-    return () => clearTimeout(timer)
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active' && timer === undefined) {
+        startedAt = Date.now()
+        timer = setTimeout(() => dismiss(toast.id), remaining)
+      } else if (status !== 'active' && timer !== undefined) {
+        clearTimeout(timer)
+        timer = undefined
+        remaining -= Date.now() - startedAt
+      }
+    })
+    return () => {
+      subscription.remove()
+      clearTimeout(timer)
+    }
   }, [toast, dismiss])
 
   const api = useMemo(() => ({ show, dismiss }), [show, dismiss])
@@ -60,11 +103,28 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <Viewport toastId={toast?.id}>
-        {toast && <ToastCard key={toast.id} toast={toast} dismiss={dismiss} />}
+        {/* 同じ内容の出し直しは入れ替えず、その場で時間だけ数え直す */}
+        {toast && <ToastCard key={toast.id} toast={toast} consume={consume} />}
       </Viewport>
     </ToastContext.Provider>
   )
 }
+
+// 下の紙片として 8px だけ持ち上がる。去るときは上に次の1枚を残して奥へ引く
+const ENTER = new Keyframe({
+  0: { opacity: 0, transform: [{ translateY: 8 }, { scale: 1 }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }], easing: EASE_OUT },
+}).duration(220)
+const EXIT = new Keyframe({
+  0: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] },
+  100: { opacity: 0, transform: [{ translateY: 6 }, { scale: 0.96 }], easing: EASE_IN },
+}).duration(160)
+const FADE_ENTER = new Keyframe({ 0: { opacity: 0 }, 100: { opacity: 1 } })
+  .duration(DURATION.exit)
+  .reduceMotion(ReduceMotion.Never)
+const FADE_EXIT = new Keyframe({ 0: { opacity: 1 }, 100: { opacity: 0 } })
+  .duration(DURATION.dismiss)
+  .reduceMotion(ReduceMotion.Never)
 
 // iOS ではモーダルで開いた画面の上にも出るように、最前面のウィンドウに置く
 function Viewport({ toastId, children }: { toastId?: string; children: React.ReactNode }) {
@@ -75,7 +135,7 @@ function Viewport({ toastId, children }: { toastId?: string; children: React.Rea
 
   useEffect(() => {
     if (toastId) return
-    const timer = setTimeout(() => setOverlayId(undefined), duration.base)
+    const timer = setTimeout(() => setOverlayId(undefined), DURATION.enter)
     return () => clearTimeout(timer)
   }, [toastId])
 
@@ -94,18 +154,13 @@ function Viewport({ toastId, children }: { toastId?: string; children: React.Rea
   )
 }
 
-function ToastCard({
-  toast,
-  dismiss,
-}: {
-  toast: ToastOptions & { id: string }
-  dismiss: (id: string) => void
-}) {
+function ToastCard({ toast, consume }: { toast: ActiveToast; consume: (id: string) => void }) {
   const { action } = toast
+  const reduceMotion = useReducedMotion()
   return (
     <Animated.View
-      entering={FadeInDown.duration(duration.base)}
-      exiting={FadeOutDown.duration(duration.fast)}
+      entering={reduceMotion ? FADE_ENTER : ENTER}
+      exiting={reduceMotion ? FADE_EXIT : EXIT}
       style={[styles.toast, toast.tone === 'danger' && styles.danger]}
     >
       <Text variant="label" tone="paper" style={styles.message} maxFontSizeMultiplier={1.6}>
@@ -117,7 +172,7 @@ function ToastCard({
           style={styles.action}
           onPress={() => {
             haptics.press()
-            dismiss(toast.id)
+            consume(toast.id)
             action.onAction()
           }}
         >
@@ -137,8 +192,12 @@ export function useToast() {
 }
 
 const styles = StyleSheet.create({
-  viewport: { position: 'absolute', left: space(4), right: space(4), alignItems: 'center' },
+  viewport: { position: 'absolute', left: space(4), right: space(4), height: 0 },
   toast: {
+    // 入れ替わりの間は2枚が同じ場所に重なる
+    position: 'absolute',
+    bottom: 0,
+    alignSelf: 'center',
     width: '100%',
     maxWidth: CONTENT_MAX_WIDTH,
     flexDirection: 'row',

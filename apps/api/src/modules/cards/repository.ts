@@ -1,7 +1,13 @@
 import { and, asc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
 import { CardSwipeResponseSchema, type StudyScope } from "@hudeato/schema";
-import { clientReview, reviewLog, reviewState, word, wordMeaning } from "../../db";
+import { reviewLog, reviewState, word, wordMeaning } from "../../db";
 import { Db } from "../../types/words-route-type";
+import {
+	clientReviewConflict,
+	findClientReview,
+	saveClientReview,
+	type ClientReviewKey,
+} from "../study/client-review";
 import {
 	answerableMeaning,
 	recalcMasteredInTx,
@@ -101,32 +107,11 @@ export const findCardWordsByIds = async (
 // スワイプ記録。
 // ---------------------------------------------------------------------------
 
-// 送り直しを見分ける鍵。ID はクライアントが作るため、必ず userId と組で扱う
-export type ClientReviewKey = { userId: string; id: string };
-
 const RecordedSwipeSchema = CardSwipeResponseSchema.omit({ success: true });
 
 // 同じ clientReviewId で記録済みなら、そのときの言葉と応答を返す
-export const findRecordedSwipe = async (
-	db: Pick<Db, "select">,
-	key: ClientReviewKey,
-) => {
-	const [recorded] = await db
-		.select({ wordId: clientReview.wordId, response: clientReview.response })
-		.from(clientReview)
-		.where(
-			and(
-				eq(clientReview.userId, key.userId),
-				eq(clientReview.clientReviewId, key.id),
-			),
-		);
-	return (
-		recorded && {
-			wordId: recorded.wordId,
-			response: RecordedSwipeSchema.parse(recorded.response),
-		}
-	);
-};
+export const findRecordedSwipe = (db: Pick<Db, "select">, key: ClientReviewKey) =>
+	findClientReview(db, key, RecordedSwipeSchema);
 
 // カードのスワイプ結果を1トランザクションで記録する。
 // カードは単語1枚・評価も単語単位なので、配下の meaning に同じ結果を適用する。
@@ -150,21 +135,17 @@ export const saveCardSwipe = async (
 		if (key) {
 			// 送り直しが重なっても、書き込みは順に進むのでここで気づける
 			const recorded = await findRecordedSwipe(tx, key);
-			if (recorded) return recorded.response;
+			if (recorded) {
+				if (!recorded.response) throw clientReviewConflict();
+				return recorded.response;
+			}
 		}
 		const remember = async (response: {
 			isRemembered: boolean;
 			isMastered: boolean;
 			reviewLogIds: string[];
 		}) => {
-			if (key) {
-				await tx.insert(clientReview).values({
-					userId: key.userId,
-					clientReviewId: key.id,
-					wordId: params.wordId,
-					response,
-				});
-			}
+			if (key) await saveClientReview(tx, key, params.wordId, response);
 			return response;
 		};
 

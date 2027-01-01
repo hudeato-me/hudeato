@@ -15,11 +15,12 @@ import { dropQuizDecks } from './quiz-deck'
 import { createEntryStore } from './outbox-store'
 
 export type StudyRecord =
-    | { kind: 'answer'; setId: string; body: QuizAnswerRequest }
-    // clientReviewId は送るときに記録の id を付ける
+    // clientReviewId と clientSessionId は、送るときに記録の id を付ける。
+    // 同じ id は何度送っても1回だけ記録されるので、送り直しや他のタブと重なっても増えない
+    | { kind: 'answer'; setId: string; body: Omit<QuizAnswerRequest, 'clientReviewId'> }
     | { kind: 'swipe'; setId: string; body: Omit<CardSwipeRequest, 'clientReviewId'> }
     | { kind: 'undo'; setId: string; swipe: Omit<CardSwipeRequest, 'clientReviewId'>; swipeEntryId: string }
-    | { kind: 'session'; setId: string; body: QuizSessionCreateRequest }
+    | { kind: 'session'; setId: string; body: Omit<QuizSessionCreateRequest, 'clientSessionId'> }
 
 /** 記録を戻せなかった・捨てたときの知らせ */
 export type StudyRecordFailure = (record: StudyRecord) => void
@@ -43,11 +44,21 @@ const send = async (
     const param = { setId: payload.setId }
     switch (payload.kind) {
         case 'answer':
-            return readJson(await client.api.v1.quiz[':setId'].answer.$post({ param, json: payload.body }))
+            return readJson(
+                await client.api.v1.quiz[':setId'].answer.$post({
+                    param,
+                    json: { ...payload.body, clientReviewId: id },
+                }),
+            )
         case 'swipe':
             return postSwipe(payload.setId, { ...payload.body, clientReviewId: id })
         case 'session':
-            return readJson(await client.api.v1.quiz[':setId'].sessions.$post({ param, json: payload.body }))
+            return readJson(
+                await client.api.v1.quiz[':setId'].sessions.$post({
+                    param,
+                    json: { ...payload.body, clientSessionId: id },
+                }),
+            )
         case 'undo': {
             let swiped = result(payload.swipeEntryId) as CardSwipeResponse | null | undefined
             // 前に開いたときや別のタブで送った記録は、結果が手元に無い。同じ ID で送り直して受け取る
@@ -116,8 +127,6 @@ export function studyOutbox(userId: string, queryClient: QueryClient): Outbox<St
         },
         ...createEntryStore<StudyRecord>(storageKey(userId), () => window.localStorage),
         exclusive: exclusiveAcrossTabs(storageKey(userId)),
-        // クイズの回答と結果は送るたびに増えるので、他のタブの分は送らない
-        isShareable: (record) => record.kind === 'swipe' || record.kind === 'undo',
         // 別の言葉のめくりは順番が入れ替わってもよいので、たまった分を早く届ける
         laneOf: (record) => {
             if (record.kind === 'swipe') return record.body.wordId

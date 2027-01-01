@@ -154,10 +154,13 @@ export const QuizResponseSchema = z.object({
 export type QuizResponse = z.infer<typeof QuizResponseSchema>;
 
 // POST /quiz/:setId/answer のリクエスト。正誤判定はクライアント側で行い、結果だけを記録する。
+// clientReviewId はクライアントが1回の回答ごとに作る ID。応答が届かず送り直しても、
+// 同じ ID の2回目以降は記録を増やさず、最初の応答を返す。
 export const QuizAnswerRequestSchema = z.object({
 	wordId: z.string().min(1),
 	meaningId: z.string().min(1),
 	correct: z.boolean(),
+	clientReviewId: z.string().uuid().optional(),
 });
 export type QuizAnswerRequest = z.infer<typeof QuizAnswerRequestSchema>;
 
@@ -216,6 +219,8 @@ export const QuizSessionCreateRequestSchema = z.object({
 	direction: QuizDirectionSchema,
 	timeLimitSeconds: QuizTimeLimitSchema,
 	items: z.array(QuizSessionItemSchema).min(1).max(20),
+	// 1回の挑戦ごとにクライアントが作る ID。clientReviewId と同じ考え方で、送り直しを重ねない
+	clientSessionId: z.string().uuid().optional(),
 });
 export type QuizSessionCreateRequest = z.infer<typeof QuizSessionCreateRequestSchema>;
 

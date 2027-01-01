@@ -79,7 +79,7 @@ const cards = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 			// 送り直しは、その後に言葉が消えていても記録済みとして返す（鍵は本人のものしか引けない）
 			const recorded = key && (await findRecordedSwipe(db, key));
 			if (recorded) {
-				if (recorded.wordId !== body.wordId) {
+				if (recorded.wordId !== body.wordId || !recorded.response) {
 					return c.json({ error: "Conflict", data: null } as const, 409);
 				}
 				return c.json(

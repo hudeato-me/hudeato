@@ -323,10 +323,13 @@ export const quizSession = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
+    // 送り直しを見分ける ID（クライアントが作る。付けないクライアントは null）
+    clientSessionId: text("client_session_id"),
   },
   (table) => [
     index("quiz_session_word_set_id_idx").on(table.wordSetId),
     index("quiz_session_user_id_idx").on(table.userId),
+    uniqueIndex("quiz_session_user_client_id_idx").on(table.userId, table.clientSessionId),
   ],
 );
 

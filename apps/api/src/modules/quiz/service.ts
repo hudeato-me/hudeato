@@ -14,9 +14,11 @@ import {
 	type ReviewState,
 } from "@hudeato/schema";
 import { Db } from "../../types/words-route-type";
+import { clientReviewConflict, type ClientReviewKey } from "../study/client-review";
 import {
 	findNearestWordIdsForWord,
 	findQuizCandidates,
+	findQuizSessionByClientId,
 	findQuizSessionDetail,
 	findQuizSessions,
 	findWordExplanation,
@@ -237,31 +239,22 @@ export const generateQuiz = async (
 export const recordQuizAnswer = async (
 	db: Db,
 	params: QuizAnswerRequest,
+	key?: ClientReviewKey,
 ): Promise<{
 	reviewState: ReviewState;
 	isRemembered: boolean;
 	isMastered: boolean;
-}> => {
-	const { reviewState, isRemembered, isMastered } = await saveQuizAnswer(db, {
-		logId: crypto.randomUUID(),
-		wordId: params.wordId,
-		meaningId: params.meaningId,
-		correct: params.correct,
-	});
-
-	return {
-		reviewState: {
-			meaningId: reviewState.meaningId,
-			intervalDays: reviewState.intervalDays,
-			easeFactor: reviewState.easeFactor,
-			nextReviewAt: reviewState.nextReviewAt
-				? reviewState.nextReviewAt.getTime()
-				: null,
+}> =>
+	saveQuizAnswer(
+		db,
+		{
+			logId: crypto.randomUUID(),
+			wordId: params.wordId,
+			meaningId: params.meaningId,
+			correct: params.correct,
 		},
-		isRemembered,
-		isMastered,
-	};
-};
+		key,
+	);
 
 // 結果一覧タップ時の解説を取得する。見つからなければ null（未所有・他セット・存在しない語）。
 export const getQuizExplanation = async (
@@ -311,6 +304,7 @@ export const recordQuizSession = async (
 		direction: QuizDirection;
 		timeLimitSeconds: QuizTimeLimit;
 		items: QuizSessionItem[];
+		clientSessionId?: string;
 	},
 ): Promise<QuizSessionSummary> => {
 	const id = crypto.randomUUID();
@@ -319,7 +313,7 @@ export const recordQuizSession = async (
 	const correctCount = params.items.filter((item) => item.correct).length;
 	const totalCount = params.items.length;
 
-	await insertQuizSession(db, {
+	const isNew = await insertQuizSession(db, {
 		id,
 		userId: params.userId,
 		wordSetId: params.wordSetId,
@@ -330,7 +324,22 @@ export const recordQuizSession = async (
 		totalCount,
 		itemsJson: JSON.stringify(params.items),
 		createdAt,
+		clientSessionId: params.clientSessionId,
 	});
+	// 送り直しは記録を増やさず、最初に保存した内容を返す
+	if (!isNew && params.clientSessionId) {
+		const recorded = await findQuizSessionByClientId(db, params.userId, params.clientSessionId);
+		if (!recorded || recorded.wordSetId !== params.wordSetId) throw clientReviewConflict();
+		return {
+			id: recorded.id,
+			scope: recorded.scope,
+			direction: recorded.direction,
+			timeLimitSeconds: recorded.timeLimitSeconds as QuizTimeLimit,
+			correctCount: recorded.correctCount,
+			totalCount: recorded.totalCount,
+			createdAt: recorded.createdAt.getTime(),
+		};
+	}
 
 	return {
 		id,

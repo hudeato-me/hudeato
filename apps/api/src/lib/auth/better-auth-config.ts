@@ -3,7 +3,7 @@ import { passkey } from "@better-auth/passkey";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { openAPI } from "better-auth/plugins";
-import { prepareAccountDeletion } from "../../modules/account/service";
+import { deleteAccount } from "../../modules/account/service";
 import type { Bindings } from "../../types/bindings";
 import type { Db } from "../../types/words-route-type";
 import { logError, logWarn, redactText } from "../log";
@@ -88,7 +88,7 @@ export const createAuthOptions = ({
 			deleteUser: {
 				enabled: true,
 				beforeDelete: async (user: { id: string }) => {
-					await prepareAccountDeletion({ userId: user.id, env, db });
+					await deleteAccount({ userId: user.id, env, db });
 				},
 			},
 		},

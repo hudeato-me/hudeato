@@ -31,16 +31,26 @@ export interface PageActions {
 
 const JAPANESE_SHORT = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々〆]{1,6}$/u
 
-/** 言葉を紙いっぱいに書く。短い日本語は縦書き */
+// 縦書きが最小の字でも高さに収まらないときは横に書く（字数ごとの高さの境目）
+const FLAT_WHEN_SHORT: Record<number, string> = {
+  3: '[@container(height<6rem)]:[writing-mode:horizontal-tb] [@container(height<6rem)]:tracking-normal',
+  4: '[@container(height<8rem)]:[writing-mode:horizontal-tb] [@container(height<8rem)]:tracking-normal',
+  5: '[@container(height<10rem)]:[writing-mode:horizontal-tb] [@container(height<10rem)]:tracking-normal',
+  6: '[@container(height<12rem)]:[writing-mode:horizontal-tb] [@container(height<12rem)]:tracking-normal',
+}
+
+/** 言葉を紙いっぱいに書く。短い日本語は縦書きで、置き場所（size のコンテナ）の高さに収まる大きさにする */
 function BigWord({ text, className }: { text: string; className?: string }) {
   const vertical = JAPANESE_SHORT.test(text)
   const length = [...text].length
   return (
     <span
+      // 縦書きの1字は、字間を含めて字の大きさの 1.12 倍
+      style={vertical ? { fontSize: `clamp(1.75rem, min(9vh, ${(100 / (length * 1.12)).toFixed(2)}cqh), 4.5rem)` } : undefined}
       className={cn(
         'block max-h-full max-w-full font-word leading-tight break-words',
         vertical
-          ? '[writing-mode:vertical-rl] text-[clamp(2.5rem,9vh,4.5rem)] tracking-widest'
+          ? cn('[writing-mode:vertical-rl] tracking-widest', FLAT_WHEN_SHORT[length])
           : length > 24
             ? 'text-2xl text-center'
             : length > 11
@@ -90,7 +100,7 @@ export function LeftPage({ entry }: { entry: BrowseEntry }) {
   }
   return (
     <div className="paper-grain flex h-full flex-col items-center p-10">
-      <div className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden [container-type:size]">
         <BigWord text={entry.text} />
       </div>
       {entry.locationLabel && <Place label={entry.locationLabel} className="w-full pt-3" />}
@@ -209,21 +219,22 @@ export function SinglePage({ entry, actions }: { entry: BrowseEntry; actions: Pa
     <div className={cn('flex h-full flex-col', !entry.imageKey && 'paper-grain')}>
       {entry.imageKey && <Photo entry={entry} className="h-[46%] shrink-0" />}
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pb-4 pt-4">
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
           {entry.imageKey ? (
             <h2 className="@container font-word text-[1.75rem] leading-snug break-words">
               <FitWord text={entry.text} />
             </h2>
           ) : (
-            <div className="@container flex min-h-[46%] items-center justify-center py-6">
-              <h2 className="min-w-0 max-w-full">
+            // 意味を読み切れるよう、言葉は残った高さに収める
+            <div className="flex min-h-28 flex-1 items-center justify-center py-3 [container-type:size] [@media(max-height:700px)]:min-h-18 [@media(max-height:700px)]:py-1">
+              <h2 className="flex max-h-full min-w-0 max-w-full justify-center">
                 <BigWord text={entry.text} />
               </h2>
             </div>
           )}
           {entry.locationLabel && <Place label={entry.locationLabel} className="mt-1 justify-start" />}
           <Reading entry={entry} actions={actions} />
-          <div className="mt-2">
+          <div className="mt-2 shrink-0">
             <Meanings entry={entry} actions={actions} />
           </div>
         </div>

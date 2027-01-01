@@ -6,12 +6,12 @@ import {
   type QuizSessionItem,
   type QuizTimeLimit,
 } from '@hudeato/schema'
-import { useQueryClient } from '@tanstack/react-query'
-import { Stack } from 'expo-router'
+import { Stack, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BackHandler, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { prepareAnswerSounds } from '~/features/speech/sounds'
+import { useStudySession } from '~/features/study/StudyRecordsProvider'
 import { WordSetGate } from '~/features/word-sets/WordSetGate'
 import { useWordSets } from '~/features/word-sets/WordSetProvider'
 import { usePreferences } from '~/lib/preferences'
@@ -21,8 +21,7 @@ import { confirm } from '~/ui/confirm'
 import { ErrorState } from '~/ui/ErrorState'
 import { Screen, ScreenHeader } from '~/ui/Screen'
 import { Skeleton, SkeletonRegion } from '~/ui/Skeleton'
-import { useToast } from '~/ui/Toast'
-import { sendAnswer, useGenerateQuiz, useQuizSession, useSaveQuizSession } from './queries'
+import { useGenerateQuiz, useQuizSession } from './queries'
 import { QuizConfig, type StartProblem } from './QuizConfig'
 import { QuizPlaying } from './QuizPlaying'
 import { QuizResult } from './QuizResult'
@@ -54,29 +53,24 @@ export function QuizScreen() {
   return <Quiz key={selectedSet.id} setId={selectedSet.id} setName={selectedSet.name} />
 }
 
+// 直前の回答が届くのを待つ上限。出題順に反映させる
+const ANSWER_WAIT_MS = 4000
+
 function Quiz({ setId, setName }: { setId: string; setName: string }) {
-  const queryClient = useQueryClient()
-  const toast = useToast()
+  const records = useStudySession()
   const { preferences } = usePreferences()
   const [phase, setPhase] = useState<Phase>({ name: 'config' })
   const [problem, setProblem] = useState<StartProblem>(null)
   const [isWaiting, setWaiting] = useState(false)
+  // 「今日の復習」から開いたときは、条件を選ばずに始める
+  const params = useLocalSearchParams<{ review?: string }>()
+  const [isOpening, setOpening] = useState(params.review === '1')
   const [isAskingToQuit, setAskingToQuit] = useState(false)
   const generate = useGenerateQuiz()
-  const { mutate: saveSession } = useSaveQuizSession(setId)
-  // 出題順は直前の回答で決まるので、次を作る前に送信の終わりを待つ
-  const pending = useRef(new Set<Promise<unknown>>())
   const answers = useRef<QuizSessionItem[]>([])
   const round = useRef(0)
 
   useEffect(prepareAnswerSounds, [])
-
-  // 回答で覚えた状態が変わるので、一覧やホームの数字を取り直す
-  const refreshWords = useCallback(() => {
-    void Promise.allSettled(pending.current).then(() =>
-      queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'quiz' }),
-    )
-  }, [queryClient])
 
   const begin = (run: Omit<Run, 'round'>) => {
     answers.current = []
@@ -89,7 +83,7 @@ function Quiz({ setId, setName }: { setId: string; setName: string }) {
     const scope = scopeOverride ?? preferences.quiz.scope
     setProblem(null)
     setWaiting(true)
-    await Promise.allSettled(pending.current)
+    await records.idle(ANSWER_WAIT_MS)
     try {
       const quiz = await generate.mutateAsync({ setId, scope, direction, count })
       if (quiz.questions.length === 0) {
@@ -103,7 +97,15 @@ function Quiz({ setId, setName }: { setId: string; setName: string }) {
       setPhase({ name: 'config' })
     }
     setWaiting(false)
+    setOpening(false)
   }
+
+  const startReview = useRef(isOpening ? () => start('all') : null)
+  useEffect(() => {
+    const run = startReview.current
+    startReview.current = null
+    void run?.()
+  }, [])
 
   const phaseRef = useRef(phase)
   phaseRef.current = phase
@@ -112,20 +114,11 @@ function Quiz({ setId, setName }: { setId: string; setName: string }) {
     (item: QuizSessionItem) => {
       const current = phaseRef.current
       if (current.name !== 'playing') return
-      const sending = sendAnswer(setId, {
+      records.answer(setId, {
         wordId: item.wordId,
         meaningId: item.meaningId,
         correct: item.correct,
       })
-        .catch(() => {
-          toast.show({
-            id: 'quiz-answer',
-            tone: 'danger',
-            message: '回答を記録できませんでした。通信環境を確認してください',
-          })
-        })
-        .finally(() => pending.current.delete(sending))
-      pending.current.add(sending)
       answers.current = [...answers.current, QuizSessionItemSchema.parse(item)]
 
       const { run, index } = current
@@ -134,21 +127,17 @@ function Quiz({ setId, setName }: { setId: string; setName: string }) {
         return
       }
       setPhase({ name: 'result', run, items: answers.current })
-      saveSession({
+      records.session(setId, {
         scope: run.scope,
         direction: run.direction,
         timeLimitSeconds: run.timeLimit,
         items: answers.current,
       })
-      refreshWords()
     },
-    [refreshWords, saveSession, setId, toast],
+    [records, setId],
   )
 
-  const leaveToConfig = useCallback(() => {
-    if (answers.current.length > 0) refreshWords()
-    setPhase({ name: 'config' })
-  }, [refreshWords])
+  const leaveToConfig = useCallback(() => setPhase({ name: 'config' }), [])
 
   const quit = useCallback(async () => {
     // 1問も答えていなければ、失うものが無いので確かめない
@@ -183,7 +172,19 @@ function Quiz({ setId, setName }: { setId: string; setName: string }) {
     <View style={styles.fill}>
       {/* 出題や結果の上では、端のスワイプで画面ごと閉じない */}
       <Stack.Screen options={{ gestureEnabled: !isInside }} />
-      {phase.name === 'config' && (
+      {phase.name === 'config' && isOpening && (
+        <SafeAreaView style={styles.fill}>
+          <ScreenHeader title="4択クイズ" />
+          <SkeletonRegion style={styles.skeleton}>
+            <Skeleton height={280} radius={radius.card} />
+            <Skeleton height={52} radius={radius.card} />
+            <Skeleton height={52} radius={radius.card} />
+            <Skeleton height={52} radius={radius.card} />
+            <Skeleton height={52} radius={radius.card} />
+          </SkeletonRegion>
+        </SafeAreaView>
+      )}
+      {phase.name === 'config' && !isOpening && (
         <QuizConfig
           setId={setId}
           setName={setName}

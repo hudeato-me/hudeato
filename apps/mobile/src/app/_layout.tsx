@@ -5,7 +5,7 @@ import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
-import { StyleSheet } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { SessionProvider } from '~/lib/session'
@@ -14,6 +14,8 @@ import { iconFont } from '~/ui/Icon'
 import { ToastProvider } from '~/ui/Toast'
 
 void SplashScreen.preventAutoHideAsync().catch(() => {})
+// web の書き出しは lang="en" になる。日本語の字形・文節の折り返し・読み上げのために指定する
+if (Platform.OS === 'web' && typeof document !== 'undefined') document.documentElement.lang = 'ja'
 
 export default function RootLayout() {
   // 書体が読めなくても OS の書体で表示できるので、失敗したら先へ進む

@@ -1,13 +1,21 @@
-import { parseFieldSettings, type WordFieldKey } from '@hudeato/schema'
+import { CompletableFieldSchema, parseFieldSettings, type WordFieldKey } from '@hudeato/schema'
 import { Image } from 'expo-image'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import { Platform, ScrollView, StyleSheet, View } from 'react-native'
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native'
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useWordSets } from '~/features/word-sets/WordSetProvider'
 import { errorStatus } from '~/lib/api-client'
 import { haptics } from '~/lib/haptics'
-import { DURATION } from '~/lib/motion'
+import { DURATION, EASE_OUT } from '~/lib/motion'
 import { colors, CONTENT_MAX_WIDTH, radius, SCREEN_PADDING, shadow, space } from '~/theme'
 import { Button } from '~/ui/Button'
 import { EmptyState } from '~/ui/EmptyState'
@@ -193,6 +201,21 @@ function Detail({
     )
   }, [])
 
+  // 意味の欄を名指しで頼む（以前の保存で入った「意味なし」が、書いた意味として残らないように）
+  const writeMeaning = () =>
+    request(
+      word.meanings.length
+        ? {
+            targets: word.meanings.map((meaning) => ({
+              slot: meaning.slot,
+              fields: CompletableFieldSchema.options.filter(
+                (field) => field === 'meaning' || !meaning[field],
+              ),
+            })),
+          }
+        : {},
+    )
+
   const remove = () => {
     deletions.schedule({ setId, wordId: word.id, text: word.text })
     captures.forget(word.id)
@@ -282,10 +305,9 @@ function Detail({
               AI が意味を書いています。書き終わるとここに出ます
             </Text>
           </View>
-        ) : writing && meanings.length === 0 ? (
-          <DraftLines widths={['90%', '54%']} lineHeight={28} />
         ) : (
-          meanings.map((meaning, index) => (
+          // 書き始めは中身が無くても、項目の場所を先に取る
+          (writing && meanings.length === 0 ? [{ slot: 1 }] : meanings).map((meaning, index) => (
             <View key={meaning.slot} style={index > 0 && styles.next}>
               <MeaningView
                 meaning={meaning}
@@ -315,21 +337,47 @@ function Detail({
         </View>
       )}
 
-      {!writing && !isPending && !isPartial && (
-        <View style={styles.ai}>
-          {!notice && !hasMeaning && (
-            <Button label="AI に書いてもらう" icon="edit-3" onPress={() => request({})} />
-          )}
-          {hasMeaning && (
+      {!isPartial && (
+        // 書いている間も場所は取っておき、書き終えたら現れる
+        <Appear visible={!writing && !isPending} style={styles.ai}>
+          {!notice && !hasMeaning && !writing && !isPending ? (
+            <Button label="AI に書いてもらう" icon="edit-3" onPress={writeMeaning} />
+          ) : (
             <RewritePanel
               fields={fields}
               slots={meanings.map((meaning) => meaning.slot)}
               onSubmit={request}
             />
           )}
-        </View>
+        </Appear>
       )}
     </Frame>
+  )
+}
+
+function Appear({
+  visible,
+  style,
+  children,
+}: {
+  visible: boolean
+  style: StyleProp<ViewStyle>
+  children: React.ReactNode
+}) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    // 隠すときは一瞬で（中身の入れ替わりを見せない）
+    opacity: visible ? withTiming(1, { duration: DURATION.enter, easing: EASE_OUT }) : 0,
+  }))
+  return (
+    <Animated.View
+      pointerEvents={visible ? 'auto' : 'none'}
+      aria-hidden={!visible}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
+      style={[style, animatedStyle]}
+    >
+      {children}
+    </Animated.View>
   )
 }
 

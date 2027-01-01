@@ -10,6 +10,7 @@ import {
 import type { InferResponseType } from 'hono/client'
 import { client, parseResponse } from '~/lib/api-client'
 import { wordSetKeys, type WordSet } from '~/features/word-sets/queries'
+import { meaningText } from './meaning-text'
 
 type Words = (typeof client.api.v1.sets)[':setId']['words']
 
@@ -25,6 +26,26 @@ export const wordKeys = {
   texts: (setId: string) => ['words', setId, 'texts'] as const,
   dashboard: (setId: string) => ['words', setId, 'dashboard'] as const,
 }
+
+const withMeaningText = <Meaning extends { meaning: string }>(meaning: Meaning) => ({
+  ...meaning,
+  meaning: meaningText(meaning.meaning),
+})
+const withMeaningTexts = <Word extends { meanings: { meaning: string }[] }>(word: Word): Word => ({
+  ...word,
+  meanings: word.meanings.map(withMeaningText),
+})
+const selectList = (data: InfiniteData<WordListResponse>) => ({
+  ...data,
+  pages: data.pages.map((page) => ({ ...page, items: page.items.map(withMeaningTexts) })),
+})
+const selectDashboard = (dashboard: Dashboard): Dashboard => ({
+  ...dashboard,
+  recentWords: dashboard.recentWords.map((word) => ({
+    ...word,
+    meaning: word.meaning && (meaningText(word.meaning) || null),
+  })),
+})
 
 /** 補完中の言葉がある間だけ、この間隔で取り直す */
 const PENDING_POLL_MS = 2500
@@ -42,6 +63,7 @@ export function useWordList(setId: string | undefined, params: ListParams) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: !!setId,
+    select: selectList,
     // 検索語や絞り込みを変えた直後に、一覧が空になって点滅しないようにする
     placeholderData: keepPreviousData,
     refetchInterval: (query) =>
@@ -66,6 +88,7 @@ export function useWordDetail(setId: string | undefined, wordId: string) {
       return response.data as WordDetail
     },
     enabled: !!setId && !!wordId,
+    select: withMeaningTexts<WordDetail>,
     refetchInterval: (query) =>
       query.state.data?.completionStatus === 'pending' ? PENDING_POLL_MS : false,
     // 一覧で見ていた言葉と意味は、届く前から出す
@@ -95,6 +118,7 @@ export function useDashboard(setId: string | undefined) {
     queryFn: () =>
       parseResponse(client.api.dashboard.summary.$get({ query: { wordSetId: setId! } })),
     enabled: !!setId,
+    select: selectDashboard,
   })
 }
 

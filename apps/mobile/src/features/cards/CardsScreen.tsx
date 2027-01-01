@@ -1,5 +1,5 @@
-import type { Card } from '@hudeato/schema'
-import { router, useFocusEffect } from 'expo-router'
+import type { Card, StudyScope } from '@hudeato/schema'
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
@@ -39,6 +39,10 @@ export function CardsScreen() {
     replay: null,
   })
   const { preferences } = usePreferences()
+  // 「今日の復習」から開いたときは、範囲の設定に関わらずすべてをめくる
+  const params = useLocalSearchParams<{ review?: string }>()
+  const [isReview, setReview] = useState(params.review === '1')
+  const scope = isReview ? 'all' : preferences.cards.scope
 
   if (!selectedSet) {
     return (
@@ -49,8 +53,10 @@ export function CardsScreen() {
   }
   return (
     <Session
-      key={`${selectedSet.id}-${preferences.cards.scope}-${round.key}`}
+      key={`${selectedSet.id}-${scope}-${round.key}`}
       setId={selectedSet.id}
+      scope={scope}
+      onChooseScope={() => setReview(false)}
       replay={round.replay}
       onRestart={(replay) => setRound((current) => ({ key: current.key + 1, replay }))}
     />
@@ -59,15 +65,19 @@ export function CardsScreen() {
 
 function Session({
   setId,
+  scope,
+  onChooseScope,
   replay,
   onRestart,
 }: {
   setId: string
+  scope: StudyScope
+  onChooseScope: () => void
   replay: Card[] | null
   onRestart: (replay: Card[] | null) => void
 }) {
   const { preferences, toggleSound } = usePreferences()
-  const { direction, scope } = preferences.cards
+  const { direction } = preferences.cards
   const { deck, index, history, swipe, undo, refreshCard, retry, pageError, retryPage } = useDeck(
     setId,
     scope,
@@ -377,7 +387,12 @@ function Session({
       </View>
 
       <WordPeekSheet setId={setId} wordId={peekId} onClose={() => setPeekId(null)} />
-      <CardsOptionsSheet visible={isOptionsOpen} onClose={() => setOptionsOpen(false)} />
+      <CardsOptionsSheet
+        visible={isOptionsOpen}
+        scope={scope}
+        onChooseScope={onChooseScope}
+        onClose={() => setOptionsOpen(false)}
+      />
     </SafeAreaView>
   )
 }
@@ -435,6 +450,7 @@ function Answer({
         silent
         disabled={disabled}
         onPress={onPress}
+        style={styles.answerButton}
       />
     </View>
   )
@@ -476,4 +492,6 @@ const styles = StyleSheet.create({
   off: { opacity: 0.35 },
   answers: { flexDirection: 'row', gap: space(3) },
   answer: { flex: 1 },
+  // 文字を大きくしても、言葉と枚数が1行に収まるようにする
+  answerButton: { paddingHorizontal: space(3) },
 })

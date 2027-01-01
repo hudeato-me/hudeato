@@ -1,6 +1,6 @@
 // 集めた言葉の紙片。AI が意味を書き添えていく。
 import type { PartialGeneratedMeaning } from '@hudeato/schema'
-import { forwardRef } from 'react'
+import { forwardRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import Animated, { LinearTransition } from 'react-native-reanimated'
 import { DraftLines } from '~/features/words/DraftLines'
@@ -12,6 +12,7 @@ import { useCapture, useWordsStores } from '~/features/words/WordsProvider'
 import { SPRING_UI } from '~/lib/motion'
 import { colors, radius, shadow, space } from '~/theme'
 import { Button } from '~/ui/Button'
+import { confirm } from '~/ui/confirm'
 import { Icon } from '~/ui/Icon'
 import { PressableScale } from '~/ui/PressableScale'
 import { Text } from '~/ui/Text'
@@ -46,6 +47,16 @@ export const CaptureSlip = forwardRef<View, CaptureSlipProps>(function CaptureSl
   const { captures } = useWordsStores()
   if (!capture) return null
 
+  const discard = async () => {
+    const accepted = await confirm({
+      title: `「${capture.text}」を消しますか`,
+      message: 'まだ保存していないので、あとから戻せません。',
+      confirmLabel: '消す',
+      destructive: true,
+    })
+    if (accepted) captures.discard(capture.key)
+  }
+
   const canOpen = !!capture.wordId
   const summary = capture.meanings
     .map((meaning) => meaning.meaning)
@@ -76,20 +87,29 @@ export const CaptureSlip = forwardRef<View, CaptureSlipProps>(function CaptureSl
                   </Text>
                 </View>
               </View>
+              {/* 品詞は意味より後に届くので、行を動かさないよう言葉の横に置く */}
+              {expanded && capture.meanings[0]?.partOfSpeech ? (
+                <Text variant="caption" tone="muted" numberOfLines={1} style={styles.part}>
+                  {capture.meanings[0].partOfSpeech}
+                </Text>
+              ) : null}
             </View>
             {canOpen && <Icon name="chevron-right" size={18} color={colors.inkFaint} />}
           </View>
           {expanded ? <SlipBody capture={capture} /> : <CompactBody capture={capture} />}
         </PressableScale>
-        {capture.phase === 'failed' && capture.canRetry && (
+        {capture.phase === 'failed' && (
           <View style={styles.retry}>
-            <Button
-              label="もう一度"
-              variant="secondary"
-              size="sm"
-              icon="rotate-cw"
-              onPress={() => captures.retry(capture.key)}
-            />
+            <Button label="消す" variant="ghost" size="sm" onPress={() => void discard()} />
+            {!capture.isWaiting && (
+              <Button
+                label="もう一度"
+                variant="secondary"
+                size="sm"
+                icon="rotate-cw"
+                onPress={() => captures.retry(capture.key)}
+              />
+            )}
           </View>
         )}
       </Enter>
@@ -106,14 +126,15 @@ const statusText = (capture: Capture) => {
 function StatusLine({ capture }: { capture: Capture }) {
   const text = statusText(capture)
   if (!text) return null
-  const tone = capture.phase === 'failed' ? 'danger' : 'muted'
+  const isFailed = capture.phase === 'failed' && !capture.isWaiting
   return (
     <View style={styles.status} accessibilityLiveRegion="polite">
       {capture.phase === 'duplicate' && (
         <Icon name="check-circle" size={14} color={colors.accent} />
       )}
-      {capture.phase === 'failed' && <Icon name="alert-circle" size={14} color={colors.danger} />}
-      <Text variant="caption" tone={tone} style={styles.statusText}>
+      {isFailed && <Icon name="alert-circle" size={14} color={colors.danger} />}
+      {capture.isWaiting && <Icon name="wifi-off" size={14} color={colors.inkMuted} />}
+      <Text variant="caption" tone={isFailed ? 'danger' : 'muted'} style={styles.statusText}>
         {text}
       </Text>
     </View>
@@ -123,9 +144,13 @@ function StatusLine({ capture }: { capture: Capture }) {
 function SlipBody({ capture }: { capture: Capture }) {
   const writing = isWriting(capture)
   const meanings = capture.meanings.filter((meaning) => meaning.meaning)
+  // この紙片で書いた意味は、書き始めから例文までの高さを取り、書き終えても詰めない
+  const [wasWriting, setWasWriting] = useState(writing)
+  if (writing && !wasWriting) setWasWriting(true)
+  const hasRoom = writing || (wasWriting && meanings.length > 0)
 
   return (
-    <View style={styles.body}>
+    <View style={[styles.body, hasRoom && styles.bodySpace]}>
       {meanings.length > 0 ? (
         meanings.map((meaning, index) => (
           <MeaningLine
@@ -169,7 +194,7 @@ function MeaningLine({
       )}
       <View style={styles.meaningTexts}>
         <InkText
-          text={`${meaning.partOfSpeech ? `${meaning.partOfSpeech}\u3000` : ''}${meaning.meaning ?? ''}`}
+          text={meaning.meaning ?? ''}
           writing={writing}
           variant="label"
           style={styles.meaningText}
@@ -213,16 +238,19 @@ const styles = StyleSheet.create({
   },
   compact: { paddingVertical: space(2.5), gap: space(0.5) },
   head: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
-  word: { flex: 1, alignItems: 'flex-start' },
-  wordBox: { maxWidth: '100%' },
+  word: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  wordBox: { flexShrink: 1 },
+  part: { flexShrink: 0 },
   hidden: { opacity: 0 },
   wordText: { fontSize: SLIP_WORD_SIZE, lineHeight: SLIP_WORD_LINE },
   body: { gap: space(2) },
+  // 意味2行と例文2行
+  bodySpace: { minHeight: 48 + space(1) + 40 },
   meaningRow: { flexDirection: 'row', gap: space(2) },
   number: { width: space(3), lineHeight: 22 },
   meaningTexts: { flex: 1, gap: space(1) },
   meaningText: { fontWeight: '400', lineHeight: 24 },
   status: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
   statusText: { flex: 1 },
-  retry: { alignItems: 'flex-start', marginTop: space(2) },
+  retry: { flexDirection: 'row', justifyContent: 'flex-end', gap: space(2), marginTop: space(2) },
 })

@@ -83,7 +83,8 @@ export const createUser = async (
 	const email = newEmail(label);
 	const headers = { origin: WEB_URL };
 	const post = async (path: string, data?: unknown) => {
-		const response = await request.post(`${API_URL}${path}`, { headers, data });
+		// 手元のサーバーが閉じた接続を使い回すと切断されるので、その時だけ送り直す
+		const response = await request.post(`${API_URL}${path}`, { headers, data, maxRetries: 2 });
 		expect(response.ok(), `POST ${path}: ${response.status()}`).toBe(true);
 		return response.json();
 	};

@@ -31,7 +31,9 @@ import { useHiddenWords } from '~/lib/words/hidden'
 import { useQueryClient } from '@tanstack/react-query'
 import { AskAi } from './AskAi'
 import { EditableText } from './EditableText'
+import { FitWord } from './FitWord'
 import { PhotoBlock } from './PhotoBlock'
+import { Reveal } from './Reveal'
 import { SenseView, type SenseValues } from './SenseView'
 
 export interface WordPanelProps {
@@ -70,6 +72,24 @@ function mergeWriting(
 }
 
 /**
+ * 意味の部品の鍵。書いている途中の意味には id が無く、保存されると付く。そこで部品を
+ * 作り直すと、書き終えた字が消えてもう一度書かれるので、同じ場所の意味は同じ鍵を使い続ける
+ */
+function useSenseKeys() {
+  const [memory] = useState(() => ({ byId: new Map<string, string>(), unnamed: new Set<number>() }))
+  return (addedId: string | null, id: string | undefined, index: number) => {
+    if (addedId) return addedId
+    if (!id) {
+      memory.unnamed.add(index)
+      return `sense-${index}`
+    }
+    const key = memory.byId.get(id) ?? (memory.unnamed.delete(index) ? `sense-${index}` : id)
+    memory.byId.set(id, key)
+    return key
+  }
+}
+
+/**
  * 言葉の詳細。読むのが主で、触った所がその場で直せる。2ペインとシートの両方が使う。
  * 余白は置き場所の側が持ち、この部品は中身だけを描く。
  */
@@ -89,6 +109,8 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
   const [senseIndex, setSenseIndex] = useState(0)
   const [addedId, setAddedId] = useState<string | null>(null)
   const [rewriteIndex, setRewriteIndex] = useState<number | null>(null)
+  // AI が一度でも書いた詳細は、項目と操作の場所を取ったままにする（書き終わりに下が跳ねない）
+  const [held, setHeld] = useState(false)
   // 意味がまだ無い言葉に書き始めるときの id（書くたびに変わらないように持つ）
   const [firstSenseId] = useState(createId)
 
@@ -101,9 +123,14 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
   }, [isRemoved])
 
   const writing = isWriting(completion)
+  const isPending = word?.completionStatus === 'pending'
+  /** これから AI の文章が届く */
+  const busy = writing || isPending
+  if (busy && !held) setHeld(true)
   useEffect(() => {
-    if (!writing) setRewriteIndex(null)
-  }, [writing])
+    if (!busy) setRewriteIndex(null)
+  }, [busy])
+  const senseKeys = useSenseKeys()
 
   const closeButton = <IconButton label="詳細を閉じる" icon={<LuX />} onClick={onClose} className="-mr-3" />
 
@@ -138,18 +165,25 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
     .map((setting) => setting.key)
 
   // 一覧の行を仮に見せている間と、AI が書いている間は直さない
-  const isPending = word.completionStatus === 'pending'
   const editable = !isPlaceholderData && !writing
   const savedSenses: Array<SenseValues & { id?: string }> = isPlaceholderData ? (word.meanings ?? []) : word.meanings
+  // 書いた分は、保存した姿が画面に届くまで重ねて見せ続ける（一度出た字を消さない）
+  const isAhead =
+    writing ||
+    (completion?.phase === 'handedOff' && isPending) ||
+    (completion?.phase === 'done' && isPlaceholderData)
   const senses: Array<SenseValues & { id?: string }> =
-    writing && completion ? mergeWriting(savedSenses, completion.meanings, rewriteIndex) : savedSenses
+    isAhead && completion ? mergeWriting(savedSenses, completion.meanings, rewriteIndex) : savedSenses
   const selected = Math.min(senseIndex, Math.max(senses.length - 1, 0))
   const addedSense = addedId && !senses.some((sense) => sense.id === addedId) ? addedId : null
   const sense = addedSense ? {} : (senses[selected] ?? {})
   const senseId = addedSense ?? sense.id ?? firstSenseId
+  const senseKey = senseKeys(addedSense, sense.id, selected)
   const canAddSense =
     editable && !isPending && !!senses[0]?.meaning && senses.length < MAX_SENSES && !addedSense
   const phonetic = sense.phonetic ?? ''
+  /** 写真や場所を足せる */
+  const canEditWord = editable && !isPending
 
   const speak = async () => {
     setSpeaking(true)
@@ -190,7 +224,7 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
     <article data-word-panel={variant} data-word-id={wordId} className="pb-2">
       <header>
         <div className="flex items-start gap-1">
-          <h2 className="min-w-0 flex-1">
+          <h2 className="@container min-w-0 flex-1">
             <EditableText
               label="言葉"
               value={word.text}
@@ -199,7 +233,9 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
               onSave={(value) => edit(setWordField('text', value))}
               // 長い言葉や一節は、画面を埋めないよう小さく組む
               className={cn('font-word leading-snug', word.text.length > 24 ? 'text-2xl' : 'text-[2rem]')}
-            />
+            >
+              <FitWord text={word.text} />
+            </EditableText>
           </h2>
           <IconButton
             label="発音を聞く"
@@ -210,7 +246,9 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
           />
           <div className="mt-1">{closeButton}</div>
         </div>
-        {phonetic ? <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">{phonetic}</p> : null}
+        {phonetic || held ? (
+          <p className="min-h-[1lh] text-sm text-ink-muted [overflow-wrap:anywhere]">{phonetic}</p>
+        ) : null}
         <BrushStroke variant="divider" className="mt-2 text-ink/15" />
         <div className="mt-2 flex min-h-11 items-center gap-3">
           <button
@@ -258,7 +296,7 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
           ) : (
             <div className="max-w-48">
               <EditableText
-                key={senseId}
+                key={senseKey}
                 label="品詞"
                 value={sense.partOfSpeech ?? ''}
                 disabled={!editable || !sense.meaning}
@@ -270,29 +308,35 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
             </div>
           )}
         </div>
-        {canAddSense && (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<LuPlus aria-hidden />}
-            className="-mr-3 shrink-0 text-ink-muted"
-            onClick={() => setAddedId(createId())}
-          >
-            意味
-          </Button>
+        {(canAddSense || (busy && !addedSense && senses.length < MAX_SENSES)) && (
+          <Reveal show={canAddSense} className="-mr-3 shrink-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<LuPlus aria-hidden />}
+              className="text-ink-muted"
+              onClick={() => setAddedId(createId())}
+            >
+              意味
+            </Button>
+          </Reveal>
         )}
       </div>
 
       <div className="mt-1" data-collectable>
-        <InkSequence streaming={writing || (isPending && !isPlaceholderData)}>
+        <InkSequence streaming={busy}>
           <SenseView
             // 意味を切り替えたら、書きかけの欄は持ち越さない
-            key={senseId}
+            key={senseKey}
+            inkKey={senseKey}
             sense={sense}
+            saved={savedSenses[selected]}
             // 意味が1つのときの品詞は、上の段で見せる
             showPartOfSpeech={senses.length > 1 || !!addedSense}
             fields={fields}
             writing={writing}
+            busy={busy}
+            reserve={held}
             editable={editable}
             onChange={(field, value) => {
               if (addedSense && !value) return
@@ -302,7 +346,7 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
           />
         </InkSequence>
         {/* 一覧の行を仮に見せている間は、残りの欄が来ることを骨組みで伝える */}
-        {isPlaceholderData && (
+        {isPlaceholderData && !held && (
           <SkeletonRegion className="mt-4 space-y-2">
             <Skeleton className="h-5 w-full" />
             <Skeleton className="h-5 w-2/3" />
@@ -332,8 +376,8 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
         </p>
       )}
 
-      {editable && senses.length > 1 && !addedSense && word.meanings[selected] && (
-        <div className="mt-2">
+      {senses.length > 1 && !addedSense && (busy || (editable && word.meanings[selected])) && (
+        <Reveal show={editable && !!word.meanings[selected]} className="mt-2">
           <Button
             variant="ghost"
             size="sm"
@@ -345,23 +389,34 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
           >
             この意味を消す
           </Button>
-        </div>
+        </Reveal>
       )}
 
       <div className="mt-6 space-y-3 border-t border-line pt-4">
-        <PhotoBlock imageKey={word.imageKey} editable={editable && !isPending} onChange={changePhoto} />
-        <Location
-          value={word.locationLabel ?? ''}
-          editable={editable && !isPending}
-          onSave={(value) => edit(setWordField('locationLabel', value || null))}
-        />
-        {!isPlaceholderData && (
-          <AskAi
-            busy={writing || isPending}
-            canRewrite={!!word.meanings[selected]?.meaning && !addedSense}
-            onFill={(prompt) => askAi(prompt, false)}
-            onRewrite={(prompt) => askAi(prompt, true)}
+        <Reveal show={!!word.imageKey || canEditWord}>
+          <PhotoBlock
+            imageKey={word.imageKey}
+            // 添える前の場所は、使えない間も取っておく
+            editable={word.imageKey ? canEditWord : canEditWord || held}
+            onChange={changePhoto}
           />
+        </Reveal>
+        <Reveal show={!!word.locationLabel || canEditWord}>
+          <Location
+            value={word.locationLabel ?? ''}
+            editable={canEditWord || (held && !word.locationLabel)}
+            onSave={(value) => edit(setWordField('locationLabel', value || null))}
+          />
+        </Reveal>
+        {(held || !isPlaceholderData) && (
+          <Reveal show={!isPlaceholderData && !busy}>
+            <AskAi
+              busy={busy}
+              canRewrite={!!word.meanings[selected]?.meaning && !addedSense}
+              onFill={(prompt) => askAi(prompt, false)}
+              onRewrite={(prompt) => askAi(prompt, true)}
+            />
+          </Reveal>
         )}
       </div>
 
@@ -434,11 +489,18 @@ function Location({
   onSave: (value: string) => void
 }) {
   const [isAdding, setAdding] = useState(false)
+  // キーで書くのをやめたら、押したボタンへ焦点を戻す
+  const returnRef = useRef(false)
   if (!value && !isAdding) {
     if (!editable) return null
     return (
       <div>
         <button
+          ref={(element) => {
+            if (!element || !returnRef.current) return
+            returnRef.current = false
+            element.focus({ preventScroll: true })
+          }}
           type="button"
           onClick={() => setAdding(true)}
           className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3 text-[13px] text-ink-muted before:absolute before:inset-x-0 before:-inset-y-1 active:bg-wash lg:hover:bg-wash"
@@ -459,7 +521,10 @@ function Location({
           onSave={onSave}
           disabled={!editable}
           startEditing={isAdding}
-          onDone={() => setAdding(false)}
+          onDone={(byKey) => {
+            returnRef.current = byKey
+            setAdding(false)
+          }}
         />
       </div>
     </div>

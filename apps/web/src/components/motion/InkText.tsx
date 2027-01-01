@@ -99,6 +99,8 @@ export interface InkTextProps {
   writeOnMount?: boolean
   announce?: boolean
   onSettled?: () => void
+  /** InkSequence の中で欄を見分ける名前。部品が作り直されても、書いた所から続ける */
+  inkKey?: string
 }
 
 /**
@@ -134,7 +136,8 @@ function InkBlock({
   reserveLines = 0,
   as: Element = 'p',
   className,
-}: Pick<InkTextProps, 'text' | 'reserveLines' | 'as' | 'className'> & {
+  inkKey,
+}: Pick<InkTextProps, 'text' | 'reserveLines' | 'as' | 'className' | 'inkKey'> & {
   controller: InkController
 }) {
   const elementRef = useRef<HTMLElement | null>(null)
@@ -147,8 +150,9 @@ function InkBlock({
     return [0, ...characters.map((character) => (end += character.length))]
   }, [characters])
   const previousRef = useRef<string[]>(characters)
-  const hasInkedRef = useRef(isInking)
-  hasInkedRef.current ||= isInking
+  // 一度取った行数は減らさない（書き終わりに下の内容が跳ねないように）
+  const reservedRef = useRef(0)
+  if (isInking) reservedRef.current = Math.max(reservedRef.current, reserveLines)
   const [ranges] = useState(createInkRanges)
   const dryTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -156,8 +160,11 @@ function InkBlock({
   const targetRef = useRef<InkTarget | null>(null)
   targetRef.current ??= {
     node: () => elementRef.current,
+    id: inkKey,
+    characters,
     length: characters.length,
     shown: 0,
+    dark: 0,
     text,
     draw: () => drawRef.current(),
   }
@@ -171,10 +178,16 @@ function InkBlock({
     const shown = Math.min(target.shown, characters.length)
     if (!controller.isInking() || !node) {
       ranges.clear()
+      target.dark = characters.length
     } else {
-      ranges.apply(node, offsets[shown], offsets[Math.max(shown - WET_CHARACTERS, 0)])
+      // 薄く見せるのは、まだ一度も濃くしていない字だけ
+      target.dark = Math.max(target.dark, shown - WET_CHARACTERS)
+      ranges.apply(node, offsets[shown], offsets[Math.min(target.dark, shown)])
       // 受信を待つ間に、書いた字が薄いまま残らないようにする
-      dryTimerRef.current = setTimeout(ranges.dry, DURATION.ink * 1000)
+      dryTimerRef.current = setTimeout(() => {
+        ranges.dry()
+        target.dark = shown
+      }, DURATION.ink * 1000)
     }
 
     // 書き進んだ行の下書き線を消す
@@ -205,10 +218,13 @@ function InkBlock({
     const previous = previousRef.current
     previousRef.current = characters
     target.text = text
+    target.characters = characters
     target.length = characters.length
     // 書き直された所からは、もう一度書く
     if (previous !== characters && controller.isInking()) {
-      target.shown = Math.min(target.shown, commonPrefixLength(previous, characters))
+      const same = commonPrefixLength(previous, characters)
+      target.shown = Math.min(target.shown, same)
+      target.dark = Math.min(target.dark, same)
     }
     controller.update(target)
     target.draw()
@@ -222,14 +238,12 @@ function InkBlock({
       data-inking={isInking || undefined}
       style={
         // 一度書いた欄は、取っておいた高さを保つ
-        hasInkedRef.current && reserveLines > 0
-          ? { minHeight: `calc(${reserveLines} * 1lh)` }
-          : undefined
+        reservedRef.current > 0 ? { minHeight: `calc(${reservedRef.current} * 1lh)` } : undefined
       }
       className={cn(reserveLines > 0 && 'relative', className)}
     >
       {/* 読み上げは書き終えてから全文を1回。書いている途中は読ませない */}
-      <span ref={textRef} aria-hidden={isInking || undefined}>
+      <span ref={textRef} data-ink="" aria-hidden={isInking || undefined}>
         {text}
       </span>
       {isInking &&

@@ -3,6 +3,7 @@
 	"private": true,
 	"scripts": {
 		"e2e": "playwright test",
+		"e2e:app": "playwright test --config playwright.app.config.ts",
 		"typecheck": "tsc --noEmit",
 		"lint": "eslint ."
 	},

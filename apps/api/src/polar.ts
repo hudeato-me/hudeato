@@ -5,7 +5,7 @@ import {
 } from "@polar-sh/sdk/webhooks";
 import type { Context } from "hono";
 import { createDb } from "./db";
-import { logError } from "./lib/log";
+import { logError, logWarn } from "./lib/log";
 import { getBillingConfig } from "./modules/billing/config";
 import { clearSubscriptionCache } from "./modules/billing/entitlement";
 import { applySubscription } from "./modules/billing/sync";
@@ -47,6 +47,8 @@ export const handlePolarWebhook = async (
 		event = validateEvent(body, c.req.header(), config.webhookSecret);
 	} catch (error) {
 		if (error instanceof WebhookVerificationError) {
+			// 署名の鍵が食い違うと契約が反映されないので、気づけるようにする
+			logWarn("billing.webhook_rejected");
 			return c.json({ error: "invalid_signature" }, 403);
 		}
 		if (error instanceof SDKValidationError) {

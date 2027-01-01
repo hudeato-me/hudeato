@@ -26,6 +26,7 @@ import authConfig from "./routes/auth-config";
 import onboarding from "./routes/onboarding";
 import billing from "./routes/billing";
 import billingPlans from "./routes/billing-plans";
+import health from "./routes/health";
 import { rateLimiter } from "./utils/rate-limiter";
 
 // ライブラリが直接書くログにも、利用者の値を残さない
@@ -148,9 +149,7 @@ app.get("/", (c) => {
 	return c.text("Hello Hono on Cloudflare Workers!");
 });
 
-app.get("/health", (c) => {
-	return c.json({ status: "ok" });
-});
+app.route("/health", health);
 
 // fetch(HTTP) と queue(AI補完 consumer) を1つのWorkerでエクスポートする。
 // AppType は typeof routes を維持するので RPC 型は壊れない。

@@ -28,3 +28,6 @@ POLAR_WEBHOOK_SECRET=""
 POLAR_PRO_PRODUCT_ID=""
 # 手元ではテスト環境を使う
 POLAR_SERVER="sandbox"
+# /health/ready（DB と Redis の確認）を読む合い言葉。空なら経路を閉じる
+# 呼び方: Authorization: Bearer <この値>
+HEALTH_CHECK_TOKEN=""

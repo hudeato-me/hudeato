@@ -1,6 +1,7 @@
 import type { R2Bucket } from "@cloudflare/workers-types";
 import { eq } from "drizzle-orm";
 import { user } from "../../db";
+import { logError } from "../../lib/log";
 import type { Bindings } from "../../types/bindings";
 import type { Db } from "../../types/words-route-type";
 import { cancelSubscriptionForUser } from "../billing/service";
@@ -54,7 +55,16 @@ export const deleteUserImages = async (
 export const deleteAccount = async (
 	context: BeforeDeleteUserContext,
 ): Promise<void> => {
-	await runBeforeDeleteHooks(context);
-	await deleteUserImages(context.env.IMAGES_BUCKET, context.userId);
-	await context.db.delete(user).where(eq(user.id, context.userId));
+	// どこで止まったかを残す（解約だけ済んで残る場合がある）
+	let step = "subscription";
+	try {
+		await runBeforeDeleteHooks(context);
+		step = "images";
+		await deleteUserImages(context.env.IMAGES_BUCKET, context.userId);
+		step = "records";
+		await context.db.delete(user).where(eq(user.id, context.userId));
+	} catch (error) {
+		logError("account.delete_failed", error, { step });
+		throw error;
+	}
 };

@@ -3,7 +3,7 @@ import { Image } from 'expo-image'
 import { StyleSheet, View } from 'react-native'
 import { apiBaseUrl } from '~/lib/api-base-url'
 import { sessionCookie } from '~/lib/auth-client'
-import { space } from '~/theme'
+import { colors, space } from '~/theme'
 import { Icon } from '~/ui/Icon'
 import { PhraseText } from '~/ui/PhraseText'
 import { Text } from '~/ui/Text'
@@ -67,7 +67,7 @@ export function CardFront({
 }
 
 /**
- * 裏。墨の面に、答えと思い出す手がかり（写真・場所）を置く。
+ * 裏。答えと思い出す手がかり（写真・場所）を置く。左上の見出しで裏だと分かる。
  * 言葉は必ず見えるようにし、意味は長いほど数と行を絞る（全部は「くわしく」で読む）。
  */
 export function CardBack({ card, direction }: { card: Card; direction: QuizDirection }) {
@@ -78,9 +78,17 @@ export function CardBack({ card, direction }: { card: Card; direction: QuizDirec
   const meanings = card.meanings.slice(0, isDense ? 1 : BACK_MEANINGS)
   const example = isDense ? '' : card.meanings[0]?.example?.trim()
   const cookie = sessionCookie()
+  // 意味が1つなら品詞は見出しに、複数なら意味ごとに添える
+  const isSingle = card.meanings.length === 1
+  const heading = [isWordBack ? '言葉' : '意味', isSingle ? card.meanings[0]!.partOfSpeech : null]
+    .filter(Boolean)
+    .join('　')
 
   return (
     <View style={styles.face}>
+      <Text variant="caption" tone="muted">
+        {heading}
+      </Text>
       {card.imageKey && (
         <Image
           source={{
@@ -98,7 +106,6 @@ export function CardBack({ card, direction }: { card: Card; direction: QuizDirec
         <View style={styles.answerBody}>
           <Text
             font="word"
-            tone="paper"
             align="center"
             numberOfLines={isWordBack ? 5 : 2}
             style={
@@ -115,13 +122,12 @@ export function CardBack({ card, direction }: { card: Card; direction: QuizDirec
           <View style={styles.meanings}>
             {meanings.map((meaning) => (
               <View key={meaning.id} style={styles.meaningRow}>
-                {meaning.partOfSpeech && (
-                  <Text variant="caption" style={styles.dim}>
+                {!isSingle && meaning.partOfSpeech && (
+                  <Text variant="caption" tone="muted">
                     {meaning.partOfSpeech}
                   </Text>
                 )}
                 <PhraseText
-                  tone="paper"
                   align="center"
                   numberOfLines={isDense ? 6 : 3}
                   style={isWordBack || isDense ? styles.backMeaningSmall : styles.backMeaning}
@@ -132,13 +138,13 @@ export function CardBack({ card, direction }: { card: Card; direction: QuizDirec
               </View>
             ))}
             {card.meanings.length > meanings.length && (
-              <Text variant="caption" align="center" style={styles.dim}>
+              <Text variant="caption" tone="muted" align="center">
                 ほか {card.meanings.length - meanings.length} 件
               </Text>
             )}
           </View>
           {example ? (
-            <Text variant="label" align="center" numberOfLines={2} phrases style={[styles.dim, styles.example]}>
+            <Text variant="label" tone="muted" align="center" numberOfLines={2} phrases style={styles.example}>
               {example}
             </Text>
           ) : null}
@@ -146,8 +152,8 @@ export function CardBack({ card, direction }: { card: Card; direction: QuizDirec
       </View>
       {card.locationLabel && (
         <View style={styles.location}>
-          <Icon name="map-pin" size={13} color={DIM} />
-          <Text variant="caption" numberOfLines={1} style={[styles.dim, styles.locationText]}>
+          <Icon name="map-pin" size={13} color={colors.inkMuted} />
+          <Text variant="caption" tone="muted" numberOfLines={1} style={styles.locationText}>
             {card.locationLabel}
           </Text>
         </View>
@@ -155,8 +161,6 @@ export function CardBack({ card, direction }: { card: Card; direction: QuizDirec
     </View>
   )
 }
-
-const DIM = 'rgba(252, 251, 248, 0.68)'
 
 const styles = StyleSheet.create({
   face: { flex: 1, padding: space(6), gap: space(3) },
@@ -167,14 +171,13 @@ const styles = StyleSheet.create({
   meaningLong: { fontSize: 17, lineHeight: 28 },
   answer: { flex: 1, overflow: 'hidden' },
   answerBody: { marginVertical: 'auto', alignItems: 'center', gap: space(4) },
-  backWord: { fontSize: 20, lineHeight: 30, color: DIM },
+  backWord: { fontSize: 20, lineHeight: 30, color: colors.inkMuted },
   meanings: { alignSelf: 'stretch', gap: space(3) },
   meaningRow: { alignItems: 'center', gap: space(0.5) },
   backMeaning: { fontSize: 20, lineHeight: 32 },
   backMeaningSmall: { fontSize: 15, lineHeight: 24 },
-  dim: { color: DIM },
   example: { fontWeight: '400' },
-  image: { height: '32%', borderRadius: 12, backgroundColor: 'rgba(252, 251, 248, 0.1)' },
+  image: { height: '32%', borderRadius: 12, backgroundColor: colors.wash },
   location: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(1.5) },
   locationText: { flexShrink: 1 },
 })

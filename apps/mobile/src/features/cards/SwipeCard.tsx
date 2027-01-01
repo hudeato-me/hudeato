@@ -325,7 +325,7 @@ export function SwipeCard({
           dragStyle,
         ]}
       >
-        <Animated.View style={[styles.side, styles.front, frontStyle]}>
+        <Animated.View style={[styles.side, styles.paper, frontStyle]}>
           <Animated.View style={[styles.content, contentStyle]}>
             <CardFront card={card} direction={direction} showHint={showHint} />
           </Animated.View>
@@ -333,11 +333,10 @@ export function SwipeCard({
             <Shade color={colors.ink} />
           </Animated.View>
         </Animated.View>
-        <Animated.View style={[styles.side, styles.back, backStyle]}>
+        <Animated.View style={[styles.side, styles.paper, backStyle]}>
           <CardBack card={card} direction={direction} />
-          {/* 墨の面は暗くできないので、光の当たる側を明るくする */}
           <Animated.View style={[styles.shade, shadeStyle]}>
-            <Shade color={colors.paper} />
+            <Shade color={colors.ink} />
           </Animated.View>
         </Animated.View>
 
@@ -387,9 +386,8 @@ const styles = StyleSheet.create({
     backfaceVisibility: 'hidden',
     boxShadow: '0px 6px 24px rgba(29, 28, 26, 0.10)',
   },
-  front: { backgroundColor: colors.paperRaised, borderWidth: 1, borderColor: colors.line },
+  paper: { backgroundColor: colors.paperRaised, borderWidth: 1, borderColor: colors.line },
   content: { flex: 1 },
-  back: { backgroundColor: colors.ink },
   shade: { ...StyleSheet.absoluteFillObject, pointerEvents: 'none' },
   stamp: { position: 'absolute', top: space(5) },
   stampKnown: { left: space(5) },

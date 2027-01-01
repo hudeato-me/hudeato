@@ -61,6 +61,8 @@ interface FitJob {
     block?: HTMLElement
     fittedWidth: number
     observer?: ResizeObserver
+    /** 描き直しや取り外しで捨てた。後から届く予約で見張り直さない */
+    disposed?: boolean
 }
 
 const pendingJobs = new Set<FitJob>()
@@ -163,7 +165,7 @@ function fitPending() {
         })
         // 見張り始めは次のコマにする（通知の中で親を見張ると、ブラウザが通知の繰り返しとして扱う）
         requestAnimationFrame(() => {
-            if (job.span.isConnected) job.observer?.observe(job.block)
+            if (!job.disposed) job.observer?.observe(job.block)
         })
     })
 }
@@ -178,6 +180,7 @@ function useFitPhrases(ref: RefObject<HTMLSpanElement | null>, clauses: string[]
         fitAfterLayout(job)
         document.fonts.addEventListener('loadingdone', refit)
         return () => {
+            job.disposed = true
             unfitted.delete(span)
             firstLayout?.unobserve(span)
             pendingJobs.delete(job)

@@ -27,6 +27,9 @@ const prepare = async (context: BrowserContext, page: Page) => {
 		},
 	});
 	expect(signUp.ok()).toBe(true);
+	// 初回の案内は別のテストで確かめる
+	const onboarded = await context.request.post(`${API_URL}/api/v1/onboarding/complete`, { headers });
+	expect(onboarded.ok()).toBe(true);
 	const created = await context.request.post(`${API_URL}/api/v1/sets`, {
 		headers,
 		data: { name: "季節の言葉" },

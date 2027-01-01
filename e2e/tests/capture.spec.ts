@@ -143,7 +143,8 @@ test("⌘K から探し、無い言葉はそのまま集め、削除は取り消
 	await expect(panel(page).getByRole("heading", { name: new RegExp(text) })).toBeVisible();
 
 	await panel(page).getByRole("button", { name: "削除" }).click();
-	await expect(panel(page)).toHaveCount(0);
+	// 2ペインは次の言葉へ移り、シートは閉じる
+	await expect(panel(page).getByRole("heading", { name: new RegExp(text) })).toHaveCount(0);
 	await page.getByRole("button", { name: "取り消す" }).click();
 	await expect(
 		page.getByText(text, { exact: true }).filter({ visible: true }).first(),

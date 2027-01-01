@@ -137,7 +137,7 @@ test("案内をあとにすると、見本の形でセットができる", async
 
 	await expect(page).toHaveURL(/\/dashboard/);
 	await expect(
-		page.getByRole("heading", { name: "まだ言葉がありません" }),
+		page.getByRole("heading", { name: "最初の言葉を集めましょう" }),
 	).toBeVisible();
 	await page.reload();
 	await expect(page).toHaveURL(/\/dashboard/);

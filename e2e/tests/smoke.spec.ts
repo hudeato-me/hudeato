@@ -115,7 +115,7 @@ test("セッションが切れた端末で別の人が登録しても、前の�
 
 	// 案内を後回しにするとセットが1つできるので、新しい人の空のホームが見える
 	await expect(
-		page.getByRole("heading", { name: "まだ言葉がありません" }),
+		page.getByRole("heading", { name: "最初の言葉を集めましょう" }),
 	).toBeVisible();
 	await expect(seededWord).toHaveCount(0);
 });

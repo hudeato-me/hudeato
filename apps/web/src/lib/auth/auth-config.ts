@@ -1,5 +1,4 @@
-import { AuthConfigSchema, type AuthConfig } from '@hudeato/schema'
-import { client } from '~/lib/api-client'
+import type { AuthConfig } from '@hudeato/schema'
 
 const STORAGE_KEY = 'hudeato:auth-config'
 // これ以上は待たせない。使えるか分からない手段は出さずに進める
@@ -9,15 +8,19 @@ const NONE: AuthConfig = { google: false, passkey: false, passwordReset: false }
 
 export const authConfigKey = ['auth-config'] as const
 
+// 通信と検証の部品は重いので、使うときに読む（最初に読むコードに含めない）
+const loadSchema = async () => (await import('@hudeato/schema')).AuthConfigSchema
+
 export async function fetchAuthConfig(signal?: AbortSignal): Promise<AuthConfig> {
+  const { client } = await import('~/lib/api-client')
   const res = await client.api['auth-config'].$get({}, { init: { signal } })
   if (!res.ok) throw new Error(`auth-config: ${res.status}`)
-  return AuthConfigSchema.parse(await res.json())
+  return (await loadSchema()).parse(await res.json())
 }
 
-const readStored = (): AuthConfig => {
+const readStored = async (): Promise<AuthConfig> => {
   try {
-    const parsed = AuthConfigSchema.safeParse(
+    const parsed = (await loadSchema()).safeParse(
       JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null'),
     )
     return parsed.success ? parsed.data : NONE

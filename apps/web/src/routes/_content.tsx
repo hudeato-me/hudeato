@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
-import { AnimatePresence } from 'motion/react'
-import { useCallback, useState } from 'react'
+import { AnimatePresence, MotionConfig } from 'motion/react'
+import { useCallback, useEffect, useState } from 'react'
 import { PasskeyOffer } from '~/components/auth/PasskeyOffer'
 import { LimitDialogProvider } from '~/components/billing/limit-dialog'
 import { ConnectionErrorScreen } from '~/components/ConnectionErrorScreen'
@@ -14,6 +14,7 @@ import { Header } from '~/components/shell/Header'
 import { Sidebar } from '~/components/shell/Sidebar'
 import { WordSetDialogs, type WordSetDialog } from '~/components/shell/WordSetDialogs'
 import { WordSetList, type WordSetListProps } from '~/components/shell/WordSetList'
+import { preloadToasts } from '~/components/ui/toast'
 import { Button } from '~/components/ui/Button'
 import { ErrorState } from '~/components/ui/ErrorState'
 import { FlightLayer } from '~/components/motion/flight'
@@ -62,7 +63,18 @@ export const Route = createFileRoute('/_content')({
 
 function OwnedContentLayout() {
     const { session } = Route.useRouteContext()
-    return useOwnedCache(session.user.id) ? <ContentLayout /> : <AppSkeleton />
+    const isOwned = useOwnedCache(session.user.id)
+    // このあと通知（保存の失敗・取り消し）がすぐ出せるように、先に読んでおく
+    useEffect(() => {
+        preloadToasts()
+    }, [])
+    // OS の「動きを減らす」設定では、位置や大きさの動きを止める。
+    // 動きの部品を使うのは中の画面だけなので、ここに置いて公開ページの読み込みを軽くする
+    return (
+        <MotionConfig reducedMotion="user">
+            {isOwned ? <ContentLayout /> : <AppSkeleton />}
+        </MotionConfig>
+    )
 }
 
 function ContentLayout() {

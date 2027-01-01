@@ -9,13 +9,12 @@ import {
 import { QueryClientProvider } from '@tanstack/react-query'
 import * as React from 'react'
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
-import { MotionConfig } from 'motion/react'
 import { NotFound } from '~/components/NotFound'
 import { ToastProvider } from '~/components/ui/toast'
 import appCss from '~/styles/app.css?url'
 import { seo } from '~/utils/seo'
 import { fontLoaderScript, loadFonts } from '~/lib/fonts'
-import { createQueryClient, persistUserCache } from '~/lib/query-client'
+import { cacheHintScript, createQueryClient, persistUserCache } from '~/lib/query-client'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -56,7 +55,7 @@ export const Route = createRootRoute({
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
     ],
     // 書体は描画を止めずに読む
-    scripts: [{ children: fontLoaderScript }],
+    scripts: [{ children: cacheHintScript }, { children: fontLoaderScript }],
   }),
   errorComponent: DefaultCatchBoundary,
   notFoundComponent: () => <NotFound />,
@@ -84,10 +83,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <QueryClientProvider client={queryClient}>
-          {/* OS の「動きを減らす」設定では、位置や大きさの動きを止める */}
-          <MotionConfig reducedMotion="user">
-            <ToastProvider>{children}</ToastProvider>
-          </MotionConfig>
+          <ToastProvider>{children}</ToastProvider>
         </QueryClientProvider>
         <Scripts />
       </body>

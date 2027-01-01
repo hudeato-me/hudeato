@@ -1,53 +1,40 @@
-import {
-  ErrorComponent,
-  Link,
-  rootRouteId,
-  useMatch,
-  useRouter,
-} from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import type { ErrorComponentProps } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { Button, buttonClassName } from '~/components/ui/Button'
+import { ErrorState } from '~/components/ui/ErrorState'
+import { HapticOverlay } from '~/components/ui/haptic'
 
-export function DefaultCatchBoundary({ error }: ErrorComponentProps) {
+export function DefaultCatchBoundary({ error, reset }: ErrorComponentProps) {
   const router = useRouter()
-  const isRoot = useMatch({
-    strict: false,
-    select: (state) => state.id === rootRouteId,
-  })
 
-  console.error('DefaultCatchBoundary Error:', error)
+  useEffect(() => {
+    console.error('DefaultCatchBoundary Error:', error)
+  }, [error])
 
   return (
-    <div className="min-w-0 flex-1 p-4 flex flex-col items-center justify-center gap-6">
-      <ErrorComponent error={error} />
-      <div className="flex gap-2 items-center flex-wrap">
-        <button
-          onClick={() => {
-            router.invalidate()
-          }}
-          className={`px-2 py-1 bg-gray-600 dark:bg-gray-700 rounded-sm text-white uppercase font-extrabold`}
-        >
-          Try Again
-        </button>
-        {isRoot ? (
-          <Link
-            to="/"
-            className={`px-2 py-1 bg-gray-600 dark:bg-gray-700 rounded-sm text-white uppercase font-extrabold`}
-          >
-            Home
-          </Link>
-        ) : (
-          <Link
-            to="/"
-            className={`px-2 py-1 bg-gray-600 dark:bg-gray-700 rounded-sm text-white uppercase font-extrabold`}
-            onClick={(e) => {
-              e.preventDefault()
-              window.history.back()
-            }}
-          >
-            Go Back
-          </Link>
-        )}
-      </div>
+    <div className="flex min-h-[70dvh] min-w-0 flex-1 items-center justify-center">
+      <ErrorState
+        headingLevel="h1"
+        title="画面を表示できませんでした"
+        description="もう一度読み込んでも直らないときは、ページを再読み込みしてください。"
+        onRetry={() => {
+          reset()
+          void router.invalidate()
+        }}
+        secondaryAction={
+          <>
+            {/* 配信の更新で古いファイルが消えた場合は、全体の読み込み直しが要る */}
+            <Button variant="secondary" onClick={() => window.location.reload()}>
+              ページを再読み込み
+            </Button>
+            <Link to="/dashboard" className={buttonClassName({ variant: 'ghost' })}>
+              ホームへ
+              <HapticOverlay />
+            </Link>
+          </>
+        }
+      />
     </div>
   )
 }

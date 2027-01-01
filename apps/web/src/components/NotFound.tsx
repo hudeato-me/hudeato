@@ -1,25 +1,30 @@
 import { Link } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import { LuFileQuestion } from 'react-icons/lu'
+import { Button, buttonClassName } from '~/components/ui/Button'
+import { EmptyState } from '~/components/ui/EmptyState'
+import { HapticOverlay } from '~/components/ui/haptic'
 
-export function NotFound({ children }: { children?: any }) {
+export function NotFound({ children }: { children?: ReactNode }) {
   return (
-    <div className="space-y-2 p-2">
-      <div className="text-gray-600 dark:text-gray-400">
-        {children || <p>The page you are looking for does not exist.</p>}
-      </div>
-      <p className="flex items-center gap-2 flex-wrap">
-        <button
-          onClick={() => window.history.back()}
-          className="bg-emerald-500 text-white px-2 py-1 rounded-sm uppercase font-black text-sm"
-        >
-          Go back
-        </button>
-        <Link
-          to="/"
-          className="bg-cyan-600 text-white px-2 py-1 rounded-sm uppercase font-black text-sm"
-        >
-          Start Over
-        </Link>
-      </p>
+    <div className="flex min-h-[70dvh] items-center justify-center">
+      <EmptyState
+        headingLevel="h1"
+        icon={<LuFileQuestion />}
+        title="このページは見つかりません"
+        description={children ?? '移動または削除されたか、URL が間違っている可能性があります。'}
+        action={
+          <Link to="/dashboard" className={buttonClassName()}>
+            ホームへ
+            <HapticOverlay />
+          </Link>
+        }
+        secondaryAction={
+          <Button variant="ghost" onClick={() => window.history.back()}>
+            前の画面に戻る
+          </Button>
+        }
+      />
     </div>
   )
 }

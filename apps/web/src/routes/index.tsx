@@ -17,7 +17,7 @@ function Home() {
       {/* --- 筆跡のエフェクト*/}
       <DrawingCanvas />
 
-      <header className="fixed top-0 left-0 right-0 z-50 px-4 py-3 md:px-6 md:py-4 flex items-center justify-between bg-white/20 backdrop-blur-2xl border-b border-white/40 transition-all duration-300 ring-1 ring-white/20">
+      <header className="fixed top-0 left-0 right-0 z-50 py-3 md:py-4 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-[max(1rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))] flex items-center justify-between bg-white/20 backdrop-blur-2xl border-b border-white/40 transition-all duration-300 ring-1 ring-white/20">
         <img src="/logo.png" alt="hudeato.me logo" className="h-12 object-contain md:h-16" />
         <div className="flex gap-2 md:gap-3">
           <Link

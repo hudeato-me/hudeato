@@ -9,7 +9,9 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { persistQueryClient } from '@tanstack/react-query-persist-client'
 import * as React from 'react'
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
+import { MotionConfig } from 'motion/react'
 import { NotFound } from '~/components/NotFound'
+import { ToastProvider } from '~/components/ui/toast'
 import appCss from '~/styles/app.css?url'
 import { seo } from '~/utils/seo'
 import { createQueryClient, asyncPersister } from '~/lib/query-client'
@@ -22,7 +24,12 @@ export const Route = createRootRoute({
       },
       {
         name: 'viewport',
-        content: 'width=device-width, initial-scale=1',
+        content: 'width=device-width, initial-scale=1, viewport-fit=cover',
+      },
+      {
+        // app.css の --color-paper と同じ色
+        name: 'theme-color',
+        content: '#fcfbf8',
       },
       ...seo({
         title: 'Hudeato - 英語学習をもっとスマートに',
@@ -44,6 +51,12 @@ export const Route = createRootRoute({
       {
         rel: 'stylesheet',
         href: 'https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;700&family=Inter:wght@400;500;600;700;800&family=Zen+Maru+Gothic:wght@500;700&display=swap',
+      },
+      {
+        // アプリの書体。UI は Noto Sans JP、集めた言葉は Klee One、見せ場は Yuji Syuku。
+        // 和文は分割配信されるため、使った字のぶんだけが読み込まれる
+        rel: 'stylesheet',
+        href: 'https://fonts.googleapis.com/css2?family=Klee+One&family=Noto+Sans+JP:wght@400;500&family=Yuji+Syuku&display=swap',
       },
       { rel: 'icon', href: '/favicon.ico' },
     ],
@@ -76,7 +89,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <QueryClientProvider client={queryClient}>
-          {children}
+          {/* OS の「動きを減らす」設定では、位置や大きさの動きを止める */}
+          <MotionConfig reducedMotion="user">
+            <ToastProvider>{children}</ToastProvider>
+          </MotionConfig>
         </QueryClientProvider>
         <Scripts />
       </body>

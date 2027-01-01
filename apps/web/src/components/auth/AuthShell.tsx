@@ -18,7 +18,7 @@ export function AuthShell({
   children: ReactNode
 }) {
   return (
-    <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+    <div data-auth-screen className="min-h-dvh bg-paper lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <aside
         ref={asideRef}
         className="paper-grain hidden border-r border-line bg-paper-sunken p-10 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col"

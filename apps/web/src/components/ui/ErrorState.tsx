@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { LuRotateCw, LuTriangleAlert } from 'react-icons/lu'
 import { cn } from '~/lib/cn'
 import { Button } from './Button'
+import { AlertIcon, RetryIcon } from './core-icons'
 
 export interface ErrorStateProps {
   /** 何が起きたか */
@@ -34,7 +34,7 @@ export function ErrorState({
         aria-hidden="true"
         className="mb-5 flex size-16 items-center justify-center rounded-full bg-danger-soft text-2xl text-danger"
       >
-        {icon ?? <LuTriangleAlert />}
+        {icon ?? <AlertIcon />}
       </span>
       <div role="alert">
         <Heading className="text-phrase text-[17px] font-medium text-ink">{title}</Heading>
@@ -45,7 +45,7 @@ export function ErrorState({
       {(onRetry || secondaryAction) && (
         <div className="mt-6 flex flex-col items-center gap-2">
           {onRetry && (
-            <Button onClick={onRetry} loading={isRetrying} icon={<LuRotateCw aria-hidden />}>
+            <Button onClick={onRetry} loading={isRetrying} icon={<RetryIcon />}>
               {retryLabel}
             </Button>
           )}

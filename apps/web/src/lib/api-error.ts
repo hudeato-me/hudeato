@@ -1,4 +1,4 @@
-import { LimitExceededErrorSchema, type LimitExceededError } from '@hudeato/schema'
+import type { LimitExceededError } from '@hudeato/schema'
 
 /** API が返した失敗。status で分岐し、402 は limit を見る */
 export class ApiError extends Error {
@@ -16,7 +16,11 @@ export class ApiError extends Error {
 /** 失敗した応答を ApiError にする */
 export async function toApiError(res: Response): Promise<ApiError> {
   const body = (await res.json().catch(() => null)) as { error?: unknown } | null
-  const limit = res.status === 402 ? LimitExceededErrorSchema.safeParse(body) : null
+  // 検証の部品（zod）は重いので、上限の応答が来たときに読む
+  const limit =
+    res.status === 402
+      ? (await import('@hudeato/schema')).LimitExceededErrorSchema.safeParse(body)
+      : null
   const message = typeof body?.error === 'string' ? body.error : `API Error: ${res.status}`
   return new ApiError(res.status, message, limit?.success ? limit.data : null)
 }

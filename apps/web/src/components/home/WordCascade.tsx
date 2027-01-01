@@ -185,6 +185,8 @@ export function WordCascade({
         aria-label="集めた言葉"
         onKeyDown={handleKeyDown}
         onClick={handleClick}
+        // 置き終えるまでは、ログインから入る画面の切り替えと、飛んでくる紙片を待たせる
+        data-placing={(!layout && words.length > 0) || undefined}
         className="absolute inset-3 lg:inset-5"
       >
         {layout?.placements.map((placement, rank) => (

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { claimUserCache } from '~/lib/query-client'
+import { claimUserCache, clearCacheHint } from '~/lib/query-client'
 
 /**
  * 端末に残ったキャッシュがログイン中の人のものだと確かめられたら true。
@@ -20,5 +20,11 @@ export function useOwnedCache(userId: string) {
         }
     }, [queryClient, userId])
 
-    return ownerId === userId
+    const isOwned = ownerId === userId
+    // 中身を描いたあと。ここからの骨組みは、いつもの間合いで出す
+    useEffect(() => {
+        if (isOwned) clearCacheHint()
+    }, [isOwned])
+
+    return isOwned
 }

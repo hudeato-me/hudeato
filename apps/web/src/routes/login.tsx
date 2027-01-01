@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LuFingerprint } from 'react-icons/lu'
@@ -93,6 +94,7 @@ export const Route = createFileRoute('/login')({
 
 function LoginPage() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const search = Route.useSearch()
   const { authConfig } = Route.useRouteContext()
   const isOnline = useOnline()
@@ -123,10 +125,28 @@ function LoginPage() {
     await enterApp(
       () => router.history.push(path),
       isDesktop ? asideRef.current : sheetRef.current,
+      queryClient,
     )
   }
   const enterRef = useRef(enter)
   enterRef.current = enter
+
+  // 打っている間に、行き先の画面のコードを読んで実行しておく。送ったあとに重い処理が重ならない
+  useEffect(() => {
+    const { pathname } = new URL(pathAfterLogin(search.redirect), window.location.origin)
+    const load = () => {
+      for (const route of router.getMatchedRoutes(pathname).matchedRoutes) {
+        // 先読みに失敗しても、移るときにもう一度読む
+        void router.loadRouteChunk(route)?.catch(() => {})
+      }
+    }
+    if (!('requestIdleCallback' in window)) {
+      const timer = setTimeout(load, 200)
+      return () => clearTimeout(timer)
+    }
+    const idle = requestIdleCallback(load)
+    return () => cancelIdleCallback(idle)
+  }, [router, search.redirect])
 
   // 打ち始めの手間を省く。指の端末ではキーボードが画面を覆うので当てない
   useEffect(() => {

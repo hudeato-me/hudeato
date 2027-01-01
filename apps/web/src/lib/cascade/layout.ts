@@ -66,6 +66,9 @@ const createBoard = (width: number, height: number) => {
   const columns = Math.floor(width / CELL)
   const rows = Math.floor(height / CELL)
   const cells = new Uint8Array(columns * rows)
+  // 行ごとの左からの累計。箱が空いているかを、升目を1つずつ見ずに行あたり2回の参照で調べる
+  const stride = columns + 1
+  const filled = new Uint16Array(stride * rows)
 
   const range = (box: { x: number; y: number; width: number; height: number }, gap: number) => ({
     left: Math.max(0, Math.floor((box.x - gap) / CELL)),
@@ -80,22 +83,36 @@ const createBoard = (width: number, height: number) => {
     isFree(box: { x: number; y: number; width: number; height: number }, gap: number) {
       const { left, right, top, bottom } = range(box, gap)
       for (let row = top; row <= bottom; row++) {
-        for (let column = left; column <= right; column++) {
-          if (cells[row * columns + column]) return false
-        }
+        if (filled[row * stride + right + 1] !== filled[row * stride + left]) return false
       }
       return true
     },
     take(box: { x: number; y: number; width: number; height: number }) {
       const { left, right, top, bottom } = range(box, 0)
-      for (let row = top; row <= bottom; row++) cells.fill(1, row * columns + left, row * columns + right + 1)
+      for (let row = top; row <= bottom; row++) {
+        cells.fill(1, row * columns + left, row * columns + right + 1)
+        for (let column = left; column < columns; column++) {
+          filled[row * stride + column + 1] = filled[row * stride + column] + cells[row * columns + column]
+        }
+      }
     },
   }
 }
 
+interface Candidate {
+  x: number
+  y: number
+  distance: number
+}
+
+// 紙の大きさは滅多に変わらないので、直前の分を使い回す（並べ替えがいちばん重い）
+let lastCandidates: { key: string; points: Candidate[] } | null = null
+
 /** 紙の中ほどから外へ向かう順に並べた、置き場所の候補 */
 const candidatesFor = (width: number, height: number) => {
-  const points: Array<{ x: number; y: number; distance: number }> = []
+  const key = `${width}x${height}`
+  if (lastCandidates?.key === key) return lastCandidates.points
+  const points: Candidate[] = []
   for (let y = STEP / 2; y < height; y += STEP) {
     for (let x = STEP / 2; x < width; x += STEP) {
       const dx = (x - width / 2) / width
@@ -104,7 +121,9 @@ const candidatesFor = (width: number, height: number) => {
       points.push({ x, y, distance: dx * dx + dy * dy })
     }
   }
-  return points.sort((a, b) => a.distance - b.distance)
+  points.sort((a, b) => a.distance - b.distance)
+  lastCandidates = { key, points }
+  return points
 }
 
 interface Shape {
@@ -183,7 +202,13 @@ export function layoutCascade(words: readonly CascadeWord[], options: Options): 
   let overflow = 0
   let misses = 0
 
+  // 置けなかった形。紙は埋まる一方なので、これ以上の大きさと間隔は調べ直さない
+  const failures: Array<{ width: number; height: number; spacing: number }> = []
+
   const place = (shape: Shape, spacing: number) => {
+    if (failures.some((f) => shape.width >= f.width && shape.height >= f.height && spacing >= f.spacing)) {
+      return null
+    }
     for (const point of candidates) {
       // 中心が埋まっていれば置けない。ほとんどの候補はここで外れる
       if (board.isTaken(point.x, point.y)) continue
@@ -199,6 +224,7 @@ export function layoutCascade(words: readonly CascadeWord[], options: Options): 
         return { ...shape, ...box }
       }
     }
+    failures.push({ width: shape.width, height: shape.height, spacing })
     return null
   }
 

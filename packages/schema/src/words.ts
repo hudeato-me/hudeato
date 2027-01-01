@@ -1,17 +1,12 @@
 import { z } from "zod";
-import {
-	COMPLETION_PROMPT_MAX_LENGTH,
-	CompletionStatusSchema,
-} from "./completion";
+import { CompletionStatusSchema } from "./completion";
+import { COMPLETION_PROMPT_MAX_LENGTH, WORD_TEXT_MAX_LENGTH } from "./limits";
 import { GeneratedMeaningSchema } from "./meaning";
 
 // ---------------------------------------------------------------------------
 // 言葉の登録・更新・一覧の共有スキーマ
 // api / web / mobile / 拡張機能はこのZodを単一の正とする。
 // ---------------------------------------------------------------------------
-
-// 言葉そのものと検索語の長さの上限。AI への入力と共有キャッシュのキーになるため抑える。
-export const WORD_TEXT_MAX_LENGTH = 200;
 
 // 登録・更新で送る意味1件。
 // AI補完ON時は空欄を許容するため meaning は空文字も可（既定は空文字）。

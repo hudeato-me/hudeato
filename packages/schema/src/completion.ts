@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COMPLETION_PROMPT_MAX_LENGTH } from "./limits";
 import {
 	CompletableFieldSchema,
 	GeneratedMeaningSchema,
@@ -20,9 +21,6 @@ export const WordCompletionResultSchema = z.object({
 	meanings: z.array(GeneratedMeaningSchema).min(1),
 });
 export type WordCompletionResult = z.infer<typeof WordCompletionResultSchema>;
-
-// 補完に添える指示の長さの上限
-export const COMPLETION_PROMPT_MAX_LENGTH = 500;
 
 // POST /sets/:setId/words/:wordId/complete のリクエスト（チャット文脈つき再補完）。
 // targets を明示指定した欄だけ上書き再生成する。省略時は空欄のみ補完。

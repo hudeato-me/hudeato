@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useRouter } from '@tanstack/react-router'
+import { useRouteContext, useRouter } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { PasswordField } from '~/components/auth/PasswordField'
 import { Button } from '~/components/ui/Button'
@@ -9,6 +9,7 @@ import { describeAuthError, NETWORK_MESSAGE } from '~/lib/auth/errors'
 import { authClient } from '~/lib/auth-client'
 import { haptic } from '~/lib/haptic'
 import { clearUserCache } from '~/lib/query-client'
+import { discardStudyOutbox } from '~/lib/study/client-outbox'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 
 export function DeleteAccountGroup({ hasPassword }: { hasPassword: boolean }) {
@@ -52,6 +53,7 @@ function DeleteDialog({
 }) {
     const router = useRouter()
     const queryClient = useQueryClient()
+    const userId = useRouteContext({ from: '/_content', select: ({ session }) => session.user.id })
     const billing = useBillingMe().data
     const [password, setPassword] = useState('')
     const [isConfirmed, setConfirmed] = useState(false)
@@ -72,6 +74,7 @@ function DeleteDialog({
             setError(result ? describeAuthError(result.error, 'deleteAccount').message : NETWORK_MESSAGE)
             return
         }
+        discardStudyOutbox(userId)
         // 先に画面を離れる。表示中にキャッシュを消すと、取り直しが 401 になる
         await router.navigate({ to: '/login', search: { notice: 'account-deleted' }, replace: true })
         await clearUserCache(queryClient)

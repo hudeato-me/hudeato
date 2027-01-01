@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LuWifiOff } from 'react-icons/lu'
+import { OfflineIcon } from '~/components/ui/core-icons'
 import { ErrorState } from '~/components/ui/ErrorState'
 import { fetchSession } from '~/lib/session'
 
@@ -65,7 +65,7 @@ export function ConnectionErrorScreen() {
         <div className="flex min-h-dvh items-center justify-center bg-paper text-ink">
             <ErrorState
                 headingLevel="h1"
-                icon={<LuWifiOff />}
+                icon={<OfflineIcon />}
                 title="接続できませんでした"
                 description="通信環境をご確認ください。つながり次第、自動で再開します。"
                 onRetry={() => void handleRetry()}

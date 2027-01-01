@@ -113,10 +113,15 @@ const boxOf = (element: Element, cover: Element | null) => {
   return box
 }
 
+// 同じ言葉の場所がいくつもあるときは、画面の上にある方（ホームなら言葉の紙）を採る。
+// 描かれた順にすると、あとから置かれる側に着地できない
+const inDocumentOrder = ([a]: [Element, unknown], [b]: [Element, unknown]) =>
+  a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+
 const findTarget = (ids: string[], cover: Element | null) =>
   pickTarget(
     ids.map((id) =>
-      [...(targets.get(id) ?? [])].map(([element, kind]) => ({
+      [...(targets.get(id) ?? [])].sort(inDocumentOrder).map(([element, kind]) => ({
         value: { element: element as HTMLElement, kind },
         box: boxOf(element, cover),
       })),
@@ -132,6 +137,39 @@ const reveal = (ids: string[]) => {
     for (const element of targets.get(id)?.keys() ?? []) {
       element.removeAttribute('data-flight-incoming')
     }
+  }
+}
+
+// 着地先の書体へ重ねて溶かすのは、飛んでいる道のりのこの区間
+const DISSOLVE_FROM = 0.25
+const DISSOLVE_TO = 0.65
+
+/** 着地先の書体で同じ言葉を重ねて持つ。書体が同じなら要らない */
+const createLanding = (label: HTMLElement, target: Element) => {
+  const style = getComputedStyle(target)
+  if (style.fontFamily === getComputedStyle(label).fontFamily) return null
+  const landing = document.createElement('span')
+  landing.dataset.flightLanding = ''
+  landing.textContent = label.textContent
+  landing.className = 'leading-snug'
+  landing.style.cssText = 'position:absolute;left:0;top:50%;white-space:nowrap;opacity:0;'
+  landing.style.fontFamily = style.fontFamily
+  landing.style.fontWeight = style.fontWeight
+  landing.style.fontSize = style.fontSize
+  landing.style.letterSpacing = style.letterSpacing
+  landing.style.writingMode = style.writingMode
+  landing.style.color = style.color
+  label.after(landing)
+  // 字が二重に見えないよう、2つの文字の中心と幅を揃えたまま入れ替える（縦書きは幅を合わせない）
+  const shift = (landing.offsetWidth - label.offsetWidth) / 2
+  const stretch = style.writingMode.startsWith('vertical') ? 1 : landing.offsetWidth / label.offsetWidth || 1
+  const between = (from: number, to: number, progress: number) => from + (to - from) * progress
+  return (progress: number) => {
+    const mix = Math.min(Math.max((progress - DISSOLVE_FROM) / (DISSOLVE_TO - DISSOLVE_FROM), 0), 1)
+    label.style.opacity = String(1 - mix)
+    label.style.transform = `translateX(${shift * progress}px) scaleX(${between(1, stretch, progress)})`
+    landing.style.opacity = String(mix)
+    landing.style.transform = `translate(${-shift * (1 - progress)}px, -50%) scaleX(${between(1 / stretch, 1, progress)})`
   }
 }
 
@@ -206,6 +244,8 @@ function launch({ text, from, to, cover = null }: FlightRequest) {
     controls?.stop()
     slip.remove()
     flights.delete(flight)
+    // 飛んできた言葉は、もう一度書き入れない
+    landedOn?.removeAttribute('data-write')
     reveal(ids)
     land(landedOn, cover)
   }
@@ -253,6 +293,10 @@ function launch({ text, from, to, cover = null }: FlightRequest) {
       return found.onScreen ? point : clampToViewport(point, viewport())
     }
     const endScale = kind === 'shelf' ? 0.5 : found.onScreen ? measureText(element).fontSize / textSize : originScale
+    slip.querySelector('[data-flight-landing]')?.remove()
+    label.style.opacity = ''
+    label.style.transform = ''
+    const dissolve = kind === 'slot' && found.onScreen ? createLanding(label, element) : null
     let destination = measure()
     let position: Point = origin
     let scale = originScale
@@ -277,6 +321,7 @@ function launch({ text, from, to, cover = null }: FlightRequest) {
         scale = originScale + (endScale - originScale) * t
         place(position, scale)
         const clamped = Math.min(Math.max(t, 0), 1)
+        dissolve?.(clamped)
         // 着地の手前で紙の縁が消え、文字だけが紙面に収まる
         paper.style.opacity = String(clamped < 0.6 ? 1 : Math.max(0, (1 - clamped) / 0.4))
         if (kind === 'shelf' || !found.onScreen) {
@@ -294,7 +339,10 @@ function launch({ text, from, to, cover = null }: FlightRequest) {
     frames++
     const found = findTarget([ids[0]], cover)
     const fallback = !found?.onScreen && frames >= TARGET_WAIT_FRAMES ? findTarget(ids, cover) : null
-    const isReady = found?.onScreen || (fallback?.onScreen && fallback.value.kind === 'slot')
+    // 言葉を置き途中の紙があれば、そこへ着地できるように待つ
+    const isReady =
+      !document.querySelector('[data-placing]') &&
+      (found?.onScreen || (fallback?.onScreen && fallback.value.kind === 'slot'))
     if (!isReady && performance.now() - startedAt < TARGET_WAIT_MS) {
       frame = requestAnimationFrame(waitForTarget)
       return

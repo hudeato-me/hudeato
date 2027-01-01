@@ -1,3 +1,4 @@
+import { MotionConfig } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LuEllipsis, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu'
 import { LimitDialogProvider, useLimitDialog } from '~/components/billing/limit-dialog'
@@ -293,15 +294,17 @@ function Collect() {
 
 export default function MotionGallery() {
   return (
-    <LimitDialogProvider>
-      <main className="mx-auto max-w-3xl px-5 pb-40 pt-6">
-        <h1 className="text-xl font-medium">動きの見本（開発用）</h1>
-        <Collect />
-        <Surfaces />
-        <Ink />
-        <Brush />
-      </main>
-      <FlightLayer />
-    </LimitDialogProvider>
+    <MotionConfig reducedMotion="user">
+      <LimitDialogProvider>
+        <main className="mx-auto max-w-3xl px-5 pb-40 pt-6">
+          <h1 className="text-xl font-medium">動きの見本（開発用）</h1>
+          <Collect />
+          <Surfaces />
+          <Ink />
+          <Brush />
+        </main>
+        <FlightLayer />
+      </LimitDialogProvider>
+    </MotionConfig>
   )
 }

@@ -10,6 +10,8 @@ export const wordKeys = {
     ['words', 'set', wordSetId, 'list', { filter, q }] as const,
   texts: (wordSetId: string) => ['words', 'set', wordSetId, 'texts'] as const,
   search: (wordSetId: string, q: string) => ['words', 'set', wordSetId, 'search', q] as const,
+  /** 言葉の詳細すべて */
+  details: ['words', 'detail'] as const,
   single: (wordId: string) => ['words', 'detail', wordId] as const,
   dashboard: (wordSetId: string) => ['dashboard', wordSetId] as const,
 }

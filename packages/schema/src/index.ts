@@ -337,6 +337,7 @@ export type CardUndoResponse = z.infer<typeof CardUndoResponseSchema>;
 export * from "./auth";
 export * from "./billing";
 export * from "./completion";
+export * from "./limits";
 export * from "./meaning";
 export * from "./word-set";
 export * from "./words";

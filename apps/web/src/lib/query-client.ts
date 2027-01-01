@@ -2,10 +2,27 @@ import { defaultShouldDehydrateQuery, QueryClient } from '@tanstack/react-query'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { persistQueryClient, type PersistedClient } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
+import { wordKeys } from '~/lib/words/keys';
 
 const PERSIST_KEY = 'REACT_QUERY_OFFLINE_CACHE';
 // 端末に残したデータが誰のものか
 const OWNER_KEY = 'hudeato:cache-owner';
+// 端末に控えがある（app.css が、読み込み直しの直後の骨組みを待たせる印）
+const CACHED_MARK = 'data-cached';
+/** 描く前に走らせる。控えがあるときは、骨組みを出さずに中身を待てる */
+export const cacheHintScript = `try{if(localStorage.getItem('${OWNER_KEY}'))document.documentElement.setAttribute('${CACHED_MARK}','')}catch(e){}`;
+/** 控えから画面を描けたら、以降の骨組みはいつもの間合いに戻す */
+export const clearCacheHint = () => document.documentElement.removeAttribute(CACHED_MARK);
+// 画面の内容を手元で書き換えた時刻。端末への保存は少し遅れるので、その前に読み込み直すと分かるように残す
+const WRITTEN_KEY = 'hudeato:cache-written';
+
+const readWrittenAt = () => {
+  try {
+    return Number(window.localStorage.getItem(WRITTEN_KEY) ?? 0);
+  } catch {
+    return 0;
+  }
+};
 
 export const createQueryClient = () => new QueryClient({
   defaultOptions: {
@@ -26,7 +43,13 @@ const asyncPersister = createAsyncStoragePersister({
   },
   // idb-keyvalはオブジェクトを直接保存できるため、JSON文字列化のオーバーヘッドをバイパスする
   serialize: (client) => client as unknown as string,
-  deserialize: (cachedString) => cachedString as unknown as PersistedClient,
+  deserialize: (cachedString) => {
+    const saved = cachedString as unknown as PersistedClient;
+    // 書き換えより前の控えは、古い内容を見せてしまうので使わない
+    return saved && saved.timestamp < readWrittenAt()
+      ? { ...saved, clientState: { mutations: [], queries: [] } }
+      : saved;
+  },
 });
 
 let markRestored: () => void;
@@ -37,6 +60,16 @@ const restored = new Promise<void>((resolve) => {
 
 /** キャッシュを端末から復元し、以降の変化を保存する。 */
 export function persistUserCache(queryClient: QueryClient) {
+  const startedAt = Date.now();
+  queryClient.getQueryCache().subscribe((event) => {
+    // 取得した内容ではなく、手元で書き換えたときだけ
+    if (event.type !== 'updated' || event.action.type !== 'success' || !event.action.manual) return;
+    try {
+      window.localStorage.setItem(WRITTEN_KEY, String(Date.now()));
+    } catch {
+      // 記録できない環境では、取り直しに任せる
+    }
+  });
   const [, restorePromise] = persistQueryClient({
     queryClient,
     persister: asyncPersister,
@@ -49,7 +82,16 @@ export function persistUserCache(queryClient: QueryClient) {
         query.queryKey[0] !== 'account' && defaultShouldDehydrateQuery(query),
     },
   });
-  restorePromise.catch(console.error).finally(() => markRestored());
+  restorePromise
+    .then(() => {
+      // 言葉の詳細は、控えを見せつつ取り直す。別の端末や保存の直後の内容を古いまま見せ続けない
+      void queryClient.invalidateQueries(
+        { queryKey: wordKeys.details, predicate: (query) => query.state.dataUpdatedAt < startedAt },
+        { cancelRefetch: false },
+      );
+    })
+    .catch(console.error)
+    .finally(() => markRestored());
 }
 
 // 持ち主が変わるときに、キャッシュの外に持っている状態も忘れさせる。

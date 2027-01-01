@@ -87,14 +87,18 @@ export function useWords(wordSetId: string, { filter = 'all', q = '', enabled = 
 }
 
 /** セットの言葉の軽い一覧（本文中の収集済みの照合や、流れる言葉の表示に使う） */
+export const wordTextsQuery = (wordSetId: string) => ({
+	queryKey: wordKeys.texts(wordSetId),
+	queryFn: async ({ signal }: { signal: AbortSignal }) =>
+		readJson<WordTextsResponse>(
+			await words.texts.$get({ param: { setId: wordSetId } }, { init: { signal } }),
+		),
+})
+
 export const useWordTexts = (wordSetId: string, enabled = true) => {
 	const hidden = useHiddenWords()
 	return useQuery({
-		queryKey: wordKeys.texts(wordSetId),
-		queryFn: async ({ signal }) =>
-			readJson<WordTextsResponse>(
-				await words.texts.$get({ param: { setId: wordSetId } }, { init: { signal } }),
-			),
+		...wordTextsQuery(wordSetId),
 		select: useCallback(
 			(data: WordTextsResponse) => data.items.filter((item) => !hidden.has(item.id)),
 			[hidden],
@@ -136,15 +140,19 @@ export const useWord = (wordSetId: string, wordId: string, enabled = true) => {
 }
 
 // ダッシュボード
+export const dashboardQuery = (wordSetId: string) => ({
+	queryKey: wordKeys.dashboard(wordSetId),
+	queryFn: async () => {
+		const res = await client.api.dashboard.summary.$get({
+			query: { wordSetId },
+		});
+		return readJson<InferResponseType<typeof client.api.dashboard.summary.$get, 200>>(res) // 生データのみ返す
+	},
+})
+
 export const useDashboard = (wordSetId: string, enabled = true) =>
 	useQuery({
-		queryKey: wordKeys.dashboard(wordSetId),
-		queryFn: async () => {
-			const res = await client.api.dashboard.summary.$get({
-				query: { wordSetId },
-			});
-			return readJson<InferResponseType<typeof client.api.dashboard.summary.$get, 200>>(res) // 生データのみ返す
-		},
+		...dashboardQuery(wordSetId),
 		select: (data) => {
 			// Streak計算をselectで行う（常に現在時刻で計算）
 			let streak = 0;

@@ -1,13 +1,14 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
+import { TTS_TEXT_MAX_LENGTH } from "@hudeato/schema";
 import { Bindings, WordsRouteVariables } from "../types";
 import { synthesizeSpeech } from "../modules/tts/service";
 import { handleZodError } from "../utils/error-validator";
 
 // GET /api/v1/tts のクエリ（読み上げるテキストと言語）。
 const TtsQuerySchema = z.object({
-	text: z.string().min(1).max(200),
+	text: z.string().min(1).max(TTS_TEXT_MAX_LENGTH),
 	lang: z.enum(["en", "ja"]),
 });
 

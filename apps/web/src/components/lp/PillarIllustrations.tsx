@@ -9,7 +9,7 @@ export function OneWordIllustration() {
     { label: '意味', color: C.yellow },
     { label: '品詞', color: C.sky },
     { label: '例文', color: C.mint },
-    { label: '類語', color: C.lilac },
+    { label: '類義語', color: C.lilac },
     { label: '語源', color: C.pinkSoft },
     { label: '発音', color: C.peach },
   ]
@@ -20,7 +20,7 @@ export function OneWordIllustration() {
     delay: 1.1 + index * 0.12,
   }))
   return (
-    <Doodle viewBox={VIEWBOX} label="言葉をひとつ書くと、意味・品詞・例文・類語・語源・発音がAIで埋まるイラスト" className={SVG_CLASS}>
+    <Doodle viewBox={VIEWBOX} label="言葉をひとつ書くと、意味・品詞・例文・類義語・語源・発音がAIで埋まるイラスト" className={SVG_CLASS}>
       <Wobble>
         <Paint d={roundedRect(18, 85, 100, 42, 21)} color={C.ink} opacity={0.08} />
         <Paint d={roundedRect(14, 80, 100, 42, 21)} color={C.paper} />
@@ -46,8 +46,8 @@ export function OneWordIllustration() {
         </Label>
       ))}
       <Sparkle x={132} y={72} size={9} color={C.yellow} delay={0.9} />
-      <Sparkle x={40} y={56} size={7} color={C.pink} delay={1} twinkleDelay={0.7} />
-      <Sparkle x={70} y={152} size={6} color={C.sky} delay={1.1} twinkleDelay={1.3} />
+      <Sparkle x={40} y={56} size={7} color={C.pink} delay={1} />
+      <Sparkle x={70} y={152} size={6} color={C.sky} delay={1.1} />
     </Doodle>
   )
 }
@@ -84,7 +84,7 @@ export function ForgettingCurveIllustration() {
           <Ink key={curve} d={curve} delay={0.3 + index * 0.45} width={3} />
         ))}
         {reviews.map((review, index) => (
-          <g key={review.x} className="doodle-float" style={{ animationDelay: `${index * 0.4}s` }}>
+          <g key={review.x}>
             <Paint d={circle(review.x, review.top, 7)} color={C.pink} delay={0.8 + index * 0.45} />
             <Ink d={circle(review.x, review.top, 7)} delay={0.8 + index * 0.45} width={2.2} />
           </g>

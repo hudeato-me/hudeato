@@ -2,6 +2,8 @@ import { router, type Tabs } from 'expo-router'
 import type { ComponentProps } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { tabAnchorKey } from '~/features/words/landing'
+import { useWordsStores } from '~/features/words/WordsProvider'
 import { haptics } from '~/lib/haptics'
 import { colors, CONTENT_MAX_WIDTH, radius, shadow, space } from '~/theme'
 import { Icon, type IconName } from '~/ui/Icon'
@@ -23,6 +25,7 @@ const CAPTURE_POSITION = 2
 /** 下部のタブ。左右に2つずつ、中央に「集める」。 */
 export function TabBar({ state, descriptors, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets()
+  const { landing } = useWordsStores()
 
   const tabs = state.routes.map((route, index) => {
     const isFocused = state.index === index
@@ -51,7 +54,15 @@ export function TabBar({ state, descriptors, navigation }: TabBarProps) {
           }
         }}
       >
-        <Icon name={TAB_ICONS[route.name] ?? 'circle'} size={22} color={color} />
+        {/* 行き先の言葉が画面に無いとき、紙片はこのアイコンへしまわれる */}
+        <View
+          collapsable={false}
+          ref={(view) => {
+            if (view) landing.anchors.set(tabAnchorKey(route.name), view)
+          }}
+        >
+          <Icon name={TAB_ICONS[route.name] ?? 'circle'} size={22} color={color} />
+        </View>
         <Text style={[styles.label, { color }]} maxFontSizeMultiplier={1.2} numberOfLines={1}>
           {label}
         </Text>

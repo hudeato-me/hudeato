@@ -1,10 +1,9 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 
-// 画面に重なっているもの（ダイアログ・シート・ドロワー）の管理。
+// 画面に重なっているモーダル（ダイアログ・シート・パレット）の管理。
 // 一番手前のモーダルへ通知を移すことと、下の画面のショートカットを止めることに使う
 const modals: HTMLDialogElement[] = []
 const listeners = new Set<() => void>()
-let otherOverlayCount = 0
 
 const emit = () => listeners.forEach((listener) => listener())
 
@@ -24,18 +23,8 @@ export function registerModal(dialog: HTMLDialogElement): () => void {
   }
 }
 
-export const hasOpenOverlay = () => modals.length > 0 || otherOverlayCount > 0
-
-/** ネイティブの dialog を使わない重ね表示が、開いていることを知らせる。 */
-export function useOverlayPresence(isOpen: boolean) {
-  useEffect(() => {
-    if (!isOpen) return
-    otherOverlayCount += 1
-    return () => {
-      otherOverlayCount -= 1
-    }
-  }, [isOpen])
-}
+/** いまモーダルが開いているか（閉じ始めた面は含まない） */
+export const hasOpenModal = () => modals.length > 0
 
 export function useTopModal(): HTMLDialogElement | null {
   return useSyncExternalStore(

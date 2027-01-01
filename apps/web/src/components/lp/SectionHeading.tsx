@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react'
+import { DURATION, TRANSITION } from '~/lib/motion'
 import { DOODLE } from './doodle'
 import { Phrases } from './Phrases'
 
@@ -7,10 +8,8 @@ export function SectionHeading({ id, eyebrow, title }: { id: string; eyebrow: st
   const instant = useReducedMotion() ?? false
   return (
     <div className="flex flex-col items-center text-center">
-      <p className="mb-3 text-xs tracking-[0.25em] text-slate-400" style={{ fontFamily: 'Comfortaa, sans-serif' }}>
-        {eyebrow}
-      </p>
-      <h2 id={id} className="text-[1.7rem] leading-snug font-bold tracking-wide text-slate-800 md:text-[2.1rem]">
+      <p className="font-brand mb-3 text-xs tracking-[0.25em] text-slate-500">{eyebrow}</p>
+      <h2 id={id} className="font-lp text-[1.7rem] leading-snug font-bold tracking-wide text-slate-800 md:text-[2.1rem]">
         <Phrases text={title} />
       </h2>
       <motion.svg
@@ -29,7 +28,7 @@ export function SectionHeading({ id, eyebrow, title }: { id: string; eyebrow: st
           strokeLinecap="round"
           strokeLinejoin="round"
           variants={{ hidden: { pathLength: 0 }, visible: { pathLength: 1 } }}
-          transition={instant ? { duration: 0 } : { duration: 0.9, ease: [0.65, 0, 0.35, 1], delay: 0.15 }}
+          transition={instant ? TRANSITION.instant : { ...TRANSITION.brush, duration: DURATION.brush * 2 }}
         />
       </motion.svg>
     </div>

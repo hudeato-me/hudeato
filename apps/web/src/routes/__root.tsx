@@ -4,6 +4,7 @@ import {
   Outlet,
   Scripts,
   createRootRoute,
+  useRouterState,
 } from '@tanstack/react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
 import * as React from 'react'
@@ -13,6 +14,7 @@ import { NotFound } from '~/components/NotFound'
 import { ToastProvider } from '~/components/ui/toast'
 import appCss from '~/styles/app.css?url'
 import { seo } from '~/utils/seo'
+import { fontLoaderScript, loadFonts } from '~/lib/fonts'
 import { createQueryClient, persistUserCache } from '~/lib/query-client'
 
 export const Route = createRootRoute({
@@ -31,13 +33,15 @@ export const Route = createRootRoute({
         content: '#fcfbf8',
       },
       ...seo({
-        title: 'Hudeato - 英語学習をもっとスマートに',
+        title: 'hudeato',
         description:
-          'Hudeatoは、AIを活用して英単語を効率的に学習できるプラットフォームです。',
+          '気になった言葉を書くだけで、AIが意味や例文を書き足す言葉集めアプリ。',
       }),
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
+      // ホーム画面に追加すると、共有メニューから言葉を持ち込める
+      { rel: 'manifest', href: '/site.webmanifest' },
       {
         rel: 'preconnect',
         href: 'https://fonts.googleapis.com',
@@ -47,18 +51,12 @@ export const Route = createRootRoute({
         href: 'https://fonts.gstatic.com',
         crossOrigin: 'anonymous',
       },
-      {
-        rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;700&family=Inter:wght@400;500;600;700;800&family=Zen+Maru+Gothic:wght@500;700&display=swap',
-      },
-      {
-        // アプリの書体。UI は Noto Sans JP、集めた言葉は Klee One、見せ場は Yuji Syuku。
-        // 和文は分割配信されるため、使った字のぶんだけが読み込まれる
-        rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Klee+One&family=Noto+Sans+JP:wght@400;500&family=Yuji+Syuku&display=swap',
-      },
-      { rel: 'icon', href: '/favicon.ico' },
+      { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
+      { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
     ],
+    // 書体は描画を止めずに読む
+    scripts: [{ children: fontLoaderScript }],
   }),
   errorComponent: DefaultCatchBoundary,
   notFoundComponent: () => <NotFound />,
@@ -69,10 +67,15 @@ export const Route = createRootRoute({
 function RootDocument({ children }: { children: React.ReactNode }) {
   // SSR環境でのリクエスト間状態汚染を防ぐため、コンポーネント内で初期化する
   const [queryClient] = React.useState(() => createQueryClient())
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
 
   React.useEffect(() => {
     persistUserCache(queryClient)
-  }, [])
+  }, [queryClient])
+
+  React.useEffect(() => {
+    loadFonts(pathname)
+  }, [pathname])
 
   return (
     <html lang="ja">

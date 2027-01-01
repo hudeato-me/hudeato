@@ -1,10 +1,11 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import { motion } from 'motion/react'
 import { LuPlus, LuSearch } from 'react-icons/lu'
+import { SHELF_FLIGHT_ID, useFlightTarget } from '~/components/motion/flight'
 import { HapticOverlay } from '~/components/ui/haptic'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
-import { EASE_BRUSH } from '~/lib/motion'
+import { OFFSET, chromeTransition, SPRING_SNAP, TRANSITION } from '~/lib/motion'
 import { useCapture } from './capture-context'
 import { isActivePath, NAV_ITEMS, type NavItem } from './nav-items'
 
@@ -15,6 +16,8 @@ const SLOT =
 export function Footer({ onOpenSearch }: { onOpenSearch: () => void }) {
   const { pathname } = useLocation()
   const { openCapture } = useCapture()
+  // 集めた言葉の紙片がしまわれる先
+  const shelfRef = useFlightTarget(SHELF_FLIGHT_ID, 'shelf')
 
   const renderLink = (item: NavItem) => {
     const isActive = isActivePath(item, pathname)
@@ -30,12 +33,17 @@ export function Footer({ onOpenSearch }: { onOpenSearch: () => void }) {
           <motion.span
             layoutId="footer-current"
             aria-hidden="true"
-            transition={{ duration: 0.25, ease: EASE_BRUSH }}
+            transition={chromeTransition(SPRING_SNAP)}
             className="absolute inset-0 rounded-full bg-wash"
           />
         )}
-        <Icon aria-hidden className="relative text-xl" />
-        <span className="relative">{item.label}</span>
+        <span
+          ref={item === NAV_ITEMS.list ? shelfRef : undefined}
+          className="relative flex flex-col items-center gap-0.5"
+        >
+          <Icon aria-hidden className="text-xl" />
+          <span>{item.label}</span>
+        </span>
         <HapticOverlay />
       </Link>
     )
@@ -44,13 +52,15 @@ export function Footer({ onOpenSearch }: { onOpenSearch: () => void }) {
   return (
     <motion.nav
       aria-label="主な画面"
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 24 }}
-      transition={{ duration: 0.25, ease: EASE_BRUSH }}
+      initial={{ opacity: 0, y: OFFSET.nav }}
+      animate={{ opacity: 1, y: 0, transition: TRANSITION.enter }}
+      exit={{ opacity: 0, y: OFFSET.nav, transition: TRANSITION.exit }}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
     >
-      <div className="pointer-events-auto mx-auto flex h-16 max-w-[406px] items-center gap-1 rounded-full border border-line bg-paper-raised/95 px-1.5 shadow-float backdrop-blur-md">
+      <div
+        data-enter-target
+        data-bottom-chrome
+        className="pointer-events-auto mx-auto flex h-16 max-w-[406px] items-center gap-1 rounded-full border border-line bg-paper-raised px-1.5 shadow-float">
         {renderLink(NAV_ITEMS.home)}
         {renderLink(NAV_ITEMS.list)}
         <button

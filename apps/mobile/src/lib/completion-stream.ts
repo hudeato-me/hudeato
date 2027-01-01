@@ -19,7 +19,7 @@ export const SSE_HEADERS = { Accept: 'text/event-stream' } as const
  * for await (const event of readCompletionEvents(response)) { ... }
  */
 export async function* readCompletionEvents(
-  response: Response,
+  response: Pick<Response, 'ok' | 'status' | 'json' | 'body'>,
 ): AsyncGenerator<CompletionStreamEvent, void, undefined> {
   if (!response.ok) {
     const data: unknown = await response.json().catch(() => undefined)

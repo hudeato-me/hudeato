@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import { useToast } from '~/components/ui/toast'
 import { authClient } from '~/lib/auth-client'
 import { clearUserCache } from '~/lib/query-client'
+import { flushDeletions } from '~/lib/words/deletions'
 
 /** ログアウトしてログイン画面へ移り、この端末に残したデータを消す。 */
 export function useLogout() {
@@ -12,6 +13,8 @@ export function useLogout() {
     const toast = useToast()
 
     const logout = useCallback(async () => {
+        // 取り消しを待っている削除は、ログイン中のうちに送る
+        await flushDeletions()
         const isSignedOut = await authClient
             .signOut()
             .then((result) => !result.error)

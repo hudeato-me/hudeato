@@ -1,6 +1,13 @@
 {
-  "name": "",
-  "short_name": "",
+  "name": "hudeato",
+  "short_name": "hudeato",
+  "description": "出会った言葉を集める",
+  "lang": "ja",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#fcfbf8",
+  "background_color": "#fcfbf8",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",
@@ -11,9 +18,27 @@
       "src": "/android-chrome-512x512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "/maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
-  "theme_color": "#ffffff",
-  "background_color": "#ffffff",
-  "display": "standalone"
+  "shortcuts": [
+    {
+      "name": "言葉を集める",
+      "url": "/capture"
+    }
+  ],
+  "share_target": {
+    "action": "/capture",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

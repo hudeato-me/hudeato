@@ -7,7 +7,7 @@ const merge = extendTailwindMerge({
       'font-family': [{ font: ['word', 'brush'] }],
       rounded: [{ rounded: ['control', 'card', 'sheet'] }],
       shadow: [{ shadow: ['paper', 'float', 'overlay'] }],
-      ease: [{ ease: ['standard', 'brush', 'sheet'] }],
+      ease: [{ ease: ['out', 'in', 'brush', 'sheet'] }],
     },
   },
 })

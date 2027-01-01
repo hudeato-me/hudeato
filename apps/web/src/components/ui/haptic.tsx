@@ -7,6 +7,7 @@ import {
 } from 'react'
 import { markTouchHaptic, needsSwitchHaptic } from '~/lib/haptic'
 import { cn } from '~/lib/cn'
+import { subscribeHaptics } from '~/lib/preferences'
 
 // Tailwind の初期化がスイッチの見た目（＝触覚を持つネイティブの部品）を消さないよう、いったん戻す
 const OVERLAY_STYLE: CSSProperties = {
@@ -22,8 +23,6 @@ const OVERLAY_STYLE: CSSProperties = {
   touchAction: 'manipulation',
 }
 
-const subscribeNever = () => () => {}
-
 function forwardPress(event: MouseEvent<HTMLInputElement>) {
   // スイッチへのクリックは親に伝えず、親を改めてクリックする。
   // こうすると onClick だけでなく、フォーム送信やリンク遷移などの本来の動作も起きる
@@ -38,7 +37,7 @@ function forwardPress(event: MouseEvent<HTMLInputElement>) {
  * 読み上げとキーボードからは存在しないものとして扱う。
  */
 export function HapticOverlay({ disabled = false }: { disabled?: boolean }) {
-  const isNeeded = useSyncExternalStore(subscribeNever, needsSwitchHaptic, () => false)
+  const isNeeded = useSyncExternalStore(subscribeHaptics, needsSwitchHaptic, () => false)
   if (!isNeeded || disabled) return null
 
   return (

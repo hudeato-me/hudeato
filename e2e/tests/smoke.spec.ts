@@ -113,8 +113,9 @@ test("セッションが切れた端末で別の人が登録しても、前の�
 	await waitForForm(page);
 	await signUp(page, `e2e-other-${testInfo.project.name}-${Date.now()}@example.com`);
 
+	// 案内を後回しにするとセットが1つできるので、新しい人の空のホームが見える
 	await expect(
-		page.getByRole("button", { name: "セットを作る" }).last(),
+		page.getByRole("heading", { name: "最初の言葉を集めましょう" }),
 	).toBeVisible();
 	await expect(seededWord).toHaveCount(0);
 });

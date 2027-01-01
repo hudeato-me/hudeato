@@ -9,17 +9,45 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ContentRouteImport } from './routes/_content'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LegalCommerceRouteImport } from './routes/legal.commerce'
+import { Route as DevMotionRouteImport } from './routes/dev.motion'
 import { Route as ContentStudyRouteImport } from './routes/_content/study'
 import { Route as ContentSettingsRouteImport } from './routes/_content/settings'
 import { Route as ContentQuizRouteImport } from './routes/_content/quiz'
+import { Route as ContentOnboardingRouteImport } from './routes/_content/onboarding'
 import { Route as ContentListRouteImport } from './routes/_content/list'
 import { Route as ContentDashboardRouteImport } from './routes/_content/dashboard'
 import { Route as ContentCardsRouteImport } from './routes/_content/cards'
+import { Route as ContentCaptureRouteImport } from './routes/_content/capture'
 import { Route as ContentBrowseRouteImport } from './routes/_content/browse'
 
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -32,6 +60,16 @@ const ContentRoute = ContentRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LegalCommerceRoute = LegalCommerceRouteImport.update({
+  id: '/legal/commerce',
+  path: '/legal/commerce',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevMotionRoute = DevMotionRouteImport.update({
+  id: '/dev/motion',
+  path: '/dev/motion',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContentStudyRoute = ContentStudyRouteImport.update({
@@ -49,6 +87,11 @@ const ContentQuizRoute = ContentQuizRouteImport.update({
   path: '/quiz',
   getParentRoute: () => ContentRoute,
 } as any)
+const ContentOnboardingRoute = ContentOnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => ContentRoute,
+} as any)
 const ContentListRoute = ContentListRouteImport.update({
   id: '/list',
   path: '/list',
@@ -64,6 +107,11 @@ const ContentCardsRoute = ContentCardsRouteImport.update({
   path: '/cards',
   getParentRoute: () => ContentRoute,
 } as any)
+const ContentCaptureRoute = ContentCaptureRouteImport.update({
+  id: '/capture',
+  path: '/capture',
+  getParentRoute: () => ContentRoute,
+} as any)
 const ContentBrowseRoute = ContentBrowseRouteImport.update({
   id: '/browse',
   path: '/browse',
@@ -73,83 +121,165 @@ const ContentBrowseRoute = ContentBrowseRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/browse': typeof ContentBrowseRoute
+  '/capture': typeof ContentCaptureRoute
   '/cards': typeof ContentCardsRoute
   '/dashboard': typeof ContentDashboardRoute
   '/list': typeof ContentListRoute
+  '/onboarding': typeof ContentOnboardingRoute
   '/quiz': typeof ContentQuizRoute
   '/settings': typeof ContentSettingsRoute
   '/study': typeof ContentStudyRoute
+  '/dev/motion': typeof DevMotionRoute
+  '/legal/commerce': typeof LegalCommerceRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/browse': typeof ContentBrowseRoute
+  '/capture': typeof ContentCaptureRoute
   '/cards': typeof ContentCardsRoute
   '/dashboard': typeof ContentDashboardRoute
   '/list': typeof ContentListRoute
+  '/onboarding': typeof ContentOnboardingRoute
   '/quiz': typeof ContentQuizRoute
   '/settings': typeof ContentSettingsRoute
   '/study': typeof ContentStudyRoute
+  '/dev/motion': typeof DevMotionRoute
+  '/legal/commerce': typeof LegalCommerceRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_content': typeof ContentRouteWithChildren
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/_content/browse': typeof ContentBrowseRoute
+  '/_content/capture': typeof ContentCaptureRoute
   '/_content/cards': typeof ContentCardsRoute
   '/_content/dashboard': typeof ContentDashboardRoute
   '/_content/list': typeof ContentListRoute
+  '/_content/onboarding': typeof ContentOnboardingRoute
   '/_content/quiz': typeof ContentQuizRoute
   '/_content/settings': typeof ContentSettingsRoute
   '/_content/study': typeof ContentStudyRoute
+  '/dev/motion': typeof DevMotionRoute
+  '/legal/commerce': typeof LegalCommerceRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/login'
+    | '/privacy'
+    | '/reset-password'
+    | '/sitemap.xml'
+    | '/terms'
     | '/browse'
+    | '/capture'
     | '/cards'
     | '/dashboard'
     | '/list'
+    | '/onboarding'
     | '/quiz'
     | '/settings'
     | '/study'
+    | '/dev/motion'
+    | '/legal/commerce'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
+    | '/privacy'
+    | '/reset-password'
+    | '/sitemap.xml'
+    | '/terms'
     | '/browse'
+    | '/capture'
     | '/cards'
     | '/dashboard'
     | '/list'
+    | '/onboarding'
     | '/quiz'
     | '/settings'
     | '/study'
+    | '/dev/motion'
+    | '/legal/commerce'
   id:
     | '__root__'
     | '/'
     | '/_content'
     | '/login'
+    | '/privacy'
+    | '/reset-password'
+    | '/sitemap.xml'
+    | '/terms'
     | '/_content/browse'
+    | '/_content/capture'
     | '/_content/cards'
     | '/_content/dashboard'
     | '/_content/list'
+    | '/_content/onboarding'
     | '/_content/quiz'
     | '/_content/settings'
     | '/_content/study'
+    | '/dev/motion'
+    | '/legal/commerce'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ContentRoute: typeof ContentRouteWithChildren
   LoginRoute: typeof LoginRoute
+  PrivacyRoute: typeof PrivacyRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermsRoute: typeof TermsRoute
+  DevMotionRoute: typeof DevMotionRoute
+  LegalCommerceRoute: typeof LegalCommerceRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -169,6 +299,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/legal/commerce': {
+      id: '/legal/commerce'
+      path: '/legal/commerce'
+      fullPath: '/legal/commerce'
+      preLoaderRoute: typeof LegalCommerceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/motion': {
+      id: '/dev/motion'
+      path: '/dev/motion'
+      fullPath: '/dev/motion'
+      preLoaderRoute: typeof DevMotionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_content/study': {
@@ -192,6 +336,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContentQuizRouteImport
       parentRoute: typeof ContentRoute
     }
+    '/_content/onboarding': {
+      id: '/_content/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof ContentOnboardingRouteImport
+      parentRoute: typeof ContentRoute
+    }
     '/_content/list': {
       id: '/_content/list'
       path: '/list'
@@ -213,6 +364,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContentCardsRouteImport
       parentRoute: typeof ContentRoute
     }
+    '/_content/capture': {
+      id: '/_content/capture'
+      path: '/capture'
+      fullPath: '/capture'
+      preLoaderRoute: typeof ContentCaptureRouteImport
+      parentRoute: typeof ContentRoute
+    }
     '/_content/browse': {
       id: '/_content/browse'
       path: '/browse'
@@ -225,9 +383,11 @@ declare module '@tanstack/react-router' {
 
 interface ContentRouteChildren {
   ContentBrowseRoute: typeof ContentBrowseRoute
+  ContentCaptureRoute: typeof ContentCaptureRoute
   ContentCardsRoute: typeof ContentCardsRoute
   ContentDashboardRoute: typeof ContentDashboardRoute
   ContentListRoute: typeof ContentListRoute
+  ContentOnboardingRoute: typeof ContentOnboardingRoute
   ContentQuizRoute: typeof ContentQuizRoute
   ContentSettingsRoute: typeof ContentSettingsRoute
   ContentStudyRoute: typeof ContentStudyRoute
@@ -235,9 +395,11 @@ interface ContentRouteChildren {
 
 const ContentRouteChildren: ContentRouteChildren = {
   ContentBrowseRoute: ContentBrowseRoute,
+  ContentCaptureRoute: ContentCaptureRoute,
   ContentCardsRoute: ContentCardsRoute,
   ContentDashboardRoute: ContentDashboardRoute,
   ContentListRoute: ContentListRoute,
+  ContentOnboardingRoute: ContentOnboardingRoute,
   ContentQuizRoute: ContentQuizRoute,
   ContentSettingsRoute: ContentSettingsRoute,
   ContentStudyRoute: ContentStudyRoute,
@@ -250,6 +412,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ContentRoute: ContentRouteWithChildren,
   LoginRoute: LoginRoute,
+  PrivacyRoute: PrivacyRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TermsRoute: TermsRoute,
+  DevMotionRoute: DevMotionRoute,
+  LegalCommerceRoute: LegalCommerceRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

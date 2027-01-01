@@ -45,6 +45,22 @@ export const StudyTargetsResponseSchema = z.object({
 });
 export type StudyTargetsResponse = z.infer<typeof StudyTargetsResponseSchema>;
 
+// GET /study/:setId/summary のレスポンス。学習を始める画面が、
+// 今日取り組める言葉と、4択を作れるだけの言葉があるかを知るために使う。
+// 数はいずれも意味のある言葉（クイズや単語帳に出せる言葉）を言葉単位で数える。
+export const StudySummaryResponseSchema = z.object({
+	totalWords: z.number().int().nonnegative(),
+	// まだ覚えていない言葉
+	unmasteredWords: z.number().int().nonnegative(),
+	// 次回出題日が来ている言葉
+	dueWords: z.number().int().nonnegative(),
+	// 一度も解いていない言葉
+	newWords: z.number().int().nonnegative(),
+	// クイズが次に出す順の先頭
+	nextWords: z.array(z.object({ id: z.string(), text: z.string() })),
+});
+export type StudySummaryResponse = z.infer<typeof StudySummaryResponseSchema>;
+
 // POST /study/:setId/review のリクエスト
 // 間隔反復は意味(meaning)単位で記録するため meaningId は必須。
 // mode と result の組み合わせも検証する（quiz→correct/wrong, flashcard→known/unknown）。
@@ -108,6 +124,15 @@ export const QuizQuerySchema = z.object({
 });
 export type QuizQuery = z.infer<typeof QuizQuerySchema>;
 
+// 選択肢がどの言葉の意味か。答え合わせで「その意味は何の言葉か」を見せ、その場で直せるようにする。
+export const QuizChoiceOriginSchema = z.object({
+	wordId: z.string(),
+	meaningId: z.string(),
+	// 選択肢の反対側（選択肢が意味なら言葉、選択肢が言葉なら意味）
+	counterpart: z.string(),
+});
+export type QuizChoiceOrigin = z.infer<typeof QuizChoiceOriginSchema>;
+
 // クイズの1問。正誤判定はクライアント側で行うため correctIndex を送出する。
 export const QuizQuestionSchema = z.object({
 	wordId: z.string(),
@@ -115,6 +140,8 @@ export const QuizQuestionSchema = z.object({
 	prompt: z.string().min(1),
 	choices: z.array(z.string()).length(4),
 	correctIndex: z.number().int().min(0).max(3),
+	// choices と同じ並び
+	choiceOrigins: z.array(QuizChoiceOriginSchema).length(4),
 });
 export type QuizQuestion = z.infer<typeof QuizQuestionSchema>;
 
@@ -310,3 +337,6 @@ export * from "./completion";
 export * from "./meaning";
 export * from "./word-set";
 export * from "./words";
+
+// 発音(TTS)で一度に読み上げられる文字数。これより長い意味は、呼び出し側で先頭だけを渡す
+export const TTS_TEXT_MAX_LENGTH = 200;

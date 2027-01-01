@@ -26,6 +26,6 @@ export function useCreateWordSet() {
 
 export function createWordSetErrorMessage(error: unknown): string {
   const limit = LimitExceededErrorSchema.safeParse(errorBody(error))
-  if (limit.success) return `今のプランで作れるセットは${limit.data.max}個までです`
+  if (limit.success) return 'プランの上限に達しました'
   return 'セットを作れませんでした。通信環境を確認して、もう一度お試しください'
 }

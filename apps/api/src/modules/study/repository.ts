@@ -79,6 +79,61 @@ export const findTargetWordIds = async (
 	return rows.map((r) => r.id);
 };
 
+// 次に出す言葉として見せる数
+const SUMMARY_NEXT_WORDS = 8;
+
+// 学習を始める画面に出す数と、次に出る言葉。意味のある言葉だけを言葉単位で数える。
+export const findStudySummary = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+	now: Date = new Date(),
+) => {
+	const perWord = db
+		.select({
+			id: word.id,
+			isMastered: word.isMastered,
+			isDue: sql<number>`coalesce(max(${reviewState.nextReviewAt} <= ${now.getTime()}), 0)`.as(
+				"is_due",
+			),
+			isNew: sql<number>`count(${reviewState.nextReviewAt}) = 0`.as("is_new"),
+		})
+		.from(word)
+		.innerJoin(
+			wordMeaning,
+			and(eq(wordMeaning.wordId, word.id), answerableMeaning),
+		)
+		.leftJoin(reviewState, eq(reviewState.meaningId, wordMeaning.id))
+		.where(and(eq(word.userId, userId), eq(word.wordSetId, wordSetId)))
+		.groupBy(word.id)
+		.as("per_word");
+
+	const [counts, nextWords] = await Promise.all([
+		db
+			.select({
+				totalWords: count(),
+				unmasteredWords: sql<number>`coalesce(sum(${perWord.isMastered} = 0), 0)`,
+				dueWords: sql<number>`coalesce(sum(${perWord.isDue}), 0)`,
+				newWords: sql<number>`coalesce(sum(${perWord.isNew}), 0)`,
+			})
+			.from(perWord),
+		db
+			.select({ id: word.id, text: word.text })
+			.from(word)
+			.innerJoin(
+				wordMeaning,
+				and(eq(wordMeaning.wordId, word.id), answerableMeaning),
+			)
+			.leftJoin(reviewState, eq(reviewState.meaningId, wordMeaning.id))
+			.where(and(eq(word.userId, userId), eq(word.wordSetId, wordSetId)))
+			.groupBy(word.id)
+			.orderBy(sql`min(${studyPriority(now)})`, asc(word.createdAt))
+			.limit(SUMMARY_NEXT_WORDS),
+	]);
+
+	return { ...counts[0], nextWords };
+};
+
 // 期限が来ている（次回出題日が現在時刻以前の）言葉の数を数える。
 // ダッシュボードの「今日の復習」に使う。一度も解いていない言葉は含めない。
 // 言葉単位で数える（意味が複数期限切れでも 1 と数える）。
@@ -86,6 +141,8 @@ export const countDueWords = async (
 	db: Db,
 	userId: string,
 	now: Date = new Date(),
+	// 指定すると、そのセットの言葉だけを数える
+	wordSetId?: string,
 ): Promise<number> => {
 	const [{ dueWords }] = await db
 		.select({ dueWords: countDistinct(word.id) })
@@ -95,6 +152,7 @@ export const countDueWords = async (
 		.where(
 			and(
 				eq(word.userId, userId),
+				wordSetId ? eq(word.wordSetId, wordSetId) : undefined,
 				answerableMeaning,
 				lte(reviewState.nextReviewAt, now),
 			),

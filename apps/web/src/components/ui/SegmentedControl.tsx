@@ -1,8 +1,8 @@
-import { motion } from 'motion/react'
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { animate, motion, useMotionTemplate, useMotionValue } from 'motion/react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { haptic } from '~/lib/haptic'
 import { cn } from '~/lib/cn'
-import { EASE_BRUSH } from '~/lib/motion'
+import { isKeyboardInput, prefersReducedMotion, SPRING_SNAP } from '~/lib/motion'
 import { HapticOverlay } from './haptic'
 
 export interface SegmentOption<T extends string> {
@@ -29,7 +29,10 @@ const STEP_BY_KEY: Record<string, number> = {
   ArrowDown: 1,
 }
 
-/** 少数の選択肢から1つ選ぶ。矢印キーで移り、選択の面が滑って追いかける。 */
+/**
+ * 少数の選択肢から1つ選ぶ。矢印キーで移る。
+ * 墨の面が滑り、面の下にある部分だけ文字が白抜きになる（同じ並びをもう1枚重ねて切り抜く）。
+ */
 export function SegmentedControl<T extends string>({
   label,
   options,
@@ -39,9 +42,50 @@ export function SegmentedControl<T extends string>({
   block = false,
   className,
 }: SegmentedControlProps<T>) {
-  const thumbId = useId()
+  const containerRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
   const selectedIndex = options.findIndex((option) => option.value === value)
+  // 面の四辺（コンテナの各辺からの距離）
+  const left = useMotionValue(0)
+  const right = useMotionValue(0)
+  const top = useMotionValue(0)
+  const bottom = useMotionValue(0)
+  const clipPath = useMotionTemplate`inset(${top}px ${right}px ${bottom}px ${left}px round 999px)`
+  const [isMeasured, setMeasured] = useState(false)
+  const lastIndexRef = useRef(selectedIndex)
+
+  useLayoutEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const place = (slide: boolean) => {
+      const item = itemRefs.current[selectedIndex]
+      if (!item) {
+        setMeasured(false)
+        return
+      }
+      const move = (edge: typeof left, to: number) => {
+        if (slide) animate(edge, to, SPRING_SNAP)
+        else edge.jump(to)
+      }
+      move(left, item.offsetLeft)
+      move(right, container.clientWidth - item.offsetLeft - item.offsetWidth)
+      top.jump(item.offsetTop)
+      bottom.jump(container.clientHeight - item.offsetTop - item.offsetHeight)
+      setMeasured(true)
+    }
+    const changed = lastIndexRef.current !== selectedIndex && lastIndexRef.current >= 0
+    lastIndexRef.current = selectedIndex
+    place(changed && !isKeyboardInput() && !prefersReducedMotion())
+    // 幅が変わったら、動かさずに置き直す
+    let width = container.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (container.clientWidth === width) return
+      width = container.clientWidth
+      place(false)
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [selectedIndex, options.length, left, right, top, bottom])
 
   const select = (index: number) => {
     const option = options[index]
@@ -66,13 +110,20 @@ export function SegmentedControl<T extends string>({
     itemRefs.current[next]?.focus()
   }
 
+  const itemClass = cn(
+    'flex min-w-0 items-center justify-center gap-1.5 rounded-full whitespace-nowrap',
+    size === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-10 px-4 text-sm',
+    block && 'flex-1',
+  )
+
   return (
     <div
+      ref={containerRef}
       role="radiogroup"
       aria-label={label}
       onKeyDown={handleKeyDown}
       className={cn(
-        'inline-flex max-w-full items-center gap-0.5 rounded-full bg-wash p-1',
+        'relative inline-flex max-w-full items-center gap-0.5 rounded-full bg-wash p-1',
         block && 'flex w-full',
         className,
       )}
@@ -91,30 +142,31 @@ export function SegmentedControl<T extends string>({
             tabIndex={isSelected || (selectedIndex < 0 && index === 0) ? 0 : -1}
             onClick={() => select(index)}
             className={cn(
-              'relative flex min-w-0 items-center justify-center gap-1.5 rounded-full whitespace-nowrap transition-colors duration-150',
-              size === 'sm'
-                ? 'h-8 px-3 text-[13px] before:absolute before:inset-x-0 before:-inset-y-1.5'
-                : 'h-10 px-4 text-sm',
-              block && 'flex-1',
-              isSelected ? 'font-medium text-ink' : 'text-ink-muted hover:text-ink',
+              itemClass,
+              'relative transition-colors',
+              size === 'sm' && 'before:absolute before:inset-x-0 before:-inset-y-1.5',
+              // 面の位置を測る前（サーバー描画）は、選んでいる項目そのものを塗る
+              isSelected && !isMeasured ? 'bg-ink text-paper' : 'text-ink-muted hover:text-ink',
             )}
           >
-            {isSelected && (
-              <motion.span
-                layoutId={thumbId}
-                aria-hidden="true"
-                className="absolute inset-0 rounded-full bg-paper-raised shadow-paper ring-1 ring-line"
-                transition={{ duration: 0.25, ease: EASE_BRUSH }}
-              />
-            )}
-            <span className="relative flex items-center gap-1.5">
-              {option.icon}
-              {option.label}
-            </span>
+            {option.icon}
+            {option.label}
             <HapticOverlay />
           </button>
         )
       })}
+      <motion.div
+        aria-hidden="true"
+        style={{ clipPath, visibility: isMeasured ? 'visible' : 'hidden' }}
+        className="pointer-events-none absolute inset-0 flex items-center gap-0.5 bg-ink p-1 text-paper"
+      >
+        {options.map((option) => (
+          <span key={option.value} className={itemClass}>
+            {option.icon}
+            {option.label}
+          </span>
+        ))}
+      </motion.div>
     </div>
   )
 }

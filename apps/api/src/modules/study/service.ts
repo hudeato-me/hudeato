@@ -2,10 +2,11 @@ import type {
 	ReviewState,
 	StudyReviewRequest,
 	StudyScope,
+	StudySummaryResponse,
 	StudyTargetsResponse,
 } from "@hudeato/schema";
 import { Db } from "../../types/words-route-type";
-import { findTargetWordIds, saveReview } from "./repository";
+import { findStudySummary, findTargetWordIds, saveReview } from "./repository";
 
 // 学習APIのビジネスロジック層。
 
@@ -19,6 +20,13 @@ export const getStudyTargets = async (
 	const wordIds = await findTargetWordIds(db, userId, wordSetId, scope);
 	return { scope, wordIds, count: wordIds.length };
 };
+
+// 学習を始める画面に出す数と、次に出る言葉を取得する。
+export const getStudySummary = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+): Promise<StudySummaryResponse> => findStudySummary(db, userId, wordSetId);
 
 // レビュー結果を記録し、更新後の review_state を返す。
 // 呼び出し側で対象 word の所有確認を済ませている前提。

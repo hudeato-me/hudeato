@@ -298,3 +298,74 @@ describe("GET /api/v1/study/:setId/targets", () => {
 		expect(body.count).toBe(0);
 	});
 });
+
+describe("GET /api/v1/study/:setId/summary", () => {
+	const summarySetId = "set-summary";
+	const DAY_MS = 24 * 60 * 60 * 1000;
+
+	beforeAll(async () => {
+		const me = await db.query.user.findFirst({
+			where: eq(user.email, "test@example.com"),
+		});
+		const userId = me!.id;
+		await db.insert(wordSet).values({ id: summarySetId, userId, name: "Summary" });
+		await db.insert(word).values([
+			// 出題順が決まるよう、登録日時を離しておく
+			{ id: "sum-new", userId, wordSetId: summarySetId, text: "new", createdAt: new Date(1000) },
+			{ id: "sum-due", userId, wordSetId: summarySetId, text: "due", createdAt: new Date(2000) },
+			{ id: "sum-later", userId, wordSetId: summarySetId, text: "later", isMastered: true },
+			// 意味が空の言葉は数えない
+			{ id: "sum-blank", userId, wordSetId: summarySetId, text: "blank" },
+		]);
+		await db.insert(wordMeaning).values([
+			{ id: "sum-new-1", wordId: "sum-new", meaning: "n", slot: 1 },
+			{ id: "sum-due-1", wordId: "sum-due", meaning: "d1", slot: 1 },
+			// 同じ言葉の2つ目の意味。言葉単位で数える
+			{ id: "sum-due-2", wordId: "sum-due", meaning: "d2", slot: 2 },
+			{ id: "sum-later-1", wordId: "sum-later", meaning: "l", slot: 1 },
+			{ id: "sum-blank-1", wordId: "sum-blank", meaning: "  ", slot: 1 },
+		]);
+		await db.insert(reviewState).values([
+			{ meaningId: "sum-due-1", nextReviewAt: new Date(Date.now() - DAY_MS) },
+			{ meaningId: "sum-later-1", nextReviewAt: new Date(Date.now() + DAY_MS) },
+		]);
+	});
+
+	it("意味のある言葉を言葉単位で数え、出題順の先頭を返す", async () => {
+		const res = await requestJson(
+			app,
+			"GET",
+			`/api/v1/study/${summarySetId}/summary`,
+			cookie,
+		);
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({
+			totalWords: 3,
+			unmasteredWords: 2,
+			dueWords: 1,
+			newWords: 1,
+			nextWords: [
+				{ id: "sum-new", text: "new" },
+				{ id: "sum-due", text: "due" },
+				{ id: "sum-later", text: "later" },
+			],
+		});
+	});
+
+	it("他ユーザーのセットはすべて0（認可スコープ）", async () => {
+		const res = await requestJson(
+			app,
+			"GET",
+			`/api/v1/study/${otherSetId}/summary`,
+			cookie,
+		);
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({
+			totalWords: 0,
+			unmasteredWords: 0,
+			dueWords: 0,
+			newWords: 0,
+			nextWords: [],
+		});
+	});
+});

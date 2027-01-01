@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { hasOpenOverlay } from '~/lib/overlay-stack'
+import { hasOpenModal } from '~/lib/overlay-stack'
 
 export type HotkeyMap = Record<string, (event: KeyboardEvent) => void>
 
@@ -50,7 +50,7 @@ export function useHotkeys(hotkeys: HotkeyMap, options: HotkeyOptions = {}) {
       // keyCode 229 は、isComposing が立たないブラウザの変換中のキー
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
       if (event.repeat && !allowRepeat) return
-      if (!allowInOverlay && hasOpenOverlay()) return
+      if (!allowInOverlay && hasOpenModal()) return
 
       for (const [combo, handler] of Object.entries(hotkeysRef.current)) {
         if (!matches(combo, event)) continue

@@ -10,15 +10,16 @@ import {
 } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, {
-  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
-import { colors, CONTENT_MAX_WIDTH, duration, easing, radius, shadow, space } from '~/theme'
+import { clampVelocity, DURATION, EASE_IN, fade, SPRING_SURFACE } from '~/lib/motion'
+import { colors, CONTENT_MAX_WIDTH, radius, shadow, space } from '~/theme'
 import { IconButton } from './IconButton'
 import { Text } from './Text'
 
@@ -32,8 +33,8 @@ type SheetProps = {
 }
 
 // 指で下げて閉じる距離と速さ
-const DISMISS_DISTANCE = 96
-const DISMISS_VELOCITY = 800
+const DISMISS_DISTANCE = 120
+const DISMISS_VELOCITY = 600
 
 /** 下から出るシート。背景を押す・下へはらう・閉じるボタンで閉じる。 */
 export function Sheet({ visible, onClose, title, children, footer }: SheetProps) {
@@ -53,20 +54,13 @@ export function Sheet({ visible, onClose, title, children, footer }: SheetProps)
     if (!isMounted) return
     if (visible) {
       drag.value = 0
-      progress.value = withTiming(1, {
-        duration: duration.slow,
-        easing: Easing.bezier(...easing.sheet),
-      })
+      progress.value = reduceMotion ? fade(1) : withSpring(1, SPRING_SURFACE)
     } else {
-      progress.value = withTiming(
-        0,
-        { duration: duration.base, easing: Easing.bezier(...easing.standard) },
-        (finished) => {
-          if (finished) scheduleOnRN(unmount)
-        },
-      )
+      progress.value = withTiming(0, { duration: DURATION.exit, easing: EASE_IN }, (finished) => {
+        if (finished) scheduleOnRN(unmount)
+      })
     }
-  }, [visible, isMounted, progress, drag, unmount])
+  }, [visible, isMounted, progress, drag, unmount, reduceMotion])
 
   const pan = Gesture.Pan()
     .activeOffsetY(8)
@@ -74,14 +68,26 @@ export function Sheet({ visible, onClose, title, children, footer }: SheetProps)
       drag.value = Math.max(0, event.translationY)
     })
     .onEnd((event) => {
-      if (event.translationY > DISMISS_DISTANCE || event.velocityY > DISMISS_VELOCITY) {
-        scheduleOnRN(onClose)
+      const velocity = clampVelocity(event.velocityY)
+      const shouldDismiss =
+        event.translationY > DISMISS_DISTANCE || event.velocityY > DISMISS_VELOCITY
+      // 離した速さをばねに引き継ぐ。途中で掴み直せる
+      if (shouldDismiss) {
+        drag.value = withSpring(
+          sheetHeight.value,
+          { ...SPRING_SURFACE, velocity, overshootClamping: true },
+          (finished) => {
+            if (finished) scheduleOnRN(onClose)
+          },
+        )
       } else {
-        drag.value = withTiming(0, { duration: duration.base })
+        drag.value = withSpring(0, { ...SPRING_SURFACE, velocity })
       }
     })
 
-  const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }))
+  const scrimStyle = useAnimatedStyle(() => ({
+    opacity: progress.value * (1 - Math.min(1, drag.value / sheetHeight.value)),
+  }))
   const sheetStyle = useAnimatedStyle(() =>
     reduceMotion
       ? { opacity: progress.value, transform: [{ translateY: drag.value }] }

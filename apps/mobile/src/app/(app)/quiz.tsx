@@ -1,11 +1,3 @@
-import { Placeholder } from '~/shell/Placeholder'
+import { QuizScreen } from '~/features/quiz/QuizScreen'
 
-export default function QuizScreen() {
-  return (
-    <Placeholder
-      title="クイズ"
-      icon="help-circle"
-      description="集めた言葉から4択で出題します。"
-    />
-  )
-}
+export default QuizScreen

@@ -107,6 +107,7 @@ const isBlank = (v: string | null | undefined): boolean =>
 
 // 補完結果（空欄への更新＋新規語義）を反映し、word.completionStatus を 'done' にする。
 // 更新・挿入・ステータス更新を1トランザクションで行う。
+// 生成中に言葉が削除されていたら何も書かない（保存の失敗にして再試行させない）。
 // fillBlanksOnly のとき（空欄のみ補完）は、生成中に入ったユーザー編集を
 // 上書きしないよう、トランザクション内で意味を読み直し
 // 「今も空欄のフィールド」だけを更新し、埋まったスロットへの追加は捨てる。
@@ -118,6 +119,12 @@ export const applyWordCompletion = async (
 ): Promise<void> => {
 	const fillBlanksOnly = options?.fillBlanksOnly ?? false;
 	await db.transaction(async (tx) => {
+		const existing = await tx
+			.select({ id: word.id })
+			.from(word)
+			.where(eq(word.id, wordId))
+			.limit(1);
+		if (existing.length === 0) return;
 		let updates = merge.updates;
 		let inserts = merge.inserts;
 		if (fillBlanksOnly) {

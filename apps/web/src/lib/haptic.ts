@@ -1,3 +1,5 @@
+import { isHapticsEnabled } from '~/lib/preferences'
+
 const isTouchDevice =
     typeof window !== "undefined"
         ? window.matchMedia("(pointer: coarse)").matches
@@ -16,7 +18,7 @@ export function markTouchHaptic() {
  * Vibration API が無いタッチ端末を対象にする。
  */
 export function needsSwitchHaptic(): boolean {
-    return isTouchDevice && !("vibrate" in navigator)
+    return isTouchDevice && isHapticsEnabled() && !("vibrate" in navigator)
 }
 
 export type HapticVariation = 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error';
@@ -49,7 +51,7 @@ const HAPTIC_PATTERNS: Record<HapticVariation, number | number[]> = {
  */
 export function haptic(pattern: HapticVariation | number | number[] = 'medium') {
     try {
-        if (!isTouchDevice) return
+        if (!isTouchDevice || !isHapticsEnabled()) return
 
         if ("vibrate" in navigator) {
             const vPattern = typeof pattern === 'string' ? HAPTIC_PATTERNS[pattern] : pattern;
@@ -74,5 +76,7 @@ export function haptic(pattern: HapticVariation | number | number[] = 'medium') 
         } finally {
             document.head.removeChild(label)
         }
-    } catch { }
+    } catch {
+        // 触覚が使えない環境では何もしない
+    }
 }

@@ -1,37 +1,52 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useState } from 'react'
-import { AnimatedOutlet } from '~/components/AnimatedOutlet'
+import { PasskeyOffer } from '~/components/auth/PasskeyOffer'
+import { LimitDialogProvider } from '~/components/billing/limit-dialog'
 import { ConnectionErrorScreen } from '~/components/ConnectionErrorScreen'
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
 import { AppSkeleton } from '~/components/shell/AppSkeleton'
+import { SelectionCollect } from '~/components/capture/SelectionCollect'
 import { CaptureProvider, useCapture } from '~/components/shell/capture-context'
+import { CommandPalette } from '~/components/shell/CommandPalette'
 import { Footer } from '~/components/shell/Footer'
 import { Header } from '~/components/shell/Header'
-import { SearchOverlay } from '~/components/shell/SearchOverlay'
 import { Sidebar } from '~/components/shell/Sidebar'
 import { WordSetDialogs, type WordSetDialog } from '~/components/shell/WordSetDialogs'
 import { WordSetList, type WordSetListProps } from '~/components/shell/WordSetList'
 import { Button } from '~/components/ui/Button'
 import { ErrorState } from '~/components/ui/ErrorState'
+import { FlightLayer } from '~/components/motion/flight'
+import { WordPanelHost } from '~/components/word/WordPanelHost'
 import { Sheet } from '~/components/ui/Sheet'
 import { useHotkeys } from '~/hooks/use-hotkeys'
 import { useIsDesktop } from '~/hooks/use-media-query'
+import { usePendingCompletion } from '~/hooks/use-pending-completion'
+import { parseWordSearch } from '~/hooks/use-word-detail'
 import { useOwnedCache } from '~/hooks/use-owned-cache'
 import { useSelectedWordSet } from '~/hooks/use-selected-word-set'
 import { useWordSets } from '~/hooks/use-words'
 import { cn } from '~/lib/cn'
 import { ContentContext } from '~/lib/content-context'
 import { loginSearchFor } from '~/lib/login-redirect'
-import { fetchSession, SessionUnavailableError } from '~/lib/session'
+import { getSession, SessionUnavailableError } from '~/lib/session'
 
 export const Route = createFileRoute('/_content')({
     ssr: false,
+    validateSearch: parseWordSearch,
     beforeLoad: async ({ location }) => {
         // 未ログインのときだけログインページへ移す。確認に失敗したときは errorComponent に任せる
-        const session = await fetchSession()
+        // ログイン中と分かっていれば通信を待たない（画面の移動を遅らせない）
+        const session = await getSession()
         if (!session) {
             throw redirect({ to: '/login', search: loginSearchFor(location.href) })
+        }
+        // 初回の案内がまだの人は、先に案内へ。外から言葉を持ち込む入口は止めない
+        if (
+            session.user.onboardingCompletedAt === null &&
+            !['/onboarding', '/capture'].includes(location.pathname)
+        ) {
+            throw redirect({ to: '/onboarding', replace: true })
         }
         return { session }
     },
@@ -58,8 +73,14 @@ function ContentLayout() {
     const [selectedWordSetId, selectWordSet] = useSelectedWordSet(wordSets)
     const selectedWordSet = wordSets.find((set) => set.id === selectedWordSetId)
     const isSetsUnavailable = wordSetsQuery.isError && !wordSetsQuery.data
+    usePendingCompletion(selectedWordSetId)
     // 没入モード（クイズ出題中）。ONの間はサイドバー・ヘッダー・下部ナビを退場させる。
-    const [immersive, setImmersive] = useState(false)
+    const [immersiveRequested, setImmersive] = useState(false)
+    // 初回の案内は、画面を開いた最初の描画から紙だけにする
+    const isOnboarding = useRouterState({
+        select: (state) => state.matches.some((match) => match.routeId === '/_content/onboarding'),
+    })
+    const immersive = immersiveRequested || isOnboarding
     const [setsDialog, setSetsDialog] = useState<WordSetDialog | null>(null)
     const [isSetSheetOpen, setSetSheetOpen] = useState(false)
     const [isSearchOpen, setSearchOpen] = useState(false)
@@ -93,8 +114,10 @@ function ContentLayout() {
                 setImmersive,
             }}
         >
+            <LimitDialogProvider>
             <CaptureProvider wordSetId={selectedWordSetId} onMissingSet={openCreateSet}>
                 <ShellHotkeys enabled={!immersive} onOpenSearch={openSearch} />
+                <PasskeyOffer userId={session.user.id} enabled={!immersive} />
                 <a
                     href="#main"
                     className="sr-only rounded-full bg-ink px-4 py-2 text-sm text-paper focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
@@ -151,7 +174,7 @@ function ContentLayout() {
                                     className="pt-24"
                                 />
                             ) : (
-                                <AnimatedOutlet />
+                                <Outlet />
                             )}
                         </main>
                     </div>
@@ -184,18 +207,18 @@ function ContentLayout() {
                         }}
                     />
                 </Sheet>
-                <SearchOverlay
-                    open={isSearchOpen}
-                    onClose={() => setSearchOpen(false)}
-                    wordSetId={selectedWordSetId}
-                />
+                <CommandPalette open={isSearchOpen} onClose={() => setSearchOpen(false)} />
                 <WordSetDialogs
                     dialog={setsDialog}
                     wordSets={wordSets}
                     onClose={() => setSetsDialog(null)}
                     onCreated={selectWordSet}
                 />
+                <WordPanelHost />
+                <SelectionCollect />
+                <FlightLayer />
             </CaptureProvider>
+            </LimitDialogProvider>
         </ContentContext.Provider>
     )
 }

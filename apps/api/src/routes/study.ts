@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
 	StudyReviewRequestSchema,
 	type StudyReviewResponse,
+	type StudySummaryResponse,
 	StudyTargetsQuerySchema,
 } from "@hudeato/schema";
 import { Bindings, WordsRouteVariables } from "../types";
@@ -11,7 +12,11 @@ import {
 	findMeaningForWord,
 	findWordForUser,
 } from "../modules/study/repository";
-import { getStudyTargets, recordReview } from "../modules/study/service";
+import {
+	getStudySummary,
+	getStudyTargets,
+	recordReview,
+} from "../modules/study/service";
 import { handleZodError } from "../utils/error-validator";
 
 // 学習(クイズ/カード)が共用する土台API。
@@ -32,6 +37,16 @@ const study = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 				scope,
 			);
 			return c.json(result);
+		},
+	)
+	// 学習を始める画面の数と、次に出る言葉（他ユーザーのセットはすべて0）
+	.get(
+		"/:setId/summary",
+		zValidator("param", z.object({ setId: z.string() }), handleZodError),
+		async (c) => {
+			const { setId } = c.req.valid("param");
+			const result = await getStudySummary(c.get("db"), c.get("userId"), setId);
+			return c.json(result satisfies StudySummaryResponse);
 		},
 	)
 	// レビュー結果を記録（review_log 追記 + review_state 更新）

@@ -1,225 +1,415 @@
-import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { useState } from 'react'
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { LuFingerprint } from 'react-icons/lu'
+import { AuthPaper } from '~/components/auth/AuthPaper'
+import { AuthShell } from '~/components/auth/AuthShell'
+import { GoogleMark } from '~/components/auth/GoogleMark'
+import { PasswordField } from '~/components/auth/PasswordField'
+import { Button } from '~/components/ui/Button'
+import { TextField } from '~/components/ui/TextField'
+import { useOnline } from '~/hooks/use-online'
+import { loadAuthConfig } from '~/lib/auth/auth-config'
+import { describeAuthError, NETWORK_MESSAGE, type AuthMessage } from '~/lib/auth/errors'
+import { canAutofillPasskey, isPasskeySupported, requestPasskeyOffer } from '~/lib/auth/passkey'
+import { checkCredentials, checkEmail, PASSWORD_MIN_LENGTH } from '~/lib/auth/validation'
 import { authClient } from '~/lib/auth-client'
+import { cn } from '~/lib/cn'
+import { enterApp } from '~/lib/enter-app'
+import { haptic } from '~/lib/haptic'
 import { pathAfterLogin, toSafeRedirectPath } from '~/lib/login-redirect'
+import { getSession } from '~/lib/session'
+
+type Mode = 'signIn' | 'signUp' | 'reset'
+type Method = 'password' | 'passkey' | 'google'
+
+interface LoginSearch {
+  redirect?: string
+  /** 画面を開いたときの状態。省くとログイン */
+  mode?: 'signup' | 'reset'
+  /** 直前に済ませたことの知らせ */
+  notice?: 'password-reset' | 'account-deleted'
+  /** Google などから戻ったときの失敗 */
+  error?: string
+}
+
+const NOTICES = {
+  'password-reset': '新しいパスワードを設定しました。ログインしてください。',
+  'account-deleted': 'アカウントと集めた言葉を削除しました。ご利用ありがとうございました。',
+}
+
+const COPY: Record<Mode, { title: string; lead: string; submit: string; busy: string }> = {
+  signIn: {
+    title: 'ログイン',
+    lead: '集めた言葉のつづきから。',
+    submit: 'ログイン',
+    busy: 'ログインしています',
+  },
+  signUp: {
+    title: 'アカウントを作る',
+    lead: 'メールアドレスとパスワードだけで始められます。',
+    submit: 'アカウントを作る',
+    busy: '作っています',
+  },
+  reset: {
+    title: 'パスワードの再設定',
+    lead: '登録したメールアドレスに、再設定のリンクを送ります。',
+    submit: '再設定のメールを送る',
+    busy: '送っています',
+  },
+}
+
+const socialErrorMessage = (error: string) =>
+  error === 'account_not_linked'
+    ? 'パスワードでログインしてから、設定で Google を連携してください'
+    : 'Google でログインできませんでした。もう一度お試しください'
 
 export const Route = createFileRoute('/login')({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
+  // ログイン済みならフォームを一瞬も見せないよう、クライアントで確かめてから描く
+  ssr: false,
+  validateSearch: (search: Record<string, unknown>): LoginSearch => {
     const redirect = toSafeRedirectPath(search.redirect)
-    return redirect ? { redirect } : {}
+    return {
+      ...(redirect ? { redirect } : {}),
+      ...(search.mode === 'signup' || search.mode === 'reset' ? { mode: search.mode } : {}),
+      ...(search.notice === 'password-reset' || search.notice === 'account-deleted'
+        ? { notice: search.notice }
+        : {}),
+      ...(typeof search.error === 'string' ? { error: search.error } : {}),
+    }
   },
+  beforeLoad: async ({ search }) => {
+    const [session, authConfig] = await Promise.all([
+      // 確かめられないときは、ログイン画面を出して操作できるようにする
+      getSession().catch(() => null),
+      loadAuthConfig(),
+    ])
+    if (session) throw redirect({ href: pathAfterLogin(search.redirect), replace: true })
+    return { authConfig }
+  },
+  head: () => ({ meta: [{ title: 'ログイン | hudeato' }] }),
+  pendingComponent: AuthPaper,
   component: LoginPage,
 })
 
 function LoginPage() {
   const router = useRouter()
-  const { redirect } = Route.useSearch()
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
+  const search = Route.useSearch()
+  const { authConfig } = Route.useRouteContext()
+  const isOnline = useOnline()
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    // Chrome の自動入力は onChange を経ずに値が入ることがあるため、送信時にフォームから直接読む
-    const formData = new FormData(e.currentTarget)
-    const email = String(formData.get('email') ?? '').trim()
-    const password = String(formData.get('password') ?? '')
-    const name = String(formData.get('name') ?? '').trim()
-    setError('')
-    setLoading(true)
+  const [mode, setMode] = useState<Mode>(
+    search.mode === 'signup' ? 'signUp' : search.mode === 'reset' && authConfig.passwordReset ? 'reset' : 'signIn',
+  )
+  const [problem, setProblem] = useState<AuthMessage | null>(
+    search.error ? { message: socialErrorMessage(search.error), fields: [] } : null,
+  )
+  const [busy, setBusy] = useState<Method | null>(null)
+  const [isSent, setSent] = useState(false)
+  const emailRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
+  const asideRef = useRef<HTMLElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const isEnteringRef = useRef(false)
+  const sentHeadingRef = useRef<HTMLHeadingElement>(null)
+
+  const enter = async (isNewAccount = false) => {
+    if (isEnteringRef.current) return
+    isEnteringRef.current = true
+    haptic('success')
+    const isDesktop = window.matchMedia('(min-width: 1024px)').matches
+    // ログイン前に開いていたページへ戻す。登録したばかりなら案内へ（言葉を持ち込む入口は除く）
+    const destination = pathAfterLogin(search.redirect)
+    const path = isNewAccount && !destination.startsWith('/capture') ? '/onboarding' : destination
+    await enterApp(
+      () => router.history.push(path),
+      isDesktop ? asideRef.current : sheetRef.current,
+    )
+  }
+  const enterRef = useRef(enter)
+  enterRef.current = enter
+
+  // 打ち始めの手間を省く。指の端末ではキーボードが画面を覆うので当てない
+  useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches) emailRef.current?.focus()
+  }, [])
+
+  // 外部の画面から「戻る」で帰ってきたとき、押せないままにしない
+  useEffect(() => {
+    const restore = () => setBusy(null)
+    window.addEventListener('pageshow', restore)
+    return () => window.removeEventListener('pageshow', restore)
+  }, [])
+
+  // メールアドレス欄の自動入力の候補に、パスキーも並べる
+  const isMountedRef = useRef(false)
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
+  const offersPasskeyAutofill = authConfig.passkey && mode === 'signIn'
+  useEffect(() => {
+    if (!offersPasskeyAutofill) return
+    void canAutofillPasskey().then(async (isAvailable) => {
+      if (!isAvailable || !isMountedRef.current) return
+      // 別の操作で打ち切られた場合は data が無い。何も知らせない
+      const result = await authClient.signIn.passkey({ autoFill: true }).catch(() => null)
+      if (result?.data && isMountedRef.current) void enterRef.current()
+    })
+  }, [offersPasskeyAutofill])
+
+  useEffect(() => {
+    if (isSent) sentHeadingRef.current?.focus()
+  }, [isSent])
+
+  const switchMode = (next: Mode) => {
+    haptic('light')
+    setMode(next)
+    setProblem(null)
+    setSent(false)
+  }
+
+  const showProblem = (next: AuthMessage) => {
+    haptic('error')
+    setProblem(next)
+    setBusy(null)
+    // 直す欄へ移る。パスワードは選んだ状態にして、そのまま打ち直せるようにする
+    if (next.fields[0] === 'email' && next.fields.length === 1) emailRef.current?.focus()
+    else if (next.fields.includes('password')) passwordRef.current?.select()
+  }
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (busy) return
+    // 自動入力は onChange を経ずに値が入ることがあるため、送るときに欄から読む
+    const email = emailRef.current?.value.trim() ?? ''
+    const password = passwordRef.current?.value ?? ''
+    const invalid = mode === 'reset' ? checkEmail(email) : checkCredentials(email, password, mode)
+    if (invalid) {
+      showProblem(invalid)
+      return
+    }
+    setProblem(null)
+    setBusy('password')
 
     try {
-      if (mode === 'signup') {
-        const result = await authClient.signUp.email({
+      if (mode === 'reset') {
+        const result = await authClient.requestPasswordReset({
           email,
-          password,
-          name: name || email.split('@')[0],
+          redirectTo: `${window.location.origin}/reset-password`,
         })
         if (result.error) {
-          setError(result.error.message || 'サインアップに失敗しました')
-          setLoading(false)
+          showProblem(describeAuthError(result.error, 'requestReset'))
           return
         }
-      } else {
-        const result = await authClient.signIn.email({
-          email,
-          password,
-        })
-        if (result.error) {
-          setError(result.error.message || 'ログインに失敗しました')
-          setLoading(false)
-          return
-        }
+        setBusy(null)
+        setSent(true)
+        return
       }
-      // ログイン前に開いていたページへ戻す
-      router.history.push(pathAfterLogin(redirect))
-    } catch (err) {
-      setError('エラーが発生しました。もう一度お試しください。')
-      setLoading(false)
+      const result =
+        mode === 'signUp'
+          ? await authClient.signUp.email({ email, password, name: email.split('@')[0] })
+          : await authClient.signIn.email({ email, password })
+      if (result.error) {
+        showProblem(describeAuthError(result.error, mode))
+        return
+      }
+      requestPasskeyOffer()
+      await enter(mode === 'signUp')
+    } catch {
+      showProblem({ message: NETWORK_MESSAGE, fields: [] })
     }
   }
 
+  const signInWithPasskey = async () => {
+    if (busy) return
+    setProblem(null)
+    setBusy('passkey')
+    const result = await authClient.signIn.passkey().catch(() => null)
+    if (result?.data) await enter()
+    else showProblem(describeAuthError(result?.error, 'passkey'))
+  }
+
+  const signInWithGoogle = async () => {
+    if (busy) return
+    setProblem(null)
+    setBusy('google')
+    const origin = window.location.origin
+    const result = await authClient.signIn
+      .social({
+        provider: 'google',
+        callbackURL: `${origin}${pathAfterLogin(search.redirect)}`,
+        errorCallbackURL: `${origin}/login`,
+      })
+      .catch(() => null)
+    if (!result || result.error) showProblem(describeAuthError(result?.error, 'signIn'))
+  }
+
+  const copy = COPY[mode]
+  const showsPasskey = authConfig.passkey && isPasskeySupported()
+  const hasOtherMethods = showsPasskey || authConfig.google
+  const message = isOnline ? problem?.message : 'オフラインです。つながってからお試しください'
+  const invalid = (field: 'email' | 'password') => problem?.fields.includes(field) || undefined
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-white font-sans text-slate-700 selection:bg-slate-100 p-6 relative overflow-hidden">
-      
-      <div className="absolute top-[-20%] right-[-10%] h-[500px] w-[500px] rounded-full bg-slate-100/50 blur-3xl" />
-      <div className="absolute bottom-[-20%] left-[-10%] h-[500px] w-[500px] rounded-full bg-slate-50/80 blur-3xl" />
+    <AuthShell asideRef={asideRef} sheetRef={sheetRef}>
+      {search.notice && !problem && mode === 'signIn' && (
+        <p role="status" className="mb-5 rounded-control bg-success-soft px-4 py-3 text-phrase text-[13px] leading-relaxed text-success">
+          {NOTICES[search.notice]}
+        </p>
+      )}
 
-      {/* ログインカード */}
-      <div className="w-full max-w-[400px] relative z-10 rounded-3xl border border-white/40 bg-white/60 p-8 shadow-xl backdrop-blur-xl ring-1 ring-black/5 animate-fade-in-up">
-        
-        <div className="mb-8 flex flex-col items-center">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-800" style={{ fontFamily: 'Comfortaa, sans-serif' }}>
-                hudeato.me
-            </h1>
+      {isSent && (
+        <div>
+          <h1 ref={sentHeadingRef} tabIndex={-1} className="text-xl font-medium outline-none lg:text-2xl">
+            メールを確かめてください
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+            <span className="break-all">{emailRef.current?.value}</span>
+            の登録があれば、再設定のリンクを送りました。リンクは1時間使えます。
+          </p>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-muted">
+            届かないときは、迷惑メールのフォルダもご確認ください。
+          </p>
+          <Button size="lg" block className="mt-6" onClick={() => switchMode('signIn')}>
+            ログインに戻る
+          </Button>
+          <Button variant="ghost" block className="mt-2" onClick={() => setSent(false)}>
+            アドレスを直して送り直す
+          </Button>
         </div>
+      )}
 
-        {/* タブ */}
-        <div className="flex bg-slate-100/50 rounded-full p-1 mb-8 border border-slate-200/50">
-          <button
-            type="button"
-            className={`flex-1 py-2 rounded-full text-xs font-medium transition-all duration-300 ${
-              mode === 'login'
-                ? 'bg-white text-slate-800 shadow-sm ring-1 ring-black/5'
-                : 'bg-transparent text-slate-400 hover:text-slate-600'
-            }`}
-            onClick={() => {
-              setMode('login')
-              setError('')
-            }}
-          >
-            ログイン
-          </button>
-          <button
-            type="button"
-            className={`flex-1 py-2 rounded-full text-xs font-medium transition-all duration-300 ${
-              mode === 'signup'
-                ? 'bg-white text-slate-800 shadow-sm ring-1 ring-black/5'
-                : 'bg-transparent text-slate-400 hover:text-slate-600'
-            }`}
-            onClick={() => {
-              setMode('signup')
-              setError('')
-            }}
-          >
-            サインアップ
-          </button>
-        </div>
+      {/* 送ったあとも欄を残し、打った内容を失わない */}
+      <div className={cn(isSent && 'hidden')}>
+        <h1 className="text-xl font-medium lg:text-2xl">{copy.title}</h1>
+        <p className="mt-1.5 min-h-5 text-phrase text-[13px] text-ink-muted">{copy.lead}</p>
 
-        <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
-          {mode === 'signup' && (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="name" className="text-xs font-semibold text-slate-500 ml-1">
-                名前
-              </label>
-              <input
-                id="name"
-                name="name"
-                type="text"
-                autoComplete="name"
-                placeholder="お名前"
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-all duration-200"
-              />
-            </div>
-          )}
+        <form noValidate onSubmit={handleSubmit} className="mt-5">
+          <TextField
+            ref={emailRef}
+            label="メールアドレス"
+            name="email"
+            type="email"
+            inputMode="email"
+            // webauthn は最後に置くと、候補にパスキーが並ぶ
+            autoComplete={offersPasskeyAutofill ? 'username webauthn' : 'username'}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="you@example.com"
+            enterKeyHint={mode === 'reset' ? 'send' : 'next'}
+            aria-invalid={invalid('email')}
+            aria-describedby="auth-message"
+            onInput={() => setProblem(null)}
+          />
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="email" className="text-xs font-semibold text-slate-500 ml-1">
-              メールアドレス
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="username"
-              inputMode="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="you@example.com"
-              required
-              className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-all duration-200"
+          <div className={cn('relative mt-4', mode === 'reset' && 'hidden')}>
+            <PasswordField
+              ref={passwordRef}
+              label="パスワード"
+              name="password"
+              autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
+              enterKeyHint="go"
+              aria-invalid={invalid('password')}
+              aria-describedby="auth-message"
+              onInput={() => setProblem(null)}
             />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="text-xs font-semibold text-slate-500 ml-1">
-              パスワード
-            </label>
-            <div className="relative flex items-center">
-              <input
-                id="password"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder=""
-                required
-                minLength={8}
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-all duration-200"
-              />
+            {mode === 'signIn' && authConfig.passwordReset && (
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 text-slate-400 hover:text-slate-600 focus:outline-none"
-                aria-label={showPassword ? "非表示" : "表示"}
+                onClick={() => switchMode('reset')}
+                className="absolute -top-2 right-0 h-9 rounded-md px-1 text-[13px] text-ink-muted underline-offset-4 before:absolute before:inset-x-0 before:-inset-y-1 hover:text-ink hover:underline"
               >
-                {showPassword ? (
-                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-                )}
+                パスワードを忘れた
               </button>
-            </div>
+            )}
+            {mode === 'signUp' && (
+              <span className="absolute right-1 top-0 text-[13px] text-ink-muted">
+                {PASSWORD_MIN_LENGTH}文字以上
+              </span>
+            )}
           </div>
 
-          {error && (
-            <div className="px-4 py-3 rounded-xl text-xs font-medium text-red-600 bg-red-50 border border-red-100 flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                {error}
-            </div>
-          )}
+          {/* 場所を先に取り、失敗の知らせでボタンが動かないようにする */}
+          <p
+            id="auth-message"
+            role="alert"
+            className="my-1.5 flex min-h-11 items-center px-1 text-[13px] leading-snug text-danger"
+          >
+            {message}
+          </p>
 
-          <button
+          <Button
             type="submit"
-            className="mt-2 w-full py-3 rounded-full border border-slate-300 bg-slate-800 text-sm font-medium text-white transition-all duration-300 hover:bg-slate-700 hover:shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
-            disabled={loading}
+            size="lg"
+            block
+            loading={busy === 'password'}
+            loadingLabel={copy.busy}
+            haptic="medium"
           >
-            {loading
-              ? '処理中...'
-              : mode === 'login'
-                ? 'ログイン'
-                : 'サインアップ'}
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault()
-              // Google login処理はここに実装予定
-            }}
-            className="mt-1 w-full py-3 rounded-full border border-blue-400 bg-white text-sm font-medium text-slate-800 transition-all duration-300 hover:bg-slate-50 hover:shadow-lg flex items-center justify-center gap-2"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-            </svg>
-            {mode === 'login' ? 'Googleでログイン' : 'Googleでサインアップ'}
-          </button>
+            {copy.submit}
+          </Button>
         </form>
 
-        <div className="mt-8 text-center">
-            <Link
-                to="/"
-                className="inline-flex items-center gap-1 text-s text-slate-600 transition-colors hover:text-slate-800 border-b border-transparent hover:border-slate-300 pb-0.5"
-            >
-            戻る
-            </Link>
-        </div>
+        {mode !== 'reset' && hasOtherMethods && (
+          // 登録ではパスキーを使えないが、高さは変えずに入力欄を動かさない
+          <div className="relative">
+            <div className={cn(mode === 'signUp' && !authConfig.google && 'invisible')}>
+              <div className="my-4 flex items-center gap-3 text-xs text-ink-muted">
+                <span className="h-px flex-1 bg-line" />
+                または
+                <span className="h-px flex-1 bg-line" />
+              </div>
+              <div className="flex min-h-11 gap-2">
+                {showsPasskey && (
+                  <Button
+                    variant="secondary"
+                    block
+                    className={cn('px-3', mode === 'signUp' && 'hidden')}
+                    icon={<LuFingerprint aria-hidden className="text-lg" />}
+                    loading={busy === 'passkey'}
+                    onClick={() => void signInWithPasskey()}
+                  >
+                    パスキー
+                  </Button>
+                )}
+                {authConfig.google && (
+                  <Button
+                    variant="secondary"
+                    block
+                    className="px-3"
+                    icon={<GoogleMark />}
+                    loading={busy === 'google'}
+                    onClick={() => void signInWithGoogle()}
+                  >
+                    Google で続ける
+                  </Button>
+                )}
+                {!authConfig.google && mode === 'signUp' && <span className="h-11" />}
+              </div>
+            </div>
+            {mode === 'signUp' && !authConfig.google && (
+              <p className="absolute inset-0 flex items-center justify-center px-4 text-center text-phrase text-[13px] leading-relaxed text-ink-muted">
+                登録したあとは、指紋や顔でログインできるパスキーも使えます。
+              </p>
+            )}
+          </div>
+        )}
+
+        <p className="mt-4 flex flex-wrap items-center justify-center gap-x-1 text-[13px] text-ink-muted">
+          {mode === 'signIn' && <span>はじめての方は</span>}
+          {mode === 'signUp' && <span>お持ちの方は</span>}
+          <button
+            type="button"
+            onClick={() => switchMode(mode === 'signIn' ? 'signUp' : 'signIn')}
+            className="h-11 rounded-md px-1.5 text-ink underline underline-offset-4 hover:text-accent"
+          >
+            {mode === 'signIn' ? 'アカウントを作る' : mode === 'signUp' ? 'ログインする' : 'ログインに戻る'}
+          </button>
+        </p>
       </div>
-    </div>
+    </AuthShell>
   )
 }

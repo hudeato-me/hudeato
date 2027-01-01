@@ -1,0 +1,40 @@
+import { useClaimWordPanel, useIsWordPanelClaimed } from '~/lib/word-panel-slot'
+import { Sheet } from '~/components/ui/Sheet'
+import { useIsDesktop } from '~/hooks/use-media-query'
+import { useWordDetail } from '~/hooks/use-word-detail'
+import { WordPanel } from './WordPanel'
+
+/** 2ペインを持たない画面では、詳細をシートで出す。レイアウトに1つだけ置く */
+export function WordPanelHost() {
+  const { wordId, wordSetId, closeWord } = useWordDetail()
+  const isClaimed = useIsWordPanelClaimed()
+
+  return (
+    <Sheet
+      open={!!wordId && !!wordSetId && !isClaimed}
+      onClose={closeWord}
+      title="言葉の詳細"
+      hideTitle
+      width="lg"
+      // 開閉は URL が持つので、「戻る」用の履歴は積まない
+      historyManaged={false}
+    >
+      {wordId && wordSetId && (
+        <div className="lg:pt-3">
+          <WordPanel key={wordId} wordSetId={wordSetId} wordId={wordId} variant="sheet" onClose={closeWord} />
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+/**
+ * 広い画面で、詳細を本文の横（2ペイン）に置くページが使う。
+ * inline が true の間は共通のシートを出さないので、ページが WordPanel を描く。
+ */
+export function useInlineWordPanel() {
+  const isDesktop = useIsDesktop()
+  const detail = useWordDetail()
+  useClaimWordPanel(isDesktop)
+  return { ...detail, inline: isDesktop }
+}

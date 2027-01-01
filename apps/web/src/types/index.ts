@@ -11,6 +11,7 @@ export type Word = WordListItem
 
 // 単語詳細の型 (GET /api/v1/sets/:setId/words/:wordId)
 export type WordWithDetails = InferResponseType<typeof client.api.v1.sets[":setId"]["words"][":wordId"]["$get"], 200>["data"]
+export type WordDetailResponse = InferResponseType<typeof client.api.v1.sets[":setId"]["words"][":wordId"]["$get"], 200>
 
 export type CreateWordReq = InferRequestType<typeof client.api.v1.sets[":setId"]["words"]["$post"]>["json"]
 export type UpdateWordReq = InferRequestType<typeof client.api.v1.sets[":setId"]["words"][":wordId"]["$put"]>["json"]

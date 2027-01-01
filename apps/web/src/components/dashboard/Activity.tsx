@@ -7,6 +7,7 @@ interface ActivityCell {
   id: number
   seed: number
   level: number
+  count: number
   date: Date
 }
 
@@ -52,16 +53,8 @@ export function Activity({ timestamps }: { timestamps: number[] }) {
       const cellDate = new Date(today)
       cellDate.setDate(today.getDate() - daysDiff)
 
-      // 未来の日付はレベル0
-      if (daysDiff < 0) {
-        cells.push({
-          id: i,
-          seed: i + 10,
-          level: 0,
-          date: cellDate,
-        })
-        continue
-      }
+      // まだ来ていない日は描かない
+      if (daysDiff < 0) continue
       const dateStr = formatDate(cellDate)
       const count = countsByDate.get(dateStr) || 0
 
@@ -80,6 +73,7 @@ export function Activity({ timestamps }: { timestamps: number[] }) {
         id: i,
         seed: i + 10,
         level,
+        count,
         date: cellDate,
       })
     }
@@ -118,13 +112,26 @@ export function Activity({ timestamps }: { timestamps: number[] }) {
         labels.push({ col: col + 1, label: monthStr })
       }
     }
+    // 最初の月がすぐ次の月と重なるときは、次の月だけを出す
+    if (labels.length > 1 && labels[1].col - labels[0].col < 2) labels.shift()
     return labels
   }, [activityCells])
 
+  const todayKey = formatDate(new Date())
+  const total = activityCells.reduce((sum, cell) => sum + cell.count, 0)
+  const days = activityCells.filter((cell) => cell.count > 0).length
+
   return (
     <section className="rounded-card border border-line bg-paper-raised p-4 shadow-paper">
-      <h2 className="mb-3 text-sm text-ink-muted">学習の記録</h2>
+      <h2 className="mb-1 text-sm">集めた記録</h2>
+      <p className="mb-3 text-[13px] text-ink-muted">
+        {total > 0
+          ? `この10週間で${days}日、${total.toLocaleString()}語。墨が濃い日ほど多く集めています`
+          : '言葉を集めた日には、墨の点が濃く残ります'}
+      </p>
       <div
+        role="img"
+        aria-label={`この10週間の記録。${days}日で${total}語を集めました`}
         className="grid grid-cols-[40px_1fr] grid-rows-[auto_auto] gap-x-2 gap-y-2 items-start"
         style={{ '--cell-size': 'clamp(21px, 5.4vw, 26px)' } as Record<string, string>}
       >
@@ -148,7 +155,8 @@ export function Activity({ timestamps }: { timestamps: number[] }) {
               key={cell.id}
               seed={cell.seed}
               level={cell.level}
-              dateStr={formatDate(cell.date)}
+              label={`${cell.date.getMonth() + 1}月${cell.date.getDate()}日 ${cell.count}語`}
+              isToday={formatDate(cell.date) === todayKey}
             />
           ))}
         </div>

@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { readJson } from '~/lib/api-error'
 import { client } from '~/lib/api-client'
+import { onUserCacheClear } from '~/lib/query-client'
 import type { WordDetailResponse } from '~/types'
 import { getWord } from './api'
 import { applyWordDetail, invalidateWordCounts } from './cache'
@@ -41,5 +42,5 @@ export function editStoreFor(queryClient: QueryClient): EditStore {
   return store
 }
 
-/** 持ち主が変わるとき、直しかけを忘れる */
-export const resetEditStore = (queryClient: QueryClient) => stores.get(queryClient)?.reset()
+// 持ち主が変わるとき、直しかけを忘れる
+onUserCacheClear((queryClient) => stores.get(queryClient)?.reset())

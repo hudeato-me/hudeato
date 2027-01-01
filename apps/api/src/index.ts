@@ -23,6 +23,7 @@ import tts from "./routes/tts";
 import authConfig from "./routes/auth-config";
 import onboarding from "./routes/onboarding";
 import billing from "./routes/billing";
+import billingPlans from "./routes/billing-plans";
 import { rateLimiter } from "./utils/rate-limiter";
 
 const app = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>();
@@ -112,9 +113,12 @@ const api = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 	.route("/dashboard", dashboard);
 
 // .route() の戻り値をチェーンして型を伝搬させる（Hono RPC に必要）
-// auth-config はログイン前に読むので、認証のかかる api より先に置く
+// ログインなしで読める API は、認証のかかる api より先に置く
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-const routes = app.route("/api/auth-config", authConfig).route("/api", api);
+const routes = app
+	.route("/api/auth-config", authConfig)
+	.route("/api/v1/billing/plans", billingPlans)
+	.route("/api", api);
 
 app.get("/", (c) => {
 	return c.text("Hello Hono on Cloudflare Workers!");

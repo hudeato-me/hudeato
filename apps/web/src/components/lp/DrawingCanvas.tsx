@@ -1,179 +1,141 @@
-import { useRef, useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
-// 筆跡を残す関数
+interface Stroke {
+  /** 紙（ページ）の座標 */
+  points: { x: number; y: number }[]
+  life: number
+  isDrawing: boolean
+}
+
+const STROKE_WIDTH = 32
+const FADE_MS = 1700
+const POINT_STEP = 6
+// 文章や操作の上では描かない（文章の選択や入力を邪魔しない）
+const NOT_PAPER = 'a,button,input,textarea,select,label,summary,[role="button"],[data-no-ink]'
+
+const isBackground = (target: EventTarget | null) =>
+  target instanceof Element &&
+  !target.closest(NOT_PAPER) &&
+  !Array.from(target.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+
+/**
+ * 余白を押して動かすと、薄い筆あとが残って消える。マウスのある端末だけ。
+ * 線が残っている間しか描画せず、画面ぶんの大きさしか持たないので、
+ * スクロールや指の操作には一切かからない。
+ */
 export function DrawingCanvas() {
-  // canvas elementを使用
   const canvasRef = useRef<HTMLCanvasElement>(null)
-
-  // 筆跡のデータ
-  const strokes = useRef<{ points: { x: number; y: number }[]; life: number; isDrawing: boolean }[]>([])
-  const requestRef = useRef<number>(0)
-  const currentStroke = useRef<{ points: { x: number; y: number }[]; life: number; isDrawing: boolean } | null>(null)
-
-  // 打った点同士の中間を埋めて滑らかな線にする関数
-  const addInterpolatedPoints = (
-    stroke: typeof currentStroke.current,
-    start: { x: number; y: number },
-    end: { x: number; y: number }
-  ) => {
-    if (!stroke) return
-    // 差を計算
-    const dx = end.x - start.x
-    const dy = end.y - start.y
-    // 距離を計算
-    const distance = Math.sqrt(dx * dx + dy * dy)
-    const step = 6
-
-    for (let i = 0; i <= distance; i += step) {
-      const t = distance === 0 ? 0 : i / distance
-      const x = start.x + dx * t
-      const y = start.y + dy * t
-      // 点を打つ
-      stroke.points.push({ x, y })
-    }
-  }
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context || !window.matchMedia('(pointer: fine)').matches) return
 
-    // キャンバスのリサイズ設定
-    const resizeCanvas = () => {
-      canvas.width = window.innerWidth
-      canvas.height = Math.max(window.innerHeight, document.body.scrollHeight)
+    let strokes: Stroke[] = []
+    let current: Stroke | null = null
+    let frame = 0
+    let previousTime = 0
+
+    const resize = () => {
+      const scale = Math.min(window.devicePixelRatio, 1.5)
+      canvas.width = window.innerWidth * scale
+      canvas.height = window.innerHeight * scale
+      context.setTransform(scale, 0, 0, scale, 0, 0)
     }
-    resizeCanvas()
 
-    // スクロールやリサイズに対応
-    window.addEventListener('resize', resizeCanvas)
+    const paint = (time: number) => {
+      const elapsed = previousTime ? time - previousTime : 0
+      previousTime = time
+      context.clearRect(0, 0, window.innerWidth, window.innerHeight)
+      context.lineCap = 'round'
+      context.lineJoin = 'round'
+      context.lineWidth = STROKE_WIDTH
 
-    // 毎秒60回画面を書き換える関数
-    const animate = () => {
-      // 画面をクリア
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      // canvasの筆の設定
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-      ctx.lineWidth = 32
-      // 
-      const aliveStrokes: typeof strokes.current = []
-      // 筆のストロークのアニメーション
-      strokes.current.forEach((stroke) => {
-        // もし書き終わっていれば
-        if (!stroke.isDrawing) {
-          // lifeを小さくする
-          stroke.life -= 0.01
-        }
-        // lifeが0でなければ
-        if (stroke.life > 0) {
-          // 筆のストロークをリストに残す
-          aliveStrokes.push(stroke)
-          // 透明度を計算
-          const opacity = stroke.life * 0.3
-          ctx.strokeStyle = `rgba(148, 163, 184, ${opacity})`
-          // 描画
-          ctx.beginPath()
-          // 点であれば
-          if (stroke.points.length < 2) {
-            if (stroke.points[0]) {
-              ctx.fillStyle = ctx.strokeStyle
-              ctx.arc(stroke.points[0].x, stroke.points[0].y, ctx.lineWidth / 2, 0, Math.PI * 2)
-              ctx.fill()
-            }
-          } else {
-            // 点でなく線であれば
-            ctx.moveTo(stroke.points[0].x, stroke.points[0].y)
-            for (let i = 1; i < stroke.points.length; i++) {
-              ctx.lineTo(stroke.points[i].x, stroke.points[i].y)
-            }
-            // 線を引く
-            ctx.stroke()
-          }
-        }
+      strokes = strokes.filter((stroke) => {
+        if (!stroke.isDrawing) stroke.life -= elapsed / FADE_MS
+        return stroke.life > 0
       })
-      // リストを更新する
-      strokes.current = aliveStrokes
-      // また関数を呼ぶことをリクエスト
-      requestRef.current = requestAnimationFrame(animate)
-    }
-    requestRef.current = requestAnimationFrame(animate)
 
-    // --- イベントリスナー設定 (Windowレベル) ---
-    const getPos = (e: MouseEvent | TouchEvent) => {
-      const rect = canvas.getBoundingClientRect()
-      let clientX, clientY
+      for (const { points, life } of strokes) {
+        const color = `rgba(148, 163, 184, ${life * 0.3})`
+        context.beginPath()
+        if (points.length < 2) {
+          context.fillStyle = color
+          context.arc(points[0].x - window.scrollX, points[0].y - window.scrollY, STROKE_WIDTH / 2, 0, Math.PI * 2)
+          context.fill()
+          continue
+        }
+        context.strokeStyle = color
+        context.moveTo(points[0].x - window.scrollX, points[0].y - window.scrollY)
+        for (const point of points) context.lineTo(point.x - window.scrollX, point.y - window.scrollY)
+        context.stroke()
+      }
 
-      if ('touches' in e) {
-        clientX = e.touches[0].clientX
-        clientY = e.touches[0].clientY
+      if (strokes.length > 0) {
+        frame = requestAnimationFrame(paint)
       } else {
-        clientX = (e as MouseEvent).clientX
-        clientY = (e as MouseEvent).clientY
-      }
-
-      return {
-        x: clientX - rect.left,
-        y: clientY - rect.top,
+        frame = 0
+        canvas.style.visibility = 'hidden'
       }
     }
 
-    // マウス操作時に実行される関数
-    const startDrawing = (e: MouseEvent | TouchEvent) => {
-      // 左クリックのみ
-      if ('button' in e && (e as MouseEvent).button !== 0) return
-
-      const { x, y } = getPos(e)
-      const newStroke = { points: [{ x, y }], life: 1.0, isDrawing: true }
-      strokes.current.push(newStroke)
-      currentStroke.current = newStroke
+    const wake = () => {
+      if (frame) return
+      canvas.style.visibility = 'visible'
+      previousTime = 0
+      frame = requestAnimationFrame(paint)
     }
 
-    const draw = (e: MouseEvent | TouchEvent) => {
-      if (!currentStroke.current) return
-      const { x, y } = getPos(e)
-      const lastPoint = currentStroke.current.points[currentStroke.current.points.length - 1]
-      addInterpolatedPoints(currentStroke.current, lastPoint, { x, y })
+    const start = (event: MouseEvent) => {
+      if (event.button !== 0 || !isBackground(event.target)) return
+      // 引いている間に、まわりの文章が選択されないようにする
+      event.preventDefault()
+      window.getSelection()?.removeAllRanges()
+      if (!frame) resize()
+      current = { points: [{ x: event.pageX, y: event.pageY }], life: 1, isDrawing: true }
+      strokes.push(current)
+      wake()
     }
 
-    const stopDrawing = () => {
-      if (currentStroke.current) {
-        currentStroke.current.isDrawing = false
-        currentStroke.current = null
+    // 点の間を埋めて、速く動かしても滑らかな線にする
+    const extend = (event: MouseEvent) => {
+      if (!current) return
+      const last = current.points[current.points.length - 1]
+      const dx = event.pageX - last.x
+      const dy = event.pageY - last.y
+      const count = Math.floor(Math.hypot(dx, dy) / POINT_STEP)
+      for (let i = 1; i <= count; i++) {
+        current.points.push({ x: last.x + (dx * i) / count, y: last.y + (dy * i) / count })
       }
     }
 
-    // マウス操作に応じて、関数を実行
-    window.addEventListener('mousedown', startDrawing)
-    window.addEventListener('touchstart', startDrawing, { passive: false })
+    const stop = () => {
+      if (current) current.isDrawing = false
+      current = null
+    }
 
-    // 移動と終了はWindow全体で監視
-    window.addEventListener('mousemove', draw)
-    window.addEventListener('touchmove', draw, { passive: false })
-    window.addEventListener('mouseup', stopDrawing)
-    window.addEventListener('touchend', stopDrawing)
-
+    window.addEventListener('resize', resize)
+    window.addEventListener('mousedown', start)
+    window.addEventListener('mousemove', extend, { passive: true })
+    window.addEventListener('mouseup', stop)
+    window.addEventListener('blur', stop)
     return () => {
-      window.removeEventListener('resize', resizeCanvas)
-      if (requestRef.current) cancelAnimationFrame(requestRef.current)
-
-      window.removeEventListener('mousedown', startDrawing)
-      window.removeEventListener('touchstart', startDrawing)
-      window.removeEventListener('mousemove', draw)
-      window.removeEventListener('touchmove', draw)
-      window.removeEventListener('mouseup', stopDrawing)
-      window.removeEventListener('touchend', stopDrawing)
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', resize)
+      window.removeEventListener('mousedown', start)
+      window.removeEventListener('mousemove', extend)
+      window.removeEventListener('mouseup', stop)
+      window.removeEventListener('blur', stop)
     }
   }, [])
 
-  // カードやイラストの上にも筆あとが残るよう前面に重ねる。
-  // 入力は window で拾っているので、canvas 自体はクリック・タップ・スクロールを素通しする
+  // カードや挿絵の上にも筆あとが残るよう前面に重ねる。クリックやスクロールは素通しする
   return (
     <canvas
       ref={canvasRef}
       aria-hidden
-      className="pointer-events-none absolute inset-0 z-20 h-full w-full mix-blend-multiply"
+      className="pointer-events-none fixed inset-0 z-20 h-full w-full mix-blend-multiply"
+      style={{ visibility: 'hidden' }}
     />
   )
 }

@@ -33,7 +33,7 @@ export function AiFillIllustration() {
       </Label>
       {/* 右下に貼られた AI ステッカー */}
       <g transform="translate(192 148)">
-        <g className="doodle-wiggle">
+        <g>
           <Wobble>
             <Paint d={circle(0, 0, 16)} color={C.pink} delay={1.8} />
             <Ink d={circle(0, 0, 16)} delay={1.8} />
@@ -44,8 +44,8 @@ export function AiFillIllustration() {
         </g>
       </g>
       <Sparkle x={210} y={36} size={10} color={C.yellow} delay={1.2} />
-      <Sparkle x={224} y={64} size={6} color={C.pink} delay={1.35} twinkleDelay={0.6} />
-      <Sparkle x={28} y={132} size={8} color={C.sky} delay={1.5} twinkleDelay={1.1} />
+      <Sparkle x={224} y={64} size={6} color={C.pink} delay={1.35} />
+      <Sparkle x={28} y={132} size={8} color={C.sky} delay={1.5} />
     </Doodle>
   )
 }
@@ -75,11 +75,11 @@ export function MemoryIllustration() {
           <Paint d={roundedRect(84, 16, 28, 14, 2)} color={C.yellow} opacity={0.85} delay={0.7} />
         </Wobble>
       </g>
-      {/* ふわふわ浮かぶピン */}
+      {/* 地図のピン */}
       <Wobble>
         <Paint d={ellipse(184, 122, 10, 3)} color={C.ink} opacity={0.12} delay={1} />
       </Wobble>
-      <g className="doodle-float">
+      <g>
         <Wobble>
           <Paint d={pin} color={C.pink} delay={1} />
           <Ink d={pin} delay={1} />
@@ -119,7 +119,7 @@ export function QuizIllustration() {
           )
         })}
         {/* 正解のはなまる */}
-        <g className="doodle-wiggle">
+        <g>
           <Paint d={circle(194, 70, 10)} color={C.yellow} delay={1.2} />
           <Ink d={circle(194, 70, 10)} delay={1.2} width={2.2} />
           <Ink d="M189 70 L193 74 L199 66" delay={1.45} width={2.4} />
@@ -167,7 +167,7 @@ export function SwipeIllustration() {
         </g>
       </Wobble>
       {/* 手前のカードはホバーで右へスワイプ */}
-      <g className="transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] [transform-box:fill-box] origin-bottom group-hover:translate-x-[10px] group-hover:rotate-[9deg]">
+      <g className="transition-[translate,rotate] duration-(--motion-brush) ease-brush [transform-box:fill-box] origin-bottom group-hover:translate-x-[10px] group-hover:rotate-[9deg]">
         <Wobble>
           <Paint d={roundedRect(88, 50, 72, 100, 12)} color={C.ink} opacity={0.08} delay={0.3} />
           <Paint d={card} color={C.paper} delay={0.3} />
@@ -213,7 +213,7 @@ export function VoiceIllustration() {
         <Ink d={speaker} delay={0.1} />
         <Ink d="M76 74 V106" delay={0.4} width={2.2} />
         {waves.map((wave, index) => (
-          <g key={wave} className="doodle-pulse" style={{ animationDelay: `${index * 0.25}s` }}>
+          <g key={wave}>
             <Ink d={wave} color={C.pink} delay={0.6 + index * 0.2} width={3} />
           </g>
         ))}
@@ -225,7 +225,7 @@ export function VoiceIllustration() {
         /wɜːrd/
       </Label>
       <Sparkle x={36} y={42} size={8} color={C.sky} delay={1.4} />
-      <Sparkle x={196} y={140} size={7} color={C.pink} delay={1.6} twinkleDelay={0.8} />
+      <Sparkle x={196} y={140} size={7} color={C.pink} delay={1.6} />
     </Doodle>
   )
 }
@@ -270,7 +270,7 @@ export function WordSetIllustration() {
       </g>
       <Ink d={`M32 ${shelfY} H212`} width={3} delay={0} />
       <Sparkle x={206} y={50} size={10} color={C.yellow} delay={1.3} />
-      <Sparkle x={30} y={64} size={6} color={C.lilac} delay={1.45} twinkleDelay={0.7} />
+      <Sparkle x={30} y={64} size={6} color={C.lilac} delay={1.45} />
     </Doodle>
   )
 }

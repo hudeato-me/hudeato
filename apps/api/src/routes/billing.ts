@@ -1,14 +1,12 @@
 import { Hono } from "hono";
 import {
 	type BillingMe,
-	type BillingPlans,
 	type BillingRedirectResponse,
 } from "@hudeato/schema";
 import {
 	createCheckout,
 	createPortal,
 	getBillingMe,
-	getBillingPlans,
 	type RedirectResult,
 } from "../modules/billing/service";
 import type { Bindings, WordsRouteVariables } from "../types";
@@ -35,11 +33,6 @@ const billing = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>
 			c.get("userId"),
 		);
 		return c.json(result satisfies BillingMe);
-	})
-	// 有料プランの価格
-	.get("/plans", async (c) => {
-		const result = await getBillingPlans(c.env);
-		return c.json(result satisfies BillingPlans);
 	})
 	// 決済画面の URL
 	.post("/checkout", async (c) => {

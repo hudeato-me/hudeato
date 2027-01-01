@@ -2,8 +2,6 @@ import { defaultShouldDehydrateQuery, QueryClient } from '@tanstack/react-query'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { persistQueryClient, type PersistedClient } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
-import { resetCompletionStore } from '~/lib/completion/client-store';
-import { resetEditStore } from '~/lib/words/edit-client';
 
 const PERSIST_KEY = 'REACT_QUERY_OFFLINE_CACHE';
 // 端末に残したデータが誰のものか
@@ -54,10 +52,17 @@ export function persistUserCache(queryClient: QueryClient) {
   restorePromise.catch(console.error).finally(() => markRestored());
 }
 
+// 持ち主が変わるときに、キャッシュの外に持っている状態も忘れさせる。
+// 使う側が登録する（ここから読み込むと、アプリのコードがログイン前の画面にも載る）
+const userStateResets = new Set<(queryClient: QueryClient) => void>();
+
+export const onUserCacheClear = (reset: (queryClient: QueryClient) => void) => {
+  userStateResets.add(reset);
+};
+
 /** ログイン中の人に紐づくデータを、メモリと端末の両方から消す。 */
 export async function clearUserCache(queryClient: QueryClient) {
-  resetCompletionStore(queryClient);
-  resetEditStore(queryClient);
+  userStateResets.forEach((reset) => reset(queryClient));
   queryClient.clear();
   // 端末の保存領域が使えない環境では、残るものも無いので続行する
   await del(PERSIST_KEY).catch(() => {});

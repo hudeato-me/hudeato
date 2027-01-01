@@ -1,4 +1,3 @@
-import { authClient } from '~/lib/auth-client'
 import { onAuthChange } from '~/lib/auth-events'
 import { loginSearchFor } from '~/lib/login-redirect'
 import { createSessionCache } from '~/lib/session-cache'
@@ -21,8 +20,11 @@ export class SessionUnavailableError extends Error {
  * 確認自体に失敗したときは「未ログイン」と混同しないよう SessionUnavailableError を投げる。
  */
 export async function fetchSession(): Promise<Session | null> {
-    const result = await authClient
-        .getSession({ fetchOptions: { timeout: SESSION_REQUEST_TIMEOUT_MS } })
+    // このファイルはアプリの入口に含まれる。認証クライアントは使う画面でだけ読む
+    const result = await import('~/lib/auth-client')
+        .then(({ authClient }) =>
+            authClient.getSession({ fetchOptions: { timeout: SESSION_REQUEST_TIMEOUT_MS } }),
+        )
         .catch((cause: unknown) => {
             throw new SessionUnavailableError(cause)
         })

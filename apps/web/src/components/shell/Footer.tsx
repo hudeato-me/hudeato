@@ -57,7 +57,9 @@ export function Footer({ onOpenSearch }: { onOpenSearch: () => void }) {
       exit={{ opacity: 0, y: 24, transition: TRANSITION.exit }}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
     >
-      <div className="pointer-events-auto mx-auto flex h-16 max-w-[406px] items-center gap-1 rounded-full border border-line bg-paper-raised px-1.5 shadow-float">
+      <div
+        data-enter-target
+        className="pointer-events-auto mx-auto flex h-16 max-w-[406px] items-center gap-1 rounded-full border border-line bg-paper-raised px-1.5 shadow-float">
         {renderLink(NAV_ITEMS.home)}
         {renderLink(NAV_ITEMS.list)}
         <button

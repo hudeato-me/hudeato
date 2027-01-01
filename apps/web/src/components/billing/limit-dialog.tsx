@@ -97,7 +97,7 @@ export function LimitDialogProvider({ children }: { children: ReactNode }) {
                 onClick={() => {
                   setOpen(false)
                   // 面の「戻る」の後始末が済んでから移る
-                  surfaceStack().afterAllClosed(() => void router.navigate({ to: '/settings' }))
+                  surfaceStack().afterAllClosed(() => void router.navigate({ to: '/settings', search: { section: 'plan' } }))
                 }}
               >
                 プランを見る

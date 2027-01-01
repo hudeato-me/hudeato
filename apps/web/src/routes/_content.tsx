@@ -1,6 +1,7 @@
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
+import { createFileRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useState } from 'react'
+import { PasskeyOffer } from '~/components/auth/PasskeyOffer'
 import { LimitDialogProvider } from '~/components/billing/limit-dialog'
 import { ConnectionErrorScreen } from '~/components/ConnectionErrorScreen'
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
@@ -39,6 +40,13 @@ export const Route = createFileRoute('/_content')({
         if (!session) {
             throw redirect({ to: '/login', search: loginSearchFor(location.href) })
         }
+        // 初回の案内がまだの人は、先に案内へ。外から言葉を持ち込む入口は止めない
+        if (
+            session.user.onboardingCompletedAt === null &&
+            !['/onboarding', '/capture'].includes(location.pathname)
+        ) {
+            throw redirect({ to: '/onboarding', replace: true })
+        }
         return { session }
     },
     errorComponent: (props) =>
@@ -66,7 +74,12 @@ function ContentLayout() {
     const isSetsUnavailable = wordSetsQuery.isError && !wordSetsQuery.data
     usePendingCompletion(selectedWordSetId)
     // 没入モード（クイズ出題中）。ONの間はサイドバー・ヘッダー・下部ナビを退場させる。
-    const [immersive, setImmersive] = useState(false)
+    const [immersiveRequested, setImmersive] = useState(false)
+    // 初回の案内は、画面を開いた最初の描画から紙だけにする
+    const isOnboarding = useRouterState({
+        select: (state) => state.matches.some((match) => match.routeId === '/_content/onboarding'),
+    })
+    const immersive = immersiveRequested || isOnboarding
     const [setsDialog, setSetsDialog] = useState<WordSetDialog | null>(null)
     const [isSetSheetOpen, setSetSheetOpen] = useState(false)
     const [isSearchOpen, setSearchOpen] = useState(false)
@@ -103,6 +116,7 @@ function ContentLayout() {
             <LimitDialogProvider>
             <CaptureProvider wordSetId={selectedWordSetId} onMissingSet={openCreateSet}>
                 <ShellHotkeys enabled={!immersive} onOpenSearch={openSearch} />
+                <PasskeyOffer userId={session.user.id} enabled={!immersive} />
                 <a
                     href="#main"
                     className="sr-only rounded-full bg-ink px-4 py-2 text-sm text-paper focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"

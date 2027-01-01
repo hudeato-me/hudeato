@@ -33,7 +33,10 @@ export function Sidebar({ account, setList, onCreateSet, onOpenSearch }: Sidebar
   const shelfRef = useFlightTarget(SHELF_FLIGHT_ID, 'shelf')
 
   return (
-    <aside className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col gap-5 overflow-y-auto border-r border-line bg-paper-sunken px-3 pb-3 pt-5">
+    <aside
+      // ログイン画面の紙が、この形に移ってくる
+      data-enter-target
+      className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col gap-5 overflow-y-auto border-r border-line bg-paper-sunken px-3 pb-3 pt-5">
       <Link
         to="/dashboard"
         className="mx-2 w-fit rounded-md text-xl font-medium tracking-tight"

@@ -462,7 +462,8 @@ function WordsPage() {
                     />
                 </section>
 
-                {isDesktop && !noSet && (
+                {/* 選べる言葉が無いときは、空状態の次の一手だけを見せる */}
+                {isDesktop && !noSet && (openId || words?.length !== 0) && (
                     <aside
                         aria-label="言葉の詳細"
                         // 矢印キーは詳細の中のスクロールに使う（一覧の移動にしない）

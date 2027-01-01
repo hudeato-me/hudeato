@@ -421,7 +421,7 @@ function Explanation({
                         <dl className="space-y-1.5 text-[13px] leading-relaxed">
                             {details.map((detail) => (
                                 <div key={detail.label} className="flex gap-3">
-                                    <dt className="w-18 shrink-0 text-ink-muted">{detail.label}</dt>
+                                    <dt className="w-24 shrink-0 text-ink-muted">{detail.label}</dt>
                                     <dd className="min-w-0 break-words text-ink-soft">{detail.value}</dd>
                                 </div>
                             ))}

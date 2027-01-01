@@ -107,7 +107,7 @@ function MeaningBlock({ meaning, number }: { meaning: QuizExplainMeaning; number
                 <dl className="space-y-2 text-[13px] leading-relaxed">
                     {fields.map((field) => (
                         <div key={field.label} className="flex gap-3">
-                            <dt className="w-18 shrink-0 text-ink-muted">{field.label}</dt>
+                            <dt className="w-24 shrink-0 text-ink-muted">{field.label}</dt>
                             <dd className="min-w-0 break-words text-ink-soft">{field.value}</dd>
                         </div>
                     ))}

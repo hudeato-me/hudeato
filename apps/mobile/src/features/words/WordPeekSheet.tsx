@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   },
   meaningText: { lineHeight: 26 },
   field: { flexDirection: 'row', gap: space(3) },
-  fieldLabel: { width: 72, paddingTop: 2 },
+  fieldLabel: { width: 92, paddingTop: 2 },
   fieldValue: { flex: 1, fontWeight: '400' },
   skeleton: { gap: space(3) },
 })

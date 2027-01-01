@@ -6,6 +6,7 @@ import { useSwipeToClose } from '~/hooks/word-entry/useSwipeToClose';
 import { usePullToDelete } from '~/hooks/word-entry/usePullToDelete';
 import { haptic } from '~/lib/haptic';
 import { useOverlayPresence } from '~/lib/overlay-stack';
+import { useSurfaceHistory } from '~/hooks/use-surface-history';
 import { ImagePicker } from '~/components/ImagePicker';
 import type { FieldSetting } from '@hudeato/schema';
 import type { WordSet } from '~/types';
@@ -42,7 +43,7 @@ function MeaningFields({
     fieldOrder,
     isAiCompleting = false,
 }: {
-    item: Record<string, any>;
+    item: Record<string, string | undefined>;
     idx: number;
     updateMeaning: (index: number, field: string, value: string) => void;
     fieldOrder: string[];
@@ -74,7 +75,7 @@ function MeaningFields({
                         placeholder={placeholder}
                         value={item[config.fieldName] ?? ''}
                         onChange={(e) => updateMeaning(idx, config.fieldName, e.target.value)}
-                        className={`w-full border rounded-2xl px-4 py-3 outline-none focus:border-accent transition-all min-h-[80px] ${fieldClass}`}
+                        className={`w-full border rounded-2xl px-4 py-3 outline-none focus:border-accent transition-[color,background-color,border-color,box-shadow,width,transform] min-h-[80px] ${fieldClass}`}
                     />
                 </div>
             );
@@ -87,7 +88,7 @@ function MeaningFields({
                         placeholder={placeholder}
                         value={item[config.fieldName] ?? ''}
                         onChange={(e) => updateMeaning(idx, config.fieldName, e.target.value)}
-                        className={`w-full border rounded-2xl px-4 py-3 outline-none focus:border-accent transition-all ${fieldClass}`}
+                        className={`w-full border rounded-2xl px-4 py-3 outline-none focus:border-accent transition-[color,background-color,border-color,box-shadow,width,transform] ${fieldClass}`}
                     />
                 </div>
             );
@@ -519,6 +520,11 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
     const panelRef = useRef<HTMLDivElement>(null);
     const wordInputRef = useRef<HTMLInputElement>(null);
     useOverlayPresence(isOpen);
+    // ブラウザの「戻る」は、画面を移らずにドロワーを閉じる
+    useSurfaceHistory(isOpen, () => {
+        handleClose();
+        return true;
+    });
 
     useEffect(() => {
         if (!isOpen) return;
@@ -555,12 +561,12 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
 
     // アニメーション設定 (引き上げ時やドラッグなどの「操作中」以外はアニメーションを有効にする)
     const isAnimating = isDeletingAnim || (!isPulling && dragY === 0);
-    const transitionStyle = isAnimating ? 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)' : 'none';
+    const transitionStyle = isAnimating ? 'transform var(--motion-sink) var(--ease-sheet)' : 'none';
 
     // 削除アニメーション中は、すでにisOpenがfalseになっても上空へ飛ぶスタイルを維持する
     const drawerStyle = (isOpen || isDeletingAnim)
         ? { transform: `translateY(${currentTranslateY}${typeof currentTranslateY === 'number' ? 'px' : ''})`, transition: transitionStyle, height: '95vh' }
-        : { transform: 'translateY(100%)', height: '95vh', transition: 'transform 0.3s ease-in-out' };
+        : { transform: 'translateY(100%)', height: '95vh', transition: 'transform var(--motion-enter) var(--ease-out)' };
 
     // クリーンアップ
     useEffect(() => {
@@ -573,7 +579,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
         <div
             // 閉じている間も DOM に残るため、キーボードで中に入れないようにする
             inert={!isOpen}
-            className={`fixed inset-0 z-[100] transition-opacity duration-300 ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+            className={`fixed inset-0 z-[100] transition-opacity ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
                 }`}
         >
             {/* 背景オーバーレイ */}
@@ -666,9 +672,9 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                                 handleContentTouchEnd();
                             }}
                             style={{ height: `${Math.max(0, overScroll)}px` }}
-                            className="flex flex-col items-center justify-center transition-all duration-300 w-full cursor-pointer focus:outline-none focus:bg-danger active:bg-danger z-10 touch-none"
+                            className="flex flex-col items-center justify-center transition-colors w-full cursor-pointer focus:outline-none focus:bg-danger active:bg-danger z-10 touch-none"
                         >
-                            <div className={`flex flex-col items-center transition-transform duration-300 ${overScroll > 300 ? 'scale-110' : 'scale-90'}`}>
+                            <div className={`flex flex-col items-center transition-transform ${overScroll > 300 ? 'scale-110' : 'scale-90'}`}>
                                 <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" className="w-6 h-6 mb-1 pointer-events-none">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                 </svg>
@@ -700,7 +706,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                             handleContentSwipeMove(e);
                         }
                     }}
-                    onTouchEnd={(e) => {
+                    onTouchEnd={() => {
                         handleContentTouchEnd();
                         handleContentSwipeEnd();
                     }}
@@ -717,7 +723,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                             placeholder="言葉を入力"
                             value={word}
                             onChange={(e) => setWord(e.target.value)}
-                            className="w-full border border-line rounded-2xl px-5 py-4 outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft transition-all text-xl font-word"
+                            className="w-full border border-line rounded-2xl px-5 py-4 outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft transition-[color,background-color,border-color,box-shadow,width,transform] text-xl font-word"
                         />
                     </div>
 
@@ -732,7 +738,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                                         {meanings.map((_, idx) => (
                                             <div
                                                 key={idx}
-                                                className={`h-1.5 rounded-full transition-all ${idx === activeTab ? 'w-4 bg-ink' : 'w-1.5 bg-line-strong'}`}
+                                                className={`h-1.5 rounded-full transition-[color,background-color,border-color,box-shadow,width,transform] ${idx === activeTab ? 'w-4 bg-ink' : 'w-1.5 bg-line-strong'}`}
                                             />
                                         ))}
                                     </div>
@@ -829,7 +835,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                                     placeholder="この言葉に出会った場所"
                                     value={locationLabel}
                                     onChange={(e) => setLocationLabel(e.target.value)}
-                                    className="w-full bg-white border border-line rounded-2xl pl-11 pr-4 py-4 outline-none focus:border-accent transition-all text-sm"
+                                    className="w-full bg-white border border-line rounded-2xl pl-11 pr-4 py-4 outline-none focus:border-accent transition-[color,background-color,border-color,box-shadow,width,transform] text-sm"
                                 />
                             </div>
                         </div>
@@ -876,7 +882,7 @@ export function WordEntryDrawer({ isOpen, onClose, wordSetId, existingWordId, in
                             onClick={handleAiComplete}
                             disabled={!word.trim() || isAiActive}
                             aria-label="AIで空欄を補完"
-                            className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-90 ${isAiActive
+                            className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition-[color,background-color,border-color,box-shadow,width,transform] active:scale-90 ${isAiActive
                                 ? 'bg-accent text-white animate-pulse'
                                 : word.trim()
                                     ? 'bg-ink text-white shadow-md'

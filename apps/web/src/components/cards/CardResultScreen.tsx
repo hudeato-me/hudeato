@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { SPRING_SURFACE } from '~/lib/motion'
 import { BsCheck } from 'react-icons/bs'
 import { haptic } from '~/lib/haptic'
 
@@ -27,7 +28,7 @@ export function CardResultScreen({
             <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                transition={SPRING_SURFACE}
                 className="h-20 w-20 rounded-full bg-success-soft border-4 border-success flex items-center justify-center text-success"
             >
                 <BsCheck className="h-10 w-10" />

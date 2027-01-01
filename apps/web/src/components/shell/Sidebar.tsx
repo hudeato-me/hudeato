@@ -1,13 +1,14 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import { motion } from 'motion/react'
 import { LuChevronsUpDown, LuPlus, LuSearch } from 'react-icons/lu'
+import { SHELF_FLIGHT_ID, useFlightTarget } from '~/components/motion/flight'
 import { Button } from '~/components/ui/Button'
 import { HapticOverlay } from '~/components/ui/haptic'
 import { Kbd } from '~/components/ui/Kbd'
 import { Popover } from '~/components/ui/Popover'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
-import { EASE_BRUSH } from '~/lib/motion'
+import { chromeTransition, SPRING_SNAP } from '~/lib/motion'
 import { AccountMenu, type Account } from './AccountMenu'
 import { useCapture } from './capture-context'
 import { isActivePath, NAV_ITEMS } from './nav-items'
@@ -28,6 +29,8 @@ export function Sidebar({ account, setList, onCreateSet, onOpenSearch }: Sidebar
   const { pathname } = useLocation()
   const { openCapture } = useCapture()
   const selected = setList.sets.find((set) => set.id === setList.selectedId)
+  // 集めた言葉の紙片がしまわれる先
+  const shelfRef = useFlightTarget(SHELF_FLIGHT_ID, 'shelf')
 
   return (
     <aside className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col gap-5 overflow-y-auto border-r border-line bg-paper-sunken px-3 pb-3 pt-5">
@@ -111,12 +114,17 @@ export function Sidebar({ account, setList, onCreateSet, onOpenSearch }: Sidebar
                 <motion.span
                   layoutId="sidebar-current"
                   aria-hidden="true"
-                  transition={{ duration: 0.25, ease: EASE_BRUSH }}
+                  transition={chromeTransition(SPRING_SNAP)}
                   className="absolute inset-0 rounded-control bg-wash-strong"
                 />
               )}
-              <Icon aria-hidden className="relative text-lg" />
-              <span className="relative">{item.label}</span>
+              <span
+                ref={item === NAV_ITEMS.list ? shelfRef : undefined}
+                className="relative flex items-center gap-3"
+              >
+                <Icon aria-hidden className="text-lg" />
+                <span>{item.label}</span>
+              </span>
               <HapticOverlay />
             </Link>
           )

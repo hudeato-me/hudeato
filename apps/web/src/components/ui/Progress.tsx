@@ -1,3 +1,4 @@
+import { BrushStroke } from '~/components/motion/BrushStroke'
 import { cn } from '~/lib/cn'
 
 export interface ProgressProps {
@@ -12,10 +13,10 @@ export interface ProgressProps {
 }
 
 const TONES = {
-  ink: 'bg-ink',
-  accent: 'bg-accent',
-  success: 'bg-success',
-  danger: 'bg-danger',
+  ink: 'text-ink',
+  accent: 'text-accent',
+  success: 'text-success',
+  danger: 'text-danger',
 }
 
 export function Progress({
@@ -36,14 +37,14 @@ export function Progress({
       aria-valuemax={max}
       aria-valuenow={Math.min(Math.max(value, 0), max)}
       aria-valuetext={valueText}
-      className={cn('h-1.5 w-full overflow-hidden rounded-full bg-wash-strong', className)}
+      className={cn('relative h-2 w-full', className)}
     >
-      <div
-        className={cn(
-          'h-full w-full origin-left rounded-full transition-transform duration-300 ease-brush motion-reduce:transition-none',
-          TONES[tone],
-        )}
-        style={{ transform: `scaleX(${ratio})` }}
+      {/* 下書きの薄い線の上を、墨が左から進む */}
+      <BrushStroke variant="progress" className="absolute inset-0 h-full text-ink/10" />
+      <BrushStroke
+        variant="progress"
+        progress={ratio}
+        className={cn('absolute inset-0 h-full', TONES[tone])}
       />
     </div>
   )

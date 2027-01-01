@@ -10,6 +10,7 @@ import {
   type RefCallback,
 } from 'react'
 import { cn } from '~/lib/cn'
+import { DURATION } from '~/lib/motion'
 
 export interface PopoverTriggerProps {
   ref: RefCallback<HTMLButtonElement>
@@ -35,7 +36,10 @@ export interface PopoverProps {
 const VIEWPORT_MARGIN = 8
 const GAP = 6
 
-/** 押した場所のそばに開く小さな面。Esc と外側のタップで閉じる（ネイティブの popover）。 */
+/**
+ * 押した場所のそばに開く小さな面。Esc と外側のタップで閉じる（ネイティブの popover）。
+ * ボタンの側を起点に開き、閉じ始めた瞬間から操作を受けない。動きは app.css が受け持つ。
+ */
 export function Popover({
   trigger,
   children,
@@ -50,7 +54,8 @@ export function Popover({
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const [isOpen, setIsOpen] = useState(false)
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
+  // 閉じる動きの間も中身を残す
+  const [isRendered, setIsRendered] = useState(false)
 
   const setTrigger = useCallback((element: HTMLButtonElement | null) => {
     triggerRef.current = element
@@ -69,26 +74,37 @@ export function Popover({
     const panel = panelRef.current
     if (!anchor || !panel) return
     const { offsetWidth: width, offsetHeight: height } = panel
-    const left = align === 'end' ? anchor.right - width : anchor.left
+    const wanted = align === 'end' ? anchor.right - width : anchor.left
+    const left = Math.max(VIEWPORT_MARGIN, Math.min(wanted, window.innerWidth - width - VIEWPORT_MARGIN))
     const below = anchor.bottom + GAP
     const above = anchor.top - height - GAP
     // 指定した側に収まらなければ反対側に出す
     const fitsBelow = below + height <= window.innerHeight - VIEWPORT_MARGIN
     const fitsAbove = above >= VIEWPORT_MARGIN
-    const top = side === 'bottom' ? (fitsBelow || !fitsAbove ? below : above) : fitsAbove ? above : below
-    setPosition({
-      top,
-      left: Math.max(
-        VIEWPORT_MARGIN,
-        Math.min(left, window.innerWidth - width - VIEWPORT_MARGIN),
-      ),
-    })
+    const useBelow = side === 'bottom' ? fitsBelow || !fitsAbove : !fitsAbove
+    panel.style.top = `${useBelow ? below : above}px`
+    panel.style.left = `${left}px`
+    panel.dataset.side = useBelow ? 'bottom' : 'top'
+    // ボタンの中心から広がるように見せる
+    const originX = Math.max(0, Math.min(anchor.left + anchor.width / 2 - left, width))
+    panel.style.transformOrigin = `${originX}px ${useBelow ? 0 : height}px`
   }, [align, side])
 
+  // 中身が描かれて大きさが決まってから、位置を決めて開く
   useLayoutEffect(() => {
-    if (isOpen) updatePosition()
-    else setPosition(null)
-  }, [isOpen, updatePosition])
+    const panel = panelRef.current
+    if (!isOpen || !isRendered || !panel) return
+    updatePosition()
+    // 開く前の状態を確定させてから切り替えると、そこから動き出す
+    panel.getBoundingClientRect()
+    panel.dataset.state = 'open'
+  }, [isOpen, isRendered, updatePosition])
+
+  useEffect(() => {
+    if (isOpen || !isRendered) return
+    const timer = setTimeout(() => setIsRendered(false), DURATION.exit * 1000)
+    return () => clearTimeout(timer)
+  }, [isOpen, isRendered])
 
   useEffect(() => {
     if (!isOpen) return
@@ -108,6 +124,19 @@ export function Popover({
     }
   }, [isOpen, close, updatePosition])
 
+  // 閉じ始めた面はすぐ操作を受けない（beforetoggle は閉じる前に同期で呼ばれる）
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    const handleBeforeToggle = (event: Event) => {
+      const isOpening = (event as ToggleEvent).newState === 'open'
+      panel.inert = !isOpening
+      if (isOpening) panel.dataset.state = 'closed'
+    }
+    panel.addEventListener('beforetoggle', handleBeforeToggle)
+    return () => panel.removeEventListener('beforetoggle', handleBeforeToggle)
+  }, [])
+
   return (
     <>
       {trigger({
@@ -124,17 +153,19 @@ export function Popover({
         popover="auto"
         role={haspopup === 'dialog' ? 'dialog' : undefined}
         aria-label={haspopup === 'dialog' ? label : undefined}
+        data-motion="popover"
         onToggle={(event) => {
-          if (event.target === event.currentTarget) setIsOpen(event.newState === 'open')
+          if (event.target !== event.currentTarget) return
+          const opened = event.newState === 'open'
+          setIsOpen(opened)
+          if (opened) setIsRendered(true)
         }}
-        style={position ?? undefined}
         className={cn(
-          'fixed inset-auto m-0 max-h-[70dvh] min-w-44 overflow-y-auto rounded-card border border-line bg-paper-raised p-1.5 text-ink shadow-float transition-[opacity,transform] duration-150 ease-brush',
-          position ? 'opacity-100' : 'translate-y-1 opacity-0',
+          'fixed inset-auto m-0 max-h-[70dvh] min-w-44 overflow-y-auto rounded-card border border-line bg-paper-raised p-1.5 text-ink shadow-float',
           className,
         )}
       >
-        {isOpen && children({ close })}
+        {isRendered && children({ close })}
       </div>
     </>
   )

@@ -17,7 +17,7 @@ interface FieldProps {
 }
 
 const CONTROL =
-  'w-full rounded-control border border-line-strong bg-paper-raised text-base text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ink-muted/80 focus:border-accent focus:ring-2 focus:ring-accent/40 focus-visible:outline-none disabled:opacity-50 aria-invalid:border-danger aria-invalid:focus:ring-danger/30 lg:text-sm'
+  'w-full rounded-control border border-line-strong bg-paper-raised text-base text-ink outline-none transition-[border-color,box-shadow] placeholder:text-ink-muted/80 focus:border-accent focus:ring-2 focus:ring-accent/40 focus-visible:outline-none disabled:opacity-50 aria-invalid:border-danger aria-invalid:focus:ring-danger/30 lg:text-sm'
 
 function useFieldIds(id: string | undefined, hint: ReactNode, error: ReactNode) {
   const generatedId = useId()

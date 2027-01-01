@@ -1,18 +1,13 @@
 import { motion, type MotionValue } from 'motion/react'
+import { SPRING_SURFACE } from '~/lib/motion'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BsVolumeUp, BsVolumeMute } from 'react-icons/bs'
 import { Sheet } from '~/components/ui/Sheet'
 import { haptic } from '~/lib/haptic'
 import type { Card, CardDirection } from '~/types'
 
-// 反転アニメーション。タップ後に自動で180度回転する（ドラッグ追従はしない）。
-// 直線的すぎない、少し慣性のあるSpring。大きくバウンドはさせない。
-const FLIP_TRANSITION = {
-    duration: 0.6,
-    type: 'spring',
-    stiffness: 260,
-    damping: 20,
-} as const
+// 反転アニメーション。タップ後に自動で180度回転する（ドラッグ追従はしない）
+const FLIP_TRANSITION = SPRING_SURFACE
 
 interface FlashCardProps {
     card: Card

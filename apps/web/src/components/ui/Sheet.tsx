@@ -1,4 +1,4 @@
-import { animate, motion, useMotionValue } from 'motion/react'
+import { animate, motion, useMotionValue, usePresence, useTransform } from 'motion/react'
 import {
   useEffect,
   useId,
@@ -10,9 +10,15 @@ import { LuX } from 'react-icons/lu'
 import { useIsDesktop } from '~/hooks/use-media-query'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
-import { EASE_SHEET } from '~/lib/motion'
+import {
+  DISMISS,
+  isKeyboardInput,
+  prefersReducedMotion,
+  SPRING_SURFACE,
+  TRANSITION,
+} from '~/lib/motion'
 import { IconButton } from './IconButton'
-import { ModalLayer } from './ModalLayer'
+import { ModalLayer, useModalInstant } from './ModalLayer'
 
 export interface SheetProps {
   open: boolean
@@ -27,21 +33,25 @@ export interface SheetProps {
   width?: 'md' | 'lg'
   dismissible?: boolean
   returnFocusRef?: { current: HTMLElement | null }
+  /** URL で開閉するときは false。「戻る」は URL の側が受け持つ */
+  historyManaged?: boolean
   children: ReactNode
 }
 
-// これ以上引き下げるか、この速さで払ったら閉じる
-const CLOSE_DISTANCE = 96
-const CLOSE_VELOCITY = 0.5
+// 引き下げる向きと逆に引いたときは、この割合だけ付いてくる
+const RUBBER_BAND = 0.06
 
 /**
  * 下から出るボトムシート（スマホ。つまみか、一番上までスクロールした中身を下へ引くと閉じる）と、
  * 右から出るサイドパネル（デスクトップ）を、同じ使い方で出し分ける。
+ * 開閉と指の追従は1つの値を動かすので、途中で掴み直せる。
  */
 export function Sheet(props: SheetProps) {
   const titleId = useId()
   const descriptionId = useId()
   const isDesktop = useIsDesktop()
+  // 面の見えている割合。背景の濃さをこれに合わせる
+  const shown = useMotionValue(0)
 
   return (
     <ModalLayer
@@ -51,11 +61,26 @@ export function Sheet(props: SheetProps) {
       labelledBy={titleId}
       describedBy={props.description ? descriptionId : undefined}
       returnFocusRef={props.returnFocusRef}
+      historyManaged={props.historyManaged}
+      backdropOpacity={shown}
       className={isDesktop ? 'justify-end' : 'items-end justify-center'}
     >
-      <SheetPanel {...props} isDesktop={isDesktop} titleId={titleId} descriptionId={descriptionId} />
+      <SheetPanel
+        {...props}
+        isDesktop={isDesktop}
+        shown={shown}
+        titleId={titleId}
+        descriptionId={descriptionId}
+      />
     </ModalLayer>
   )
+}
+
+type SheetPanelProps = SheetProps & {
+  isDesktop: boolean
+  shown: ReturnType<typeof useMotionValue<number>>
+  titleId: string
+  descriptionId: string
 }
 
 function SheetPanel({
@@ -68,42 +93,108 @@ function SheetPanel({
   dismissible = true,
   children,
   isDesktop,
+  shown,
   titleId,
   descriptionId,
-}: SheetProps & { isDesktop: boolean; titleId: string; descriptionId: string }) {
+}: SheetPanelProps) {
+  const panelRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
-  // 指で引き下げた量。開閉の動き（外側の要素）とは別の要素に持たせる
-  const dragY = useMotionValue(0)
-  const dragRef = useRef<{ startY: number; lastY: number; lastTime: number; velocity: number } | null>(
-    null,
-  )
+  const [isPresent, safeToRemove] = usePresence()
+  const openedInstantly = useModalInstant()
+  // 閉じる位置からのずれ(px)。開閉も指の追従もこの1つを動かす
+  const offset = useMotionValue(typeof window === 'undefined' ? 0 : window.innerHeight)
+  const sizeRef = useRef(0)
+  const opacity = useTransform(() => (prefersReducedMotion() ? shown.get() : 1))
+  const hasEnteredRef = useRef(false)
+  const dragRef = useRef<{ start: number; base: number } | null>(null)
+  const releaseVelocityRef = useRef(0)
+  const isPresentRef = useRef(isPresent)
+  isPresentRef.current = isPresent
   const canDrag = !isDesktop && dismissible
 
+  useEffect(
+    () =>
+      offset.on('change', (value) => {
+        if (sizeRef.current > 0) shown.set(1 - Math.min(Math.max(value / sizeRef.current, 0), 1))
+      }),
+    [offset, shown],
+  )
+
+  // 大きさを測るのは dialog が開いたあと（親の layout effect より後）
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    const size = isDesktop ? panel.offsetWidth : panel.offsetHeight
+    sizeRef.current = size
+    const target = isPresent ? 0 : size
+    const instant = isPresent ? openedInstantly && !hasEnteredRef.current : isKeyboardInput()
+    if (!hasEnteredRef.current) {
+      hasEnteredRef.current = true
+      offset.jump(size)
+      shown.jump(0)
+    }
+    const done = () => {
+      if (!isPresentRef.current) safeToRemove?.()
+    }
+    if (instant) {
+      offset.jump(target)
+      shown.set(isPresent ? 1 : 0)
+      done()
+      return
+    }
+    if (prefersReducedMotion()) {
+      // 移動せず、濃さだけを切り替える
+      offset.jump(0)
+      const fade = animate(shown, isPresent ? 1 : 0, TRANSITION.fade)
+      void fade.then(done)
+      return () => fade.stop()
+    }
+    const controls = animate(offset, target, {
+      ...SPRING_SURFACE,
+      velocity: releaseVelocityRef.current,
+      // 画面の外では 1px 未満の揺れを待たない
+      restDelta: 1,
+      restSpeed: 20,
+    })
+    releaseVelocityRef.current = 0
+    void controls.then(done)
+    return () => controls.stop()
+    // 開く・閉じるの切り替わりだけで動かす（途中の再描画で動き直さない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPresent])
+
   const startDrag = (clientY: number) => {
-    dragRef.current = { startY: clientY, lastY: clientY, lastTime: performance.now(), velocity: 0 }
+    offset.stop()
+    dragRef.current = { start: clientY, base: offset.get() }
+    document.documentElement.style.userSelect = 'none'
   }
 
   const moveDrag = (clientY: number) => {
     const drag = dragRef.current
     if (!drag) return
-    const now = performance.now()
-    drag.velocity = (clientY - drag.lastY) / Math.max(now - drag.lastTime, 1)
-    drag.lastY = clientY
-    drag.lastTime = now
-    dragY.set(Math.max(0, clientY - drag.startY))
+    const raw = drag.base + clientY - drag.start
+    offset.set(raw >= 0 ? raw : raw * RUBBER_BAND)
   }
 
   const endDrag = () => {
-    const drag = dragRef.current
-    if (!drag) return
+    if (!dragRef.current) return
     dragRef.current = null
-    const distance = dragY.get()
-    if (distance > CLOSE_DISTANCE || (distance > 0 && drag.velocity > CLOSE_VELOCITY)) {
+    document.documentElement.style.userSelect = ''
+    const distance = offset.get()
+    const velocity = offset.getVelocity()
+    const isThrown = velocity > DISMISS.velocity && distance > 0
+    const settle = () => animate(offset, 0, { ...SPRING_SURFACE, velocity })
+    if (distance > DISMISS.distance || isThrown) {
+      releaseVelocityRef.current = velocity
       haptic('light')
       onClose()
+      // 呼び出し側が閉じなかったら元の位置へ戻す
+      setTimeout(() => {
+        if (isPresentRef.current && !dragRef.current) settle()
+      }, 0)
       return
     }
-    animate(dragY, 0, { type: 'spring', stiffness: 500, damping: 40 })
+    settle()
   }
 
   const handlersRef = useRef({ startDrag, moveDrag, endDrag })
@@ -153,75 +244,64 @@ function SheetPanel({
     startDrag(event.clientY)
   }
 
-  const offscreen = isDesktop ? { x: '100%', y: 0 } : { x: 0, y: '100%' }
-
   return (
     <motion.div
-      variants={{ open: { x: 0, y: 0 }, closed: offscreen }}
-      transition={{ duration: 0.3, ease: EASE_SHEET }}
+      ref={panelRef}
+      style={isDesktop ? { x: offset, opacity } : { y: offset, opacity }}
       className={cn(
-        'relative flex max-h-full min-h-0 w-full flex-col',
+        'relative flex max-h-full min-h-0 w-full flex-col bg-paper-raised shadow-overlay',
         isDesktop
-          ? cn('h-full', width === 'lg' ? 'max-w-[600px]' : 'max-w-[440px]')
-          : 'max-h-[calc(100%_-_max(2.5rem,env(safe-area-inset-top)))] max-w-[560px]',
+          ? cn('h-full border-l border-line', width === 'lg' ? 'max-w-[600px]' : 'max-w-[440px]')
+          : 'max-h-[calc(100%_-_max(2.5rem,env(safe-area-inset-top)))] max-w-[560px] rounded-t-sheet',
+        // 引き下げと逆に引いても下端にすき間が出ないよう、下へ面を伸ばす
+        !isDesktop && 'after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-paper-raised',
       )}
     >
-      <motion.div
-        style={{ y: dragY }}
+      <div
+        onPointerDown={handlePointerDown}
+        onPointerMove={(event) => moveDrag(event.clientY)}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        className={cn('shrink-0', canDrag && 'cursor-grab touch-none')}
+      >
+        {!isDesktop && (
+          <div aria-hidden="true" className="flex justify-center pt-2.5">
+            <span className="h-1 w-10 rounded-full bg-line-strong" />
+          </div>
+        )}
+        <div
+          className={cn(
+            'flex items-center gap-3 px-6',
+            hideTitle ? 'sr-only' : isDesktop ? 'min-h-16 pt-2' : 'min-h-14',
+          )}
+        >
+          <h2 id={titleId} className="min-w-0 flex-1 text-[17px] font-medium">
+            {title}
+          </h2>
+          {!hideTitle && dismissible && (
+            <IconButton label="閉じる" icon={<LuX />} onClick={onClose} className="-mr-3" />
+          )}
+        </div>
+        {description && (
+          <p id={descriptionId} className="px-6 pb-2 text-sm leading-relaxed text-ink-muted">
+            {description}
+          </p>
+        )}
+      </div>
+      <div
+        ref={contentRef}
         className={cn(
-          'flex min-h-0 flex-col bg-paper-raised shadow-overlay',
-          isDesktop ? 'h-full border-l border-line' : 'rounded-t-sheet',
-          // 引き下げている間に下端のすき間が見えないよう、下へ面を伸ばす
-          !isDesktop &&
-            'after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-paper-raised',
+          'min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-2',
+          footer ? 'pb-4' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]',
         )}
       >
-        <div
-          onPointerDown={handlePointerDown}
-          onPointerMove={(event) => moveDrag(event.clientY)}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          className={cn('shrink-0', canDrag && 'cursor-grab touch-none')}
-        >
-          {!isDesktop && (
-            <div aria-hidden="true" className="flex justify-center pt-2.5">
-              <span className="h-1 w-10 rounded-full bg-line-strong" />
-            </div>
-          )}
-          <div
-            className={cn(
-              'flex items-center gap-3 px-6',
-              hideTitle ? 'sr-only' : isDesktop ? 'min-h-16 pt-2' : 'min-h-14',
-            )}
-          >
-            <h2 id={titleId} className="min-w-0 flex-1 text-[17px] font-medium">
-              {title}
-            </h2>
-            {!hideTitle && dismissible && (
-              <IconButton label="閉じる" icon={<LuX />} onClick={onClose} className="-mr-3" />
-            )}
-          </div>
-          {description && (
-            <p id={descriptionId} className="px-6 pb-2 text-sm leading-relaxed text-ink-muted">
-              {description}
-            </p>
-          )}
+        {children}
+      </div>
+      {footer && (
+        <div className="shrink-0 border-t border-line px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+          {footer}
         </div>
-        <div
-          ref={contentRef}
-          className={cn(
-            'min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-2',
-            footer ? 'pb-4' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]',
-          )}
-        >
-          {children}
-        </div>
-        {footer && (
-          <div className="shrink-0 border-t border-line px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-            {footer}
-          </div>
-        )}
-      </motion.div>
+      )}
     </motion.div>
   )
 }

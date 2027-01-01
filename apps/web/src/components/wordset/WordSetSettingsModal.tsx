@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Reorder, useDragControls } from 'motion/react'
+import { SPRING_ROW } from '~/lib/motion'
 import { useUpdateWordSet } from '~/hooks/use-words'
 import { haptic } from '~/lib/haptic'
 import { useOverlayPresence } from '~/lib/overlay-stack'
@@ -84,7 +85,7 @@ function DraggableFieldRow({
                 cursor: 'grabbing',
             }}
             animate={{ scale: 1, boxShadow: '0 0 0 rgba(0,0,0,0)', zIndex: 0 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+            transition={SPRING_ROW}
         >
             {/* ドラッグハンドル */}
             <div
@@ -106,7 +107,7 @@ function DraggableFieldRow({
             {/* 表示/非表示トグル */}
             <button
                 type="button"
-                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-wash active:scale-95 transition-all shrink-0"
+                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-wash active:scale-95 transition-[color,background-color,transform] shrink-0"
                 onClick={() => onToggleVisibility(field.key)}
                 aria-label={field.visible ? '非表示にする' : '表示する'}
             >
@@ -140,7 +141,7 @@ function FixedFieldRow({
             {/* 表示/非表示トグル */}
             <button
                 type="button"
-                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-wash active:scale-95 transition-all shrink-0"
+                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-wash active:scale-95 transition-[color,background-color,transform] shrink-0"
                 onClick={() => onToggleVisibility(field.key)}
                 aria-label={field.visible ? '非表示にする' : '表示する'}
             >
@@ -218,11 +219,6 @@ export function WordSetSettingsModal({
     // 初期値を保持して変更検知に使う
     const initialNameRef = useRef('')
     const initialFieldsJsonRef = useRef('')
-
-    // 全フィールドを結合して取得するヘルパー
-    const getAllFields = useCallback(() => {
-        return [meaningField, ...draggableFields]
-    }, [meaningField, draggableFields])
 
     // 設定の初期化
     useEffect(() => {
@@ -348,7 +344,7 @@ export function WordSetSettingsModal({
     return (
         <>
             <div
-                className={`fixed inset-0 z-[80] transition-opacity duration-200 ${open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                className={`fixed inset-0 z-[80] transition-opacity ${open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                 inert={!open}
             >
                 {/* 背景オーバーレイ */}
@@ -360,7 +356,7 @@ export function WordSetSettingsModal({
                         role="dialog"
                         aria-modal="true"
                         aria-label="セットの設定"
-                        className={`bg-white w-full h-full max-w-[430px] pt-[env(safe-area-inset-top)] lg:h-[min(90vh,760px)] lg:rounded-card lg:pt-0 flex flex-col transition-transform duration-300 ${open ? 'translate-y-0' : 'translate-y-full'}`}
+                        className={`bg-white w-full h-full max-w-[430px] pt-[env(safe-area-inset-top)] lg:h-[min(90vh,760px)] lg:rounded-card lg:pt-0 flex flex-col transition-transform ease-sheet ${open ? 'translate-y-0' : 'translate-y-full'}`}
                     >
                         {/* ヘッダー */}
                         <div className="flex items-center justify-between px-6 h-16 border-b border-line shrink-0">
@@ -369,7 +365,7 @@ export function WordSetSettingsModal({
                             </h2>
                             <button
                                 type="button"
-                                className="w-8 h-8 flex items-center justify-center rounded-lg text-ink-muted hover:bg-wash active:scale-95 transition-all"
+                                className="w-8 h-8 flex items-center justify-center rounded-lg text-ink-muted hover:bg-wash active:scale-95 transition-[color,background-color,transform]"
                                 onClick={handleCloseAttempt}
                                 aria-label="閉じる"
                             >
@@ -386,7 +382,7 @@ export function WordSetSettingsModal({
                                     type="text"
                                     value={name}
                                     onChange={(e) => setName(e.target.value)}
-                                    className="w-full h-11 px-3 rounded-[12px] border border-line bg-paper-sunken text-sm text-ink outline-none focus:ring-1 focus:ring-accent/50 transition-all"
+                                    className="w-full h-11 px-3 rounded-[12px] border border-line bg-paper-sunken text-sm text-ink outline-none focus:ring-1 focus:ring-accent/50 transition-[color,background-color,transform]"
                                     placeholder="セット名を入力"
                                 />
                             </div>
@@ -429,7 +425,7 @@ export function WordSetSettingsModal({
                                                     <button
                                                         key={key}
                                                         type="button"
-                                                        className="w-full text-left px-3 py-2.5 text-sm text-ink-soft rounded-lg hover:bg-wash active:scale-[0.98] transition-all"
+                                                        className="w-full text-left px-3 py-2.5 text-sm text-ink-soft rounded-lg hover:bg-wash active:scale-[0.98] transition-[color,background-color,transform]"
                                                         onClick={() => addField(key)}
                                                     >
                                                         {WORD_FIELDS[key].label}

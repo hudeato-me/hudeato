@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useAnimate } from 'motion/react'
+import { DURATION, SHAKE_X, TRANSITION } from '~/lib/motion'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BsVolumeMute, BsVolumeUp, BsX } from 'react-icons/bs'
@@ -51,7 +52,7 @@ export function QuizPlayingScreen({
                             onQuit()
                         }}
                         aria-label="クイズをやめる"
-                        className="h-12 w-12 rounded-full flex items-center justify-center bg-white/60 backdrop-blur-xl border border-line shadow-sm text-ink-soft active:scale-90 transition"
+                        className="h-12 w-12 rounded-full flex items-center justify-center bg-white/60 border border-line shadow-sm text-ink-soft active:scale-90 transition"
                     >
                         <BsX className="h-6 w-6" />
                     </button>
@@ -64,7 +65,7 @@ export function QuizPlayingScreen({
                         className="h-full bg-ink rounded-full"
                         initial={false}
                         animate={{ width: `${((currentIndex + 1) / total) * 100}%` }}
-                        transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
+                        transition={TRANSITION.brush}
                     />
                 </div>
             </div>
@@ -245,22 +246,22 @@ function QuizQuestionCard({
 
     return (
         <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={TRANSITION.fade}
             className="flex-1 flex flex-col gap-6 min-h-0"
         >
             {/* プロンプトカード: 長文の意味でも崩れないよう中央寄せ・可変高さ。
                 flex-1で余った縦幅を吸収し、選択肢群をその下へ押し下げる（min-h-[140px]は下限として維持）。
                 右上角の音声トグル（アイコンのみ。ON=黒/OFF=灰）で自動再生・停止を一括管理する */}
-            <div className="relative flex-1 rounded-3xl border border-line bg-paper-sunken backdrop-blur-xl px-6 py-10 flex items-center justify-center text-center min-h-[140px]">
+            <div className="relative flex-1 rounded-3xl border border-line bg-paper-sunken px-6 py-10 flex items-center justify-center text-center min-h-[140px]">
                 <button
                     type="button"
                     onClick={onToggleVoice}
                     aria-label={voiceEnabled ? '音声をオフにする' : '音声をオンにする'}
                     aria-pressed={voiceEnabled}
-                    className={`absolute top-2.5 right-2.5 p-2.5 transition-all active:scale-90 ${
+                    className={`absolute top-2.5 right-2.5 p-2.5 transition-[color,transform] active:scale-90 ${
                         voiceEnabled ? 'text-ink-soft' : 'text-ink-faint'
                     }`}
                 >
@@ -303,8 +304,8 @@ function QuizQuestionCard({
                             type="button"
                             disabled={locked}
                             onClick={() => handleSelect(idx)}
-                            animate={shouldShake ? { x: [0, -8, 8, -6, 6, 0] } : { x: 0 }}
-                            transition={{ duration: 0.4 }}
+                            animate={shouldShake ? { x: [...SHAKE_X] } : { x: 0 }}
+                            transition={{ duration: DURATION.shake }}
                             className={cn(
                                 'w-full rounded-[14px] border px-5 py-4 text-left transition-colors',
                                 direction === 'meaningToWord' ? 'font-word text-lg' : 'text-[15px]',

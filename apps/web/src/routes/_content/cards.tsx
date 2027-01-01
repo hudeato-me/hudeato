@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AnimatePresence, motion } from 'motion/react'
+import { TRANSITION } from '~/lib/motion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CardConfigScreen } from '~/components/cards/CardConfigScreen'
 import { CardDeckScreen } from '~/components/cards/CardDeckScreen'
@@ -370,14 +371,14 @@ function CardsPage() {
     )
 }
 
-// フェーズ切り替え時のトランジション（quiz.tsx と同じトーン）
+// フェーズ切り替えは、動かさずに濃さだけを入れ替える
 function PhaseTransition({ children }: { children: ReactNode }) {
     return (
         <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={TRANSITION.fade}
         >
             {children}
         </motion.div>

@@ -1,7 +1,10 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useIsPresent, type MotionValue } from 'motion/react'
 import {
+  createContext,
+  useContext,
   useLayoutEffect,
   useRef,
+  useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -10,14 +13,16 @@ import {
 import { createPortal } from 'react-dom'
 import { useIsClient } from '~/hooks/use-is-client'
 import { useKeyboardInset } from '~/hooks/use-keyboard-inset'
+import { useSurfaceHistory } from '~/hooks/use-surface-history'
 import { cn } from '~/lib/cn'
-import { registerModal } from '~/lib/overlay-stack'
+import { isKeyboardInput, TRANSITION } from '~/lib/motion'
+import { hasOpenModal, registerModal } from '~/lib/overlay-stack'
 import { lockScroll } from '~/lib/scroll-lock'
 
 export interface ModalLayerProps {
   open: boolean
   onClose: () => void
-  /** false なら Esc と背景タップで閉じない（処理中など） */
+  /** false なら Esc・背景タップ・「戻る」で閉じない（処理中など） */
   dismissible?: boolean
   labelledBy?: string
   describedBy?: string
@@ -26,6 +31,10 @@ export interface ModalLayerProps {
   returnFocusRef?: { current: HTMLElement | null }
   /** 中身の配置（flex の指定） */
   className?: string
+  /** URL で開閉する面は false。「戻る」は URL の側が受け持つ */
+  historyManaged?: boolean
+  /** 背景の濃さを中身の動き（シートの引き下げ）に合わせるときに渡す */
+  backdropOpacity?: MotionValue<number>
   children: ReactNode
   ref?: Ref<HTMLDialogElement>
 }
@@ -38,16 +47,38 @@ const focusableElements = (root: HTMLElement) =>
     (element) => element.tabIndex >= 0 && element.getClientRects().length > 0,
   )
 
+// 中の面が、動かすかどうかの判断を揃えるための値（キーボード起点なら true）
+const ModalInstantContext = createContext(false)
+export const useModalInstant = () => useContext(ModalInstantContext)
+
+/** variants の関数に渡す。閉じる側は、閉じた操作がキーボードかで決まる */
+export const modalFade = {
+  closed: { opacity: 0 },
+  open: (instant: boolean) => ({
+    opacity: 1,
+    transition: instant ? TRANSITION.instant : TRANSITION.enter,
+  }),
+  exit: (instant: boolean) => ({
+    opacity: 0,
+    transition: instant ? TRANSITION.instant : TRANSITION.exit,
+  }),
+}
+
 /**
  * Dialog・Sheet の土台。ネイティブの dialog（背面の操作は不可になる）に、
- * 背面スクロールの固定・フォーカスの移動と復帰・Esc・閉じる動きを足す。
+ * 背面スクロールの固定・フォーカスの移動と復帰・Esc・「戻る」・閉じる動きを足す。
+ * 閉じ始めた面はすぐ操作を受けなくなり、背面が触れるようになる。
  * 開いた直後にフォーカスを置きたい要素には data-autofocus を付ける。
  */
 export function ModalLayer(props: ModalLayerProps) {
   const isClient = useIsClient()
   if (!isClient) return null
+  // 退出の動きは、閉じる操作をした時点の起点で決める
+  const instant = isKeyboardInput()
   return createPortal(
-    <AnimatePresence>{props.open && <ModalSurface key="modal" {...props} />}</AnimatePresence>,
+    <AnimatePresence custom={instant}>
+      {props.open && <ModalSurface key="modal" {...props} />}
+    </AnimatePresence>,
     document.body,
   )
 }
@@ -60,35 +91,84 @@ function ModalSurface({
   'aria-label': ariaLabel,
   returnFocusRef,
   className,
+  historyManaged = true,
+  backdropOpacity,
   children,
   ref,
 }: ModalLayerProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const pressedBackdropRef = useRef(false)
   const keyboardInset = useKeyboardInset()
+  const isPresent = useIsPresent()
+  // 開いたときの起点。開いている間は変えない
+  const [openedInstantly] = useState(isKeyboardInput)
+  const openerRef = useRef<HTMLElement | null>(null)
+
+  useSurfaceHistory(isPresent && historyManaged, () => {
+    if (dismissible) onClose()
+    return dismissible
+  })
+
+  // 閉じ始めたときにフォーカスを戻し終えたか
+  const hasReturnedFocusRef = useRef(false)
+
+  const returnFocus = (dialog: HTMLDialogElement, heldFocus: boolean) => {
+    hasReturnedFocusRef.current = true
+    const target = returnFocusRef?.current ?? openerRef.current
+    // 閉じる間に別の場所へフォーカスが移っていたら、奪い返さない
+    if (heldFocus && target?.isConnected) target.focus({ preventScroll: true })
+    else if (dialog.contains(document.activeElement)) {
+      ;(document.activeElement as HTMLElement).blur()
+    }
+  }
+
+  const holdsFocus = (dialog: HTMLDialogElement) =>
+    document.activeElement === document.body || dialog.contains(document.activeElement)
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current
-    if (!dialog) return
-    const previousFocus = document.activeElement as HTMLElement | null
-    dialog.showModal()
-    // 同じ操作の中でフォーカスすると、iOS でもキーボードが開く
-    const target = dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog
-    target.focus({ preventScroll: true })
+    if (!dialog || !isPresent) return
+    // 閉じ始めに非モーダルへ移した面を開き直す場合がある
+    if (dialog.open && !dialog.matches(':modal')) dialog.close()
+    dialog.inert = false
+    if (!dialog.open) {
+      openerRef.current = document.activeElement as HTMLElement | null
+      dialog.showModal()
+      // 同じ操作の中でフォーカスすると、iOS でもキーボードが開く
+      const target = dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog
+      target.focus({ preventScroll: true })
+    }
+    hasReturnedFocusRef.current = false
     const unlockScroll = lockScroll()
     const unregister = registerModal(dialog)
 
     return () => {
       unregister()
       unlockScroll()
-      const active = document.activeElement
-      const heldFocus = active === document.body || dialog.contains(active)
-      if (dialog.open) dialog.close()
-      // 閉じる間に別の場所へフォーカスが移っていたら、奪い返さない
-      const returnTarget = returnFocusRef?.current ?? previousFocus
-      if (heldFocus && returnTarget?.isConnected) returnTarget.focus({ preventScroll: true })
+      dialog.inert = true
+      // ほかにモーダルが無ければ、退出の動きを見せたまま背面を触れるようにする
+      if (dialog.isConnected && !hasOpenModal()) {
+        const heldFocus = holdsFocus(dialog)
+        dialog.close()
+        dialog.show()
+        returnFocus(dialog, heldFocus)
+      }
     }
-  }, [returnFocusRef])
+    // 開閉のときだけ動かす（returnFocus は ref だけを読むので、古くならない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPresent])
+
+  // 下にモーダルがある面などは、取り外すときに閉じてフォーカスを戻す
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    return () => {
+      if (!dialog?.open) return
+      const heldFocus = !hasReturnedFocusRef.current && holdsFocus(dialog)
+      dialog.close()
+      if (!hasReturnedFocusRef.current) returnFocus(dialog, heldFocus)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const requestClose = () => {
     if (dismissible) onClose()
@@ -136,49 +216,58 @@ function ModalSurface({
   }
 
   return (
-    <motion.dialog
-      ref={(element: HTMLDialogElement | null) => {
-        dialogRef.current = element
-        if (typeof ref === 'function') ref(element)
-        else if (ref) ref.current = element
-      }}
-      tabIndex={-1}
-      aria-labelledby={labelledBy}
-      aria-describedby={describedBy}
-      aria-label={ariaLabel}
-      aria-modal="true"
-      // 閉じる動きが終わるまで要素を残すため、AnimatePresence に終了の合図を渡す
-      initial="closed"
-      animate="open"
-      exit="closed"
-      variants={{ open: {}, closed: {} }}
-      onKeyDown={handleKeyDown}
-      onPointerDown={handlePointerDown}
-      onClick={(event) => {
-        const target = event.target as HTMLElement
-        const isBackdrop = target === event.currentTarget || 'backdrop' in target.dataset
-        if (isBackdrop && pressedBackdropRef.current) requestClose()
-      }}
-      // input[type=file] の cancel も伝わってくるため、dialog 自身のものだけを扱う
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) return
-        event.preventDefault()
-        requestClose()
-      }}
-      className={cn(
-        'fixed inset-0 z-[200] m-0 flex h-full max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-0 text-ink outline-none backdrop:bg-transparent',
-        className,
-      )}
-      style={{ paddingBottom: keyboardInset || undefined }}
-    >
-      <motion.div
-        data-backdrop
-        aria-hidden="true"
-        variants={{ open: { opacity: 1 }, closed: { opacity: 0 } }}
-        transition={{ duration: 0.2 }}
-        className="absolute inset-0 bg-scrim"
-      />
-      {children}
-    </motion.dialog>
+    <ModalInstantContext.Provider value={openedInstantly}>
+      <motion.dialog
+        // overflow-hidden だと、画面の外から出てくる中身へのフォーカスで面ごとずれる
+        ref={(element: HTMLDialogElement | null) => {
+          dialogRef.current = element
+          if (typeof ref === 'function') ref(element)
+          else if (ref) ref.current = element
+        }}
+        tabIndex={-1}
+        aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
+        aria-label={ariaLabel}
+        aria-modal={isPresent || undefined}
+        // 閉じる動きが終わるまで要素を残すため、AnimatePresence に終了の合図を渡す
+        initial="closed"
+        animate="open"
+        exit="exit"
+        variants={{ closed: {}, open: {}, exit: {} }}
+        custom={openedInstantly}
+        onKeyDown={handleKeyDown}
+        onPointerDown={handlePointerDown}
+        onClick={(event) => {
+          const target = event.target as HTMLElement
+          const isBackdrop = target === event.currentTarget || 'backdrop' in target.dataset
+          if (isBackdrop && pressedBackdropRef.current) requestClose()
+        }}
+        // input[type=file] の cancel も伝わってくるため、dialog 自身のものだけを扱う
+        onCancel={(event) => {
+          if (event.target !== event.currentTarget) return
+          event.preventDefault()
+          requestClose()
+        }}
+        className={cn(
+          'fixed inset-0 z-[200] m-0 flex h-full max-h-none w-full max-w-none overflow-clip border-0 bg-transparent p-0 text-ink outline-none backdrop:bg-transparent',
+          className,
+        )}
+        style={{ paddingBottom: keyboardInset || undefined }}
+      >
+        <motion.div
+          aria-hidden="true"
+          style={{ opacity: backdropOpacity }}
+          className="pointer-events-none absolute inset-0"
+        >
+          <motion.div
+            data-backdrop
+            variants={modalFade}
+            custom={openedInstantly}
+            className="pointer-events-auto absolute inset-0 bg-scrim"
+          />
+        </motion.div>
+        {children}
+      </motion.dialog>
+    </ModalInstantContext.Provider>
   )
 }

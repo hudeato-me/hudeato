@@ -46,7 +46,7 @@ export function QuizExplainSheet({ isOpen, onClose, wordSetId, wordId, onEdit }:
                                         haptic('light')
                                         if (wordId) onEdit(wordId)
                                     }}
-                                    className="shrink-0 h-9 px-4 rounded-full border border-line text-ink-muted text-[13px] font-medium active:scale-[0.96] active:bg-wash transition-all"
+                                    className="shrink-0 h-9 px-4 rounded-full border border-line text-ink-muted text-[13px] font-medium active:scale-[0.96] active:bg-wash transition-[color,background-color,transform]"
                                 >
                                     編集する
                                 </button>

@@ -1,11 +1,11 @@
-import { motion } from 'motion/react'
-import { useId, type ReactNode } from 'react'
+import { motion, useIsPresent } from 'motion/react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { LuX } from 'react-icons/lu'
 import { cn } from '~/lib/cn'
-import { EASE_BRUSH } from '~/lib/motion'
+import { lastPressPoint, OFFSET, SCALE, TRANSITION } from '~/lib/motion'
 import { Button } from './Button'
 import { IconButton } from './IconButton'
-import { ModalLayer } from './ModalLayer'
+import { ModalLayer, useModalInstant } from './ModalLayer'
 
 export interface DialogProps {
   open: boolean
@@ -22,6 +22,49 @@ export interface DialogProps {
 }
 
 const SIZES = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-2xl' }
+
+const panelVariants = {
+  closed: { opacity: 0, scale: SCALE.dialog, y: OFFSET.dialog },
+  open: (instant: boolean) => ({
+    opacity: 1,
+    scale: 1,
+    y: 0,
+    transition: instant ? TRANSITION.instant : TRANSITION.enter,
+  }),
+  // 出は入りより短く、動く量も小さい
+  exit: (instant: boolean) => ({
+    opacity: 0,
+    scale: SCALE.dialogExit,
+    y: OFFSET.dialogExit,
+    transition: instant ? TRANSITION.instant : TRANSITION.exit,
+  }),
+}
+
+/** 押した場所から出て、そこへ帰るように見せる面 */
+function DialogPanel({ className, children }: { className: string; children: ReactNode }) {
+  const instant = useModalInstant()
+  const panelRef = useRef<HTMLDivElement>(null)
+  const isPresent = useIsPresent()
+
+  // 大きさを測るのは dialog が開いたあと（親の layout effect より後）
+  useEffect(() => {
+    const panel = panelRef.current
+    const point = lastPressPoint()
+    if (!panel || !point || !isPresent) return
+    // 動き出す前の縮んだ大きさではなく、置かれる場所を基準にする
+    const left = (window.innerWidth - panel.offsetWidth) / 2
+    const top = (window.innerHeight - panel.offsetHeight) / 2
+    panel.style.transformOrigin = `${point.x - left}px ${point.y - top}px`
+    // 開いた瞬間の位置だけを使う
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return (
+    <motion.div ref={panelRef} variants={panelVariants} custom={instant} className={className}>
+      {children}
+    </motion.div>
+  )
+}
 
 /** 画面中央のダイアログ。確認や短い入力に使う。 */
 export function Dialog({
@@ -49,12 +92,7 @@ export function Dialog({
       returnFocusRef={returnFocusRef}
       className="items-center justify-center p-4"
     >
-      <motion.div
-        variants={{
-          open: { opacity: 1, scale: 1, y: 0 },
-          closed: { opacity: 0, scale: 0.96, y: 8 },
-        }}
-        transition={{ duration: 0.22, ease: EASE_BRUSH }}
+      <DialogPanel
         className={cn(
           'relative flex max-h-full w-full flex-col rounded-card bg-paper-raised shadow-overlay',
           SIZES[size],
@@ -83,7 +121,7 @@ export function Dialog({
         ) : (
           <div className="h-5 shrink-0" />
         )}
-      </motion.div>
+      </DialogPanel>
     </ModalLayer>
   )
 }

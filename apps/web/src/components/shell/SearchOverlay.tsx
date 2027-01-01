@@ -1,17 +1,47 @@
-import { motion } from 'motion/react'
+import { LayoutGroup, motion } from 'motion/react'
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { LuPlus, LuSearch, LuX } from 'react-icons/lu'
 import { HapticOverlay } from '~/components/ui/haptic'
 import { IconButton } from '~/components/ui/IconButton'
-import { ModalLayer } from '~/components/ui/ModalLayer'
+import { ModalLayer, useModalInstant } from '~/components/ui/ModalLayer'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
+import { useIsDesktop } from '~/hooks/use-media-query'
 import { useSearchWords } from '~/hooks/use-words'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
-import { EASE_BRUSH } from '~/lib/motion'
+import {
+  chromeTransition,
+  DURATION,
+  EASE_OUT,
+  OFFSET,
+  SPRING_SNAP,
+  TRANSITION,
+} from '~/lib/motion'
 import { useCapture } from './capture-context'
 
 const SEARCH_DEBOUNCE_MS = 150
+
+// 大きさは変えず、出てくる向きから少しだけ動かす。キーボードで開けば動かさない
+const panelVariants = {
+  closed: (motionStyle: PanelMotion) => ({ opacity: 0, y: motionStyle.from }),
+  open: ({ instant }: PanelMotion) => ({
+    opacity: 1,
+    y: 0,
+    transition: instant
+      ? TRANSITION.instant
+      : { duration: DURATION.paletteEnter, ease: EASE_OUT },
+  }),
+  exit: ({ instant, from }: PanelMotion) => ({
+    opacity: 0,
+    y: from / 2,
+    transition: instant ? TRANSITION.instant : TRANSITION.exit,
+  }),
+}
+
+interface PanelMotion {
+  instant: boolean
+  from: number
+}
 
 /** 選択中のセットから言葉を探す。無ければそのまま集められる。 */
 export function SearchOverlay({
@@ -41,6 +71,9 @@ function SearchPanel({ onClose, wordSetId }: { onClose: () => void; wordSetId: s
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const { openCapture, openWord } = useCapture()
+  const isDesktop = useIsDesktop()
+  const instant = useModalInstant()
+  const panelMotion = { instant, from: isDesktop ? -OFFSET.palette : OFFSET.palette }
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), SEARCH_DEBOUNCE_MS)
@@ -90,14 +123,25 @@ function SearchPanel({ onClose, wordSetId }: { onClose: () => void; wordSetId: s
 
   const optionClass = (index: number) =>
     cn(
-      'relative flex min-h-14 w-full items-center gap-3 rounded-control px-4 py-2.5 text-left transition-colors hover:bg-wash',
-      index === currentIndex && 'lg:bg-wash',
+      'relative isolate flex min-h-14 w-full items-center gap-3 rounded-control px-4 py-2.5 text-left active:bg-wash',
+      index === currentIndex && 'text-ink',
+    )
+
+  // 選んでいる行の下を滑る面（広い画面だけ）。検索語が変わったら滑らせずに置き直す
+  const highlight = (index: number) =>
+    index === currentIndex && (
+      <motion.span
+        layoutId="search-active"
+        aria-hidden="true"
+        transition={chromeTransition(SPRING_SNAP)}
+        className="absolute inset-0 -z-10 hidden rounded-control bg-wash lg:block"
+      />
     )
 
   return (
     <motion.div
-      variants={{ open: { opacity: 1, y: 0 }, closed: { opacity: 0, y: 12 } }}
-      transition={{ duration: 0.2, ease: EASE_BRUSH }}
+      variants={panelVariants}
+      custom={panelMotion}
       // スマホは入力欄を親指の届く下に置く
       className="relative flex min-h-0 w-full flex-col-reverse bg-paper lg:max-h-[70vh] lg:max-w-[560px] lg:flex-col lg:self-start lg:overflow-hidden lg:rounded-card lg:shadow-overlay"
     >
@@ -149,6 +193,7 @@ function SearchPanel({ onClose, wordSetId }: { onClose: () => void; wordSetId: s
             <Skeleton className="h-14" />
           </SkeletonRegion>
         )}
+        <LayoutGroup id={`search-${debouncedQuery}`}>
         <ul id={listId} role="listbox" aria-label="検索結果" className="space-y-0.5">
           {results.map((item, index) => (
             <li
@@ -156,6 +201,9 @@ function SearchPanel({ onClose, wordSetId }: { onClose: () => void; wordSetId: s
               id={optionId(index)}
               role="option"
               aria-selected={index === currentIndex}
+              onPointerMove={(event) => {
+                if (event.pointerType === 'mouse') setActiveIndex(index)
+              }}
             >
               <button
                 type="button"
@@ -163,6 +211,7 @@ function SearchPanel({ onClose, wordSetId }: { onClose: () => void; wordSetId: s
                 onClick={() => choose(index)}
                 className={optionClass(index)}
               >
+                {highlight(index)}
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
                     <span className="truncate font-word text-lg">{item.text}</span>
@@ -188,6 +237,9 @@ function SearchPanel({ onClose, wordSetId }: { onClose: () => void; wordSetId: s
               id={optionId(results.length)}
               role="option"
               aria-selected={results.length === currentIndex}
+              onPointerMove={(event) => {
+                if (event.pointerType === 'mouse') setActiveIndex(results.length)
+              }}
             >
               <button
                 type="button"
@@ -195,6 +247,7 @@ function SearchPanel({ onClose, wordSetId }: { onClose: () => void; wordSetId: s
                 onClick={() => choose(results.length)}
                 className={optionClass(results.length)}
               >
+                {highlight(results.length)}
                 <LuPlus aria-hidden className="shrink-0 text-lg text-accent" />
                 <span className="min-w-0 flex-1 truncate text-sm">
                   「<span className="font-word text-base">{trimmed}</span>」を集める
@@ -204,6 +257,7 @@ function SearchPanel({ onClose, wordSetId }: { onClose: () => void; wordSetId: s
             </li>
           )}
         </ul>
+        </LayoutGroup>
         </div>
       </div>
     </motion.div>

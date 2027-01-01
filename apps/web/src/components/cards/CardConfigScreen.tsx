@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { SPRING_SNAP } from '~/lib/motion'
 import { Button } from '~/components/ui/Button'
 import { SegmentedControl } from '~/components/ui/SegmentedControl'
 import { useCardAudioEnabled } from '~/hooks/cards/use-card-audio'
@@ -64,7 +65,7 @@ export function CardConfigScreen({
                     >
                         <motion.span
                             layout
-                            transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+                            transition={SPRING_SNAP}
                             className="w-5 h-5 rounded-full bg-white shadow-sm"
                             style={{ marginLeft: audioEnabled ? 'auto' : 0 }}
                         />

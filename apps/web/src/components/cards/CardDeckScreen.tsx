@@ -5,6 +5,7 @@ import {
     useTransform,
     type MotionValue,
 } from 'motion/react'
+import { SPRING_SURFACE, TRANSITION } from '~/lib/motion'
 import { useEffect, useRef, useState } from 'react'
 import { BsX } from 'react-icons/bs'
 import { useCardAudioEnabled } from '~/hooks/cards/use-card-audio'
@@ -72,7 +73,7 @@ export function CardDeckScreen({
                     className="h-full bg-ink"
                     initial={false}
                     animate={{ width: `${(completedCount / totalCount) * 100}%` }}
-                    transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+                    transition={TRANSITION.brush}
                 />
             </div>
 
@@ -281,8 +282,8 @@ function SwipeableCard({
             style={{ x, y, rotate }}
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1, x: 0, y: 0, rotate: 0 }}
-            exit={{ scale: 0.9, opacity: 0, transition: { duration: 0.2 } }}
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            exit={{ scale: 0.9, opacity: 0, transition: TRANSITION.exit }}
+            transition={SPRING_SURFACE}
             className="relative h-full w-full"
         >
             <FlashCard

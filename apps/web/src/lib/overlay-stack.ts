@@ -24,6 +24,12 @@ export function registerModal(dialog: HTMLDialogElement): () => void {
   }
 }
 
+/** いまモーダルが開いているか（閉じ始めた面は含まない） */
+export const hasOpenModal = () => modals.length > 0
+
+export const subscribeOverlays = subscribe
+export const topModal = () => modals[modals.length - 1] ?? null
+
 export const hasOpenOverlay = () => modals.length > 0 || otherOverlayCount > 0
 
 /** ネイティブの dialog を使わない重ね表示が、開いていることを知らせる。 */

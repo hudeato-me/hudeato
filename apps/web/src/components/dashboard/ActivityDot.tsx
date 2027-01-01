@@ -72,7 +72,7 @@ export function ActivityDot({ seed, level, dateStr }: ActivityDotProps) {
         </g>
       </svg>
       {dateStr && (
-        <div className="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 bg-neutral-800 text-white text-[10px] px-2 py-1 rounded-md z-50 whitespace-nowrap shadow-md">
+        <div className="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-neutral-800 text-white text-[10px] px-2 py-1 rounded-md z-50 whitespace-nowrap shadow-md">
           {dateStr}
         </div>
       )}

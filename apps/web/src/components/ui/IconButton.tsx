@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, MouseEvent, ReactNode, Ref } from 'react'
 import { haptic as playHaptic, type HapticVariation } from '~/lib/haptic'
 import { cn } from '~/lib/cn'
 import { HapticOverlay } from './haptic'
-import { Spinner } from './Spinner'
+import { InkWaiting } from './InkWaiting'
 import type { ButtonSize, ButtonVariant } from './Button'
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -64,7 +64,7 @@ export function IconButton({
       aria-busy={loading || undefined}
       onClick={handleClick}
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] duration-150 ease-standard active:scale-[0.92] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-40',
+        'relative inline-flex shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] active:scale-[0.92] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-40',
         VARIANTS[variant],
         SIZES[size],
         className,
@@ -72,7 +72,7 @@ export function IconButton({
       {...props}
     >
       <span aria-hidden="true" className="contents">
-        {loading ? <Spinner /> : icon}
+        {loading ? <InkWaiting /> : icon}
       </span>
       <HapticOverlay disabled={disabled || loading} />
     </button>

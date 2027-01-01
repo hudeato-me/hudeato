@@ -51,10 +51,26 @@
   /* 筆書体（見せ場だけ） */
   --font-brush: 'Yuji Syuku', 'Klee One', 'Klee', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
 
-  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  /* 筆を置いて払うような、速く入って静かに止まる動き */
+  /* 動きの曲線と時間。値は lib/motion/tokens.ts と同じにする */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-brush: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --motion-enter: 200ms;
+  --motion-exit: 120ms;
+  --motion-fade: 120ms;
+  --motion-brush: 300ms;
+  --motion-check: 280ms;
+  --motion-ink: 160ms;
+  --motion-sink: 420ms;
+  --motion-wait: 8000ms;
+  --motion-toast-enter: 220ms;
+  --motion-toast-exit: 160ms;
+
+  /* transition-* の時間と曲線の既定。クラスに duration を書かずに済ませる */
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* 没入モード（クイズ出題中・単語帳）の本文の上下余白。
@@ -142,9 +158,148 @@
 }
 
 @utility animate-fade-in-up {
-  animation: fade-in-up 0.35s ease both;
+  animation: fade-in-up var(--motion-brush) var(--ease-out) both;
 }
 
+
+/* ---- 墨の動き ------------------------------------------------------ */
+
+/* 押した場所のそばの小さな面（ネイティブの popover）。閉じ始めは消えながら少し縮む */
+[data-motion='popover'] {
+  opacity: 0;
+  scale: 0.97;
+  translate: 0 -3px;
+  transition:
+    opacity var(--motion-exit) var(--ease-out),
+    scale var(--motion-exit) var(--ease-out),
+    translate var(--motion-exit) var(--ease-out),
+    overlay var(--motion-exit) allow-discrete,
+    display var(--motion-exit) allow-discrete;
+}
+[data-motion='popover'][data-side='top'] {
+  translate: 0 3px;
+}
+/* 開く前は一回り小さく、少し遠くに置く */
+[data-motion='popover'][data-state='closed']:popover-open {
+  scale: 0.94;
+  translate: 0 -6px;
+  transition: none;
+}
+[data-motion='popover'][data-side='top'][data-state='closed']:popover-open {
+  translate: 0 6px;
+}
+[data-motion='popover'][data-state='open']:popover-open {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--motion-fade) var(--ease-out),
+    scale var(--motion-enter) var(--ease-out),
+    translate var(--motion-enter) var(--ease-out);
+}
+:root[data-input='keyboard'] [data-motion='popover'] {
+  transition: none !important;
+}
+
+/* 待ちの線。下辺を墨が伸びていき、終わりに近いほど遅くなる */
+@keyframes ink-wait {
+  from {
+    transform: scaleX(0.04);
+  }
+  to {
+    transform: scaleX(0.94);
+  }
+}
+@utility animate-ink-wait {
+  transform-origin: left;
+  animation: ink-wait var(--motion-wait) cubic-bezier(0.05, 0.75, 0.15, 1) both;
+}
+
+/* 完了のチェックを一筆で描く */
+@keyframes ink-check {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@utility animate-ink-check {
+  stroke-dasharray: 1;
+  animation: ink-check var(--motion-check) var(--ease-brush) both;
+}
+
+/* 差し替わった文言を重ねずに浮かび上がらせる */
+@keyframes ink-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@utility animate-ink-appear {
+  animation: ink-appear var(--motion-fade) var(--ease-out) both;
+}
+
+/* 一筆の線は左から引く。消すときは引くより速く */
+.ink-brush {
+  transition: clip-path var(--motion-brush) var(--ease-brush) var(--brush-delay, 0ms);
+}
+.ink-brush-empty {
+  transition: clip-path var(--motion-exit) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-brush {
+    transition: opacity var(--motion-fade) var(--ease-out);
+  }
+  .ink-brush-empty {
+    opacity: 0;
+  }
+}
+
+/* InkText のまだ書いていない字と、書いた直後の字（lib/ink/highlight） */
+::highlight(ink-unwritten) {
+  color: transparent;
+}
+::highlight(ink-wet) {
+  color: rgb(29 28 26 / 0.4);
+}
+.ink-draft {
+  transition: opacity var(--motion-exit) var(--ease-out);
+}
+.ink-draft[data-written] {
+  opacity: 0;
+}
+
+/* 紙片が向かっている間、着地先の文字は場所だけを空けて待つ */
+[data-flight-incoming] {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+/* 紙のざらつき。ごく薄くし、文字の読みやすさを変えない */
+@utility paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35  0 0 0 0 .3  0 0 0 0 .2  0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* 移動と大きさの動きをやめ、短い不透明度の変化だけにする */
+  [data-motion='popover'],
+  [data-motion='popover']:popover-open {
+    scale: 1 !important;
+    translate: 0 0 !important;
+  }
+  .animate-ink-wait {
+    animation: none;
+    transform: scaleX(1);
+    opacity: 0.35;
+  }
+  .animate-ink-check {
+    animation: ink-appear var(--motion-fade) both;
+    stroke-dasharray: none;
+  }
+}
 
 /* ---- LP のイラスト用のゆるい動き ---------------------------------- */
 @keyframes doodle-float {

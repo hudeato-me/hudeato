@@ -11,6 +11,7 @@ import { ExampleCard } from '~/components/onboarding/ExampleCard'
 import { PresetPicker } from '~/components/onboarding/PresetPicker'
 import { Button } from '~/components/ui/Button'
 import { ErrorState } from '~/components/ui/ErrorState'
+import { inkPhrases } from '~/components/ui/Phrases'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
 import { isWriting, useCompletion, useCompletionStream } from '~/hooks/use-completion-stream'
 import { usePresets } from '~/hooks/use-presets'
@@ -573,6 +574,7 @@ function FirstWord({
                         <InkText
                             text={meaning}
                             reserveLines={2}
+                            render={inkPhrases}
                             className="mt-5 w-full shrink-0 text-phrase text-lg leading-relaxed"
                         />
                         <InkText

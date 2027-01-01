@@ -152,6 +152,20 @@
   word-break: auto-phrase;
 }
 
+/* 文節の区切り（<wbr>）でだけ折る。文節が行より長いときだけ、やむなく途中で折る */
+.phrases {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-break: strict;
+}
+.phrases[data-measure] [data-phrase],
+.phrases [data-whole] {
+  white-space: nowrap;
+}
+.phrases [data-whole] wbr {
+  display: none;
+}
+
 /* ---- 墨の動き ------------------------------------------------------ */
 
 /* 押した場所のそばの小さな面（ネイティブの popover）。閉じ始めは消えながら少し縮む */

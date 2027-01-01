@@ -1,7 +1,7 @@
 // 意味1件。セットの設定で表示にした項目だけを、その順に出す。
 import { WORD_FIELDS, type PartialGeneratedMeaning, type WordFieldKey } from '@hudeato/schema'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { haptics } from '~/lib/haptics'
 import { colors, radius, space, TOUCH_TARGET } from '~/theme'
 import { PressableScale } from '~/ui/PressableScale'
@@ -33,6 +33,8 @@ export function MeaningView({ meaning, fields, number, writing, onSelect }: Mean
   // この画面で書いた意味は、書き始めから項目の場所を取り、書き終えても詰めない
   const [wasWriting, setWasWriting] = useState(writing)
   if (writing && !wasWriting) setWasWriting(true)
+  const [width, setWidth] = useState(0)
+  const { fontScale } = useWindowDimensions()
   const has = (field: WordFieldKey) => fields.includes(field) && (wasWriting || !!meaning[field])
   // 出典は書いた本人の記録なので、非表示の設定でも残っていれば見せる
   const source = meaning.source
@@ -76,13 +78,17 @@ export function MeaningView({ meaning, fields, number, writing, onSelect }: Mean
         </View>
       )}
 
-      <View style={wasWriting && styles.meaningSpace}>
+      <View
+        style={wasWriting && styles.meaningSpace}
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      >
         {meaning.meaning ? (
           <InkText
             text={meaning.meaning}
             writing={writing}
             variant="body"
             style={styles.meaning}
+            phrases={width ? width / (styles.meaning.fontSize * fontScale) : true}
           />
         ) : writing ? (
           <DraftLines widths={['90%', '54%']} lineHeight={30} />

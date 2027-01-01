@@ -8,6 +8,7 @@ import { StudyHeader } from '~/components/study/StudyHeader'
 import { Button } from '~/components/ui/Button'
 import { IconButton } from '~/components/ui/IconButton'
 import { Kbd } from '~/components/ui/Kbd'
+import { Phrases } from '~/components/ui/Phrases'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
 import { FitWord } from '~/components/word/FitWord'
 import { useHotkeys } from '~/hooks/use-hotkeys'
@@ -327,7 +328,7 @@ function QuestionPaper({
                             direction === 'wordToMeaning' ? 'font-word' : 'text-phrase',
                         )}
                     >
-                        {direction === 'wordToMeaning' ? <FitWord text={question.prompt} /> : question.prompt}
+                        {direction === 'wordToMeaning' ? <FitWord text={question.prompt} /> : <Phrases text={question.prompt} />}
                     </motion.p>
                 </div>
                 <div
@@ -469,7 +470,11 @@ function Explanation({
                             isWordAnswer ? 'font-word text-2xl leading-snug' : 'text-phrase text-lg leading-relaxed',
                         )}
                     >
-                        {question.choices[question.correctIndex]}
+                        {isWordAnswer ? (
+                            question.choices[question.correctIndex]
+                        ) : (
+                            <Phrases text={question.choices[question.correctIndex] ?? ''} />
+                        )}
                     </p>
                 </div>
             )}
@@ -489,7 +494,9 @@ function Explanation({
                             {details.map((detail) => (
                                 <div key={detail.label} className="flex gap-3">
                                     <dt className="w-24 shrink-0 text-ink-muted">{detail.label}</dt>
-                                    <dd className="min-w-0 break-words text-ink-soft">{detail.value}</dd>
+                                    <dd className="min-w-0 break-words text-ink-soft">
+                                        <Phrases text={detail.value ?? ''} />
+                                    </dd>
                                 </div>
                             ))}
                         </dl>

@@ -1,6 +1,7 @@
 import { WORD_FIELDS, type PresetExample, type WordSetPreset } from '@hudeato/schema'
 import { useState, type KeyboardEvent } from 'react'
 import { PaperCard } from '~/components/motion/PaperCard'
+import { Phrases } from '~/components/ui/Phrases'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
 
@@ -61,7 +62,9 @@ export function ExampleCard({
                 back={
                     <div className="flex w-full flex-col items-center">
                         <p className="font-word text-lg text-ink-muted">{example.text}</p>
-                        <p className="mt-3 text-phrase text-xl leading-relaxed">{example.meaning}</p>
+                        <p className="mt-3 text-phrase text-xl leading-relaxed">
+                            <Phrases text={example.meaning} />
+                        </p>
                         {(example.partOfSpeech || example.phonetic) && (
                             <p className="mt-2 text-[13px] text-ink-muted">
                                 {[example.partOfSpeech, example.phonetic].filter(Boolean).join('　')}
@@ -71,7 +74,9 @@ export function ExampleCard({
                             {backFields(preset, example).map((field) => (
                                 <div key={field.key} className="flex gap-3">
                                     <dt className="w-24 shrink-0 text-ink-muted">{field.label}</dt>
-                                    <dd className="min-w-0 flex-1 text-ink-soft">{field.value}</dd>
+                                    <dd className="min-w-0 flex-1 text-ink-soft">
+                                        <Phrases text={field.value ?? ''} />
+                                    </dd>
                                 </div>
                             ))}
                         </dl>

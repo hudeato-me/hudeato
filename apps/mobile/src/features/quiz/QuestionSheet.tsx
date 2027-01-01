@@ -27,6 +27,7 @@ import { haptics } from '~/lib/haptics'
 import { DURATION, EASE_BRUSH, EASE_OUT } from '~/lib/motion'
 import { usePreferences } from '~/lib/preferences'
 import { colors, radius, SCREEN_PADDING, space, TOUCH_TARGET } from '~/theme'
+import { PhraseText } from '~/ui/PhraseText'
 import { Text } from '~/ui/Text'
 import { ChoiceButton, type ChoiceState } from './ChoiceButton'
 
@@ -218,24 +219,28 @@ export function QuestionSheet({
     >
       <View style={styles.paper}>
         <View style={styles.prompt}>
-          <Text
-            font={isWordPrompt ? 'word' : 'ui'}
-            align="center"
-            accessibilityRole="header"
-            numberOfLines={8}
-            style={
-              isWordPrompt
-                ? promptLength > 14
-                  ? styles.wordLong
-                  : styles.word
-                : promptLength > 40
-                  ? styles.meaningLong
-                  : styles.meaning
-            }
-            maxFontSizeMultiplier={1.4}
-          >
-            {question.prompt}
-          </Text>
+          {isWordPrompt ? (
+            <Text
+              font="word"
+              align="center"
+              accessibilityRole="header"
+              numberOfLines={8}
+              style={promptLength > 14 ? styles.wordLong : styles.word}
+              maxFontSizeMultiplier={1.4}
+            >
+              {question.prompt}
+            </Text>
+          ) : (
+            <PhraseText
+              align="center"
+              accessibilityRole="header"
+              numberOfLines={8}
+              style={promptLength > 40 ? styles.meaningLong : styles.meaning}
+              maxFontSizeMultiplier={1.4}
+            >
+              {question.prompt}
+            </PhraseText>
+          )}
         </View>
         <View style={styles.timer} aria-hidden accessibilityElementsHidden>
           <Animated.View style={[styles.timerFill, timerStyle]}>

@@ -9,6 +9,11 @@
 			"hudeato-source": "./src/index.ts",
 			"import": "./src/index.ts",
 			"require": "./dist/index.js"
+		},
+		"./phrases": {
+			"hudeato-source": "./src/phrases.ts",
+			"import": "./src/phrases.ts",
+			"require": "./dist/phrases.js"
 		}
 	},
 	"scripts": {

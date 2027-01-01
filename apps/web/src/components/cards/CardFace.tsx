@@ -4,6 +4,7 @@ import { LuPencil, LuVolume2 } from 'react-icons/lu'
 import { Button } from '~/components/ui/Button'
 import { IconButton } from '~/components/ui/IconButton'
 import { Kbd } from '~/components/ui/Kbd'
+import { Phrases } from '~/components/ui/Phrases'
 import { FitWord } from '~/components/word/FitWord'
 import { cn } from '~/lib/cn'
 import { isWordSide, sideTexts, type CardSide } from './card-text'
@@ -74,11 +75,13 @@ export function CardFace({
                             isWord ? 'font-word' : 'text-phrase',
                         )}
                     >
-                        {isWord ? <FitWord text={text} /> : text}
+                        {isWord ? <FitWord text={text} /> : <Phrases text={text} />}
                     </p>
                 ))}
                 {note && (
-                    <p className="mt-4 max-w-full break-words text-sm leading-relaxed text-ink-muted">{note}</p>
+                    <p className="mt-4 max-w-full break-words text-sm leading-relaxed text-ink-muted">
+                        <Phrases text={note} />
+                    </p>
                 )}
             </div>
             <div className="flex min-h-11 items-center justify-between gap-2">

@@ -10,6 +10,7 @@ const workspaceRoot = path.resolve(__dirname, '../..')
 const SOURCE_PACKAGES = {
   '@hudeato/schema': path.join(workspaceRoot, 'packages/schema/src/index.ts'),
   '@hudeato/shared': path.join(workspaceRoot, 'packages/shared/src/index.ts'),
+  '@hudeato/shared/phrases': path.join(workspaceRoot, 'packages/shared/src/phrases.ts'),
 }
 
 // web と React の版が異なるため、依存先がどこから読んでも mobile の実体ひとつに固定する

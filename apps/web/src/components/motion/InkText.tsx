@@ -12,7 +12,7 @@ import {
 import { cn } from '~/lib/cn'
 import { createInkController, type InkController, type InkTarget } from '~/lib/ink/controller'
 import { commonPrefixLength, graphemes } from '~/lib/ink/graphemes'
-import { createInkRanges } from '~/lib/ink/highlight'
+import { createInkRanges, locate } from '~/lib/ink/highlight'
 import { DURATION, prefersReducedMotion } from '~/lib/motion'
 import { BrushStroke } from './BrushStroke'
 
@@ -101,6 +101,11 @@ export interface InkTextProps {
   onSettled?: () => void
   /** InkSequence の中で欄を見分ける名前。部品が作り直されても、書いた所から続ける */
   inkKey?: string
+  /**
+   * 本文の組み方。字の並びは text のまま返す。
+   * everInked は一度でも書いて見せた欄かどうか（書き終わりに行を組み直さないために使う）
+   */
+  render?: (text: string, everInked: boolean) => ReactNode
 }
 
 /**
@@ -137,7 +142,8 @@ function InkBlock({
   as: Element = 'p',
   className,
   inkKey,
-}: Pick<InkTextProps, 'text' | 'reserveLines' | 'as' | 'className' | 'inkKey'> & {
+  render,
+}: Pick<InkTextProps, 'text' | 'reserveLines' | 'as' | 'className' | 'inkKey' | 'render'> & {
   controller: InkController
 }) {
   const elementRef = useRef<HTMLElement | null>(null)
@@ -153,6 +159,8 @@ function InkBlock({
   // 一度取った行数は減らさない（書き終わりに下の内容が跳ねないように）
   const reservedRef = useRef(0)
   if (isInking) reservedRef.current = Math.max(reservedRef.current, reserveLines)
+  const everInkedRef = useRef(false)
+  if (isInking) everInkedRef.current = true
   const [ranges] = useState(createInkRanges)
   const dryTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -172,7 +180,7 @@ function InkBlock({
 
   drawRef.current = () => {
     const element = elementRef.current
-    const node = textRef.current?.firstChild
+    const node = textRef.current
     if (!element) return
     clearTimeout(dryTimerRef.current)
     const shown = Math.min(target.shown, characters.length)
@@ -196,9 +204,11 @@ function InkBlock({
     let line = -1
     if (node && shown > 0) {
       const last = document.createRange()
-      last.setStart(node, offsets[shown - 1])
-      last.setEnd(node, offsets[shown])
-      const rect = last.getBoundingClientRect()
+      last.setStart(...locate(node, offsets[shown - 1]!))
+      last.setEnd(...locate(node, offsets[shown]!))
+      // 前の文字ノードの末尾も含むことがあるので、最後の矩形を使う
+      const rects = last.getClientRects()
+      const rect = rects[rects.length - 1] ?? last.getBoundingClientRect()
       const lineHeight = parseFloat(getComputedStyle(element).lineHeight)
       line = Math.floor((rect.top + rect.height / 2 - element.getBoundingClientRect().top) / lineHeight)
     }
@@ -244,7 +254,7 @@ function InkBlock({
     >
       {/* 読み上げは書き終えてから全文を1回。書いている途中は読ませない */}
       <span ref={textRef} data-ink="" aria-hidden={isInking || undefined}>
-        {text}
+        {render ? render(text, everInkedRef.current) : text}
       </span>
       {isInking &&
         Array.from({ length: reserveLines }, (_, line) => (

@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native'
+import { useState } from 'react'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated'
 import { colors, radius, space } from '~/theme'
 import { Icon } from '~/ui/Icon'
@@ -36,9 +37,15 @@ export function ChoiceButton({
   }))
   // 正解の下地と印は、線を引くのと一緒に現れる
   const inkStyle = useAnimatedStyle(() => ({ opacity: ink.value }))
+  // 意味の選択肢は、使える幅に合わせて句読点の切れ目で折る
+  const [width, setWidth] = useState(0)
+  const { fontScale } = useWindowDimensions()
+  const textWidth = width - space(9) * 2
+  const meaningWidth =
+    textWidth > 0 ? textWidth / (styles.meaning.fontSize * Math.min(fontScale, MAX_TEXT_SCALE)) : true
 
   return (
-    <Animated.View style={shakeStyle}>
+    <Animated.View style={shakeStyle} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <PressableScale
         accessibilityLabel={`${index + 1}、${text}${
           state === 'correct' ? '、正解' : state === 'wrong' ? '、不正解' : ''
@@ -56,7 +63,8 @@ export function ChoiceButton({
             align="center"
             tone={state === 'wrong' ? 'danger' : 'ink'}
             style={isWord ? styles.word : styles.meaning}
-            maxFontSizeMultiplier={1.6}
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
+            phrases={isWord ? false : meaningWidth}
           >
             {text}
           </Text>
@@ -80,6 +88,8 @@ export function ChoiceButton({
     </Animated.View>
   )
 }
+
+const MAX_TEXT_SCALE = 1.6
 
 const styles = StyleSheet.create({
   choice: {

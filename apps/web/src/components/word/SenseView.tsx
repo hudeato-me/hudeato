@@ -2,6 +2,7 @@ import { WORD_FIELDS, type PartialGeneratedMeaning, type WordFieldKey } from '@h
 import { useRef, useState } from 'react'
 import { LuPlus } from 'react-icons/lu'
 import { InkText } from '~/components/motion/InkText'
+import { inkPhrases } from '~/components/ui/Phrases'
 import { useIsDesktop } from '~/hooks/use-media-query'
 import { EditableText } from './EditableText'
 import { Reveal } from './Reveal'
@@ -139,6 +140,7 @@ export function SenseView({
                 as="div"
                 reserveLines={lines}
                 announce={false}
+                render={inkPhrases}
               />
             )}
           </EditableText>
@@ -166,6 +168,7 @@ export function SenseView({
             as="div"
             reserveLines={isToBeWritten('meaning') ? MEANING_LINES[size] : 1}
             announce={false}
+            render={inkPhrases}
           />
         )}
       </EditableText>

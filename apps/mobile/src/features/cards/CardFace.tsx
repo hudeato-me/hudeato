@@ -5,6 +5,7 @@ import { apiBaseUrl } from '~/lib/api-base-url'
 import { sessionCookie } from '~/lib/auth-client'
 import { space } from '~/theme'
 import { Icon } from '~/ui/Icon'
+import { PhraseText } from '~/ui/PhraseText'
 import { Text } from '~/ui/Text'
 
 // 裏に出す意味の数。残りは「くわしく」で読む
@@ -35,23 +36,26 @@ export function CardFront({
   return (
     <View style={styles.face}>
       <View style={styles.center}>
-        <Text
-          font={isWord ? 'word' : 'ui'}
-          align="center"
-          numberOfLines={8}
-          style={
-            isWord
-              ? length > 14
-                ? styles.wordLong
-                : styles.word
-              : length > 40
-                ? styles.meaningLong
-                : styles.meaning
-          }
-          maxFontSizeMultiplier={1.4}
-        >
-          {text}
-        </Text>
+        {isWord ? (
+          <Text
+            font="word"
+            align="center"
+            numberOfLines={8}
+            style={length > 14 ? styles.wordLong : styles.word}
+            maxFontSizeMultiplier={1.4}
+          >
+            {text}
+          </Text>
+        ) : (
+          <PhraseText
+            align="center"
+            numberOfLines={8}
+            style={length > 40 ? styles.meaningLong : styles.meaning}
+            maxFontSizeMultiplier={1.4}
+          >
+            {text}
+          </PhraseText>
+        )}
       </View>
       {showHint && (
         <Text variant="caption" tone="muted" align="center">
@@ -116,15 +120,15 @@ export function CardBack({ card, direction }: { card: Card; direction: QuizDirec
                     {meaning.partOfSpeech}
                   </Text>
                 )}
-                <Text
+                <PhraseText
                   tone="paper"
                   align="center"
                   numberOfLines={isDense ? 6 : 3}
                   style={isWordBack || isDense ? styles.backMeaningSmall : styles.backMeaning}
                   maxFontSizeMultiplier={1.4}
                 >
-                  {meaning.meaning}
-                </Text>
+                  {meaning.meaning ?? ''}
+                </PhraseText>
               </View>
             ))}
             {card.meanings.length > meanings.length && (
@@ -134,7 +138,7 @@ export function CardBack({ card, direction }: { card: Card; direction: QuizDirec
             )}
           </View>
           {example ? (
-            <Text variant="label" align="center" numberOfLines={2} style={[styles.dim, styles.example]}>
+            <Text variant="label" align="center" numberOfLines={2} phrases style={[styles.dim, styles.example]}>
               {example}
             </Text>
           ) : null}

@@ -5,6 +5,7 @@ import { InkText } from '~/components/motion/InkText'
 import { Button } from '~/components/ui/Button'
 import { IconButton } from '~/components/ui/IconButton'
 import { InkWaiting } from '~/components/ui/InkWaiting'
+import { inkPhrases, Phrases } from '~/components/ui/Phrases'
 import { Skeleton } from '~/components/ui/Skeleton'
 import { getImageUrl } from '~/hooks/use-image-upload'
 import { cn } from '~/lib/cn'
@@ -147,9 +148,16 @@ function Meanings({ entry, actions }: { entry: BrowseEntry; actions: PageActions
       {entry.meanings.map((meaning) => (
         <li key={meaning.slot}>
           {meaning.partOfSpeech && <p className="mb-0.5 text-xs text-ink-muted">{meaning.partOfSpeech}</p>}
-          <InkText text={meaning.meaning} streaming={entry.state === 'writing'} className="block text-[17px] leading-relaxed" />
+          <InkText
+            text={meaning.meaning}
+            streaming={entry.state === 'writing'}
+            render={inkPhrases}
+            className="block text-[17px] leading-relaxed"
+          />
           {meaning.example && (
-            <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{meaning.example}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+              <Phrases text={meaning.example} />
+            </p>
           )}
         </li>
       ))}

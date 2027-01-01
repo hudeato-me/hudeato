@@ -6,6 +6,7 @@ import { BrushStroke } from '~/components/motion/BrushStroke'
 import { Button } from '~/components/ui/Button'
 import { IconButton } from '~/components/ui/IconButton'
 import { Kbd } from '~/components/ui/Kbd'
+import { Phrases } from '~/components/ui/Phrases'
 import { HapticButton } from '~/components/ui/haptic'
 import { useSlideSelect } from '~/hooks/use-slide-select'
 import { cn } from '~/lib/cn'
@@ -199,7 +200,7 @@ function Choice({
                     {/* 一筆は文字の長さに合わせる */}
                     <span className="relative inline-block max-w-full align-middle">
                         <span className={cn(isLong ? 'line-clamp-3 [@media(max-height:700px)]:line-clamp-2' : 'line-clamp-2')}>
-                            {text}
+                            {isWord ? text : <Phrases text={text} />}
                         </span>
                         {isInked && (
                             <BrushStroke

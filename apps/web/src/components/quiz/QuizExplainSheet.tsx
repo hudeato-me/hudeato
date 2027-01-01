@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { LuPencil } from 'react-icons/lu'
 import { Button } from '~/components/ui/Button'
 import { ErrorState } from '~/components/ui/ErrorState'
+import { Phrases } from '~/components/ui/Phrases'
 import { Sheet } from '~/components/ui/Sheet'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
 import { FitWord } from '~/components/word/FitWord'
@@ -105,7 +106,7 @@ function MeaningBlock({ meaning, number }: { meaning: QuizExplainMeaning; number
         <div className="space-y-3 border-t border-line pt-4">
             <p className="break-words text-[15px] leading-relaxed text-ink">
                 {number && <span className="mr-2 text-[13px] text-ink-muted">{number}</span>}
-                {meaning.meaning}
+                <Phrases text={meaning.meaning} />
             </p>
             {fields.length > 0 && (
                 <dl className="space-y-2 text-[13px] leading-relaxed">
@@ -113,7 +114,7 @@ function MeaningBlock({ meaning, number }: { meaning: QuizExplainMeaning; number
                         <div key={field.label} className="flex gap-3">
                             <dt className="w-24 shrink-0 text-ink-muted">{field.label}</dt>
                             <dd className="min-w-0 break-words text-ink-soft">
-                                {field.key === 'source' ? <SourceView value={field.value ?? ''} /> : field.value}
+                                {field.key === 'source' ? <SourceView value={field.value ?? ''} /> : <Phrases text={field.value ?? ''} />}
                             </dd>
                         </div>
                     ))}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform, StyleSheet, Text as Span, type StyleProp, type TextStyle } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { colors } from '~/theme'
+import { phraseStyle, phrasing, spokenLabel } from '~/ui/phrasing'
 import { Text, type TextProps } from '~/ui/Text'
 
 // 1秒に進む字数。溜まった分が多いほど速く進むが、跳ねないように滑らかに変える
@@ -14,7 +15,9 @@ const CATCH_UP_MS = 400
 
 const INK = { ink: colors.ink, soft: colors.inkSoft, muted: colors.inkMuted } as const
 
-type InkTextProps = Omit<TextProps, 'children' | 'tone' | 'style'> & {
+type InkTextProps = Omit<TextProps, 'children' | 'tone' | 'style' | 'phrases'> & {
+  /** 日本語を語の途中で折らない。数は Text の phrases と同じ */
+  phrases?: boolean | number
   text: string
   /** 生成の途中。false で表示した文字は、最初から書き上がっている */
   writing: boolean
@@ -47,6 +50,7 @@ export function InkText({
   onSettled,
   tone = 'ink',
   style,
+  phrases = false,
   ...props
 }: InkTextProps) {
   const reduceMotion = useReducedMotion()
@@ -112,6 +116,12 @@ export function InkText({
   const dry = Math.min(count, Math.max(dried, isSettled ? count : count - 2))
   if (dry > dried) setDried(dry)
 
+  // 書いて見せる文は、途中で行を組み直さないように、句読点での改行を入れない
+  const slice =
+    phrases === false
+      ? (start = 0, end?: number) => characters.slice(start, end).join('')
+      : phrasing(text, typeof phrases === 'number' && !isAnimated ? phrases : undefined)
+
   const isFinished = isSettled && !writing
   useEffect(() => {
     if (isFinished) onSettled?.()
@@ -122,22 +132,18 @@ export function InkText({
     <Text
       {...props}
       tone={tone}
-      style={[!props.numberOfLines && paragraphWrap, style]}
-      accessibilityLabel={isSettled ? undefined : text}
+      style={[!props.numberOfLines && paragraphWrap, phrases !== false && phraseStyle, style]}
+      accessibilityLabel={isSettled ? (phrases === false ? undefined : spokenLabel(text)) : text}
     >
       {isSettled ? (
-        text
+        slice()
       ) : (
         <>
-          {characters.slice(0, dry).join('')}
+          {slice(0, dry)}
           {/* 中の区切りは色だけを変える（組み方は外の Text のまま） */}
-          <Span style={{ color: withAlpha(color, 0.7) }}>
-            {characters.slice(dry, count - 1).join('')}
-          </Span>
-          <Span style={{ color: withAlpha(color, 0.35) }}>
-            {characters.slice(Math.max(dry, count - 1), count).join('')}
-          </Span>
-          <Span style={styles.unwritten}>{characters.slice(count).join('')}</Span>
+          <Span style={{ color: withAlpha(color, 0.7) }}>{slice(dry, Math.max(dry, count - 1))}</Span>
+          <Span style={{ color: withAlpha(color, 0.35) }}>{slice(Math.max(dry, count - 1), count)}</Span>
+          <Span style={styles.unwritten}>{slice(count)}</Span>
         </>
       )}
     </Text>

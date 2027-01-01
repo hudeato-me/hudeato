@@ -10,6 +10,7 @@ import Animated, {
 import { haptics } from '~/lib/haptics'
 import { DURATION, fade, SPRING_PAPER } from '~/lib/motion'
 import { colors, radius, shadow, space } from '~/theme'
+import { PhraseText } from '~/ui/PhraseText'
 import { Text } from '~/ui/Text'
 
 const PERSPECTIVE = 900
@@ -66,9 +67,9 @@ export function FlipCard({ example }: { example: PresetExample }) {
     >
       {/* 裏の中身で高さを決めるので、裏返しても下が動かない */}
       <Animated.View style={[styles.face, backStyle]}>
-        <Text>{example.meaning}</Text>
+        <PhraseText>{example.meaning}</PhraseText>
         {example.example && (
-          <Text variant="caption" tone="muted">
+          <Text variant="caption" tone="muted" phrases>
             {example.example}
           </Text>
         )}

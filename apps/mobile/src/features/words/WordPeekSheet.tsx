@@ -12,6 +12,7 @@ import { Button } from '~/ui/Button'
 import { EmptyState } from '~/ui/EmptyState'
 import { ErrorState } from '~/ui/ErrorState'
 import { Icon } from '~/ui/Icon'
+import { PhraseText } from '~/ui/PhraseText'
 import { Sheet } from '~/ui/Sheet'
 import { Skeleton, SkeletonRegion } from '~/ui/Skeleton'
 import { Text } from '~/ui/Text'
@@ -141,7 +142,7 @@ function Meaning({ meaning, number }: { meaning: WordMeaningDetail; number: numb
         </Text>
       )}
       {meaningText(meaning.meaning) ? (
-        <Text style={styles.meaningText}>{meaning.meaning}</Text>
+        <PhraseText style={styles.meaningText}>{meaning.meaning ?? ''}</PhraseText>
       ) : (
         <Text variant="label" tone="muted">
           意味はまだありません

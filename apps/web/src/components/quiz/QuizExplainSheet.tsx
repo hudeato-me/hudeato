@@ -28,7 +28,7 @@ export function QuizExplainSheet({
 
     return (
         <>
-                <Sheet
+            <Sheet
                 open={wordId !== null}
                 onClose={onClose}
                 title="解説"

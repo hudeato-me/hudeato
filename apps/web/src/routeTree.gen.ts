@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ContentRouteImport } from './routes/_content'
 import { Route as IndexRouteImport } from './routes/index'
@@ -16,12 +17,18 @@ import { Route as DevMotionRouteImport } from './routes/dev.motion'
 import { Route as ContentStudyRouteImport } from './routes/_content/study'
 import { Route as ContentSettingsRouteImport } from './routes/_content/settings'
 import { Route as ContentQuizRouteImport } from './routes/_content/quiz'
+import { Route as ContentOnboardingRouteImport } from './routes/_content/onboarding'
 import { Route as ContentListRouteImport } from './routes/_content/list'
 import { Route as ContentDashboardRouteImport } from './routes/_content/dashboard'
 import { Route as ContentCardsRouteImport } from './routes/_content/cards'
 import { Route as ContentCaptureRouteImport } from './routes/_content/capture'
 import { Route as ContentBrowseRouteImport } from './routes/_content/browse'
 
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -56,6 +63,11 @@ const ContentQuizRoute = ContentQuizRouteImport.update({
   path: '/quiz',
   getParentRoute: () => ContentRoute,
 } as any)
+const ContentOnboardingRoute = ContentOnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => ContentRoute,
+} as any)
 const ContentListRoute = ContentListRouteImport.update({
   id: '/list',
   path: '/list',
@@ -85,11 +97,13 @@ const ContentBrowseRoute = ContentBrowseRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/browse': typeof ContentBrowseRoute
   '/capture': typeof ContentCaptureRoute
   '/cards': typeof ContentCardsRoute
   '/dashboard': typeof ContentDashboardRoute
   '/list': typeof ContentListRoute
+  '/onboarding': typeof ContentOnboardingRoute
   '/quiz': typeof ContentQuizRoute
   '/settings': typeof ContentSettingsRoute
   '/study': typeof ContentStudyRoute
@@ -98,11 +112,13 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/browse': typeof ContentBrowseRoute
   '/capture': typeof ContentCaptureRoute
   '/cards': typeof ContentCardsRoute
   '/dashboard': typeof ContentDashboardRoute
   '/list': typeof ContentListRoute
+  '/onboarding': typeof ContentOnboardingRoute
   '/quiz': typeof ContentQuizRoute
   '/settings': typeof ContentSettingsRoute
   '/study': typeof ContentStudyRoute
@@ -113,11 +129,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_content': typeof ContentRouteWithChildren
   '/login': typeof LoginRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/_content/browse': typeof ContentBrowseRoute
   '/_content/capture': typeof ContentCaptureRoute
   '/_content/cards': typeof ContentCardsRoute
   '/_content/dashboard': typeof ContentDashboardRoute
   '/_content/list': typeof ContentListRoute
+  '/_content/onboarding': typeof ContentOnboardingRoute
   '/_content/quiz': typeof ContentQuizRoute
   '/_content/settings': typeof ContentSettingsRoute
   '/_content/study': typeof ContentStudyRoute
@@ -128,11 +146,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/reset-password'
     | '/browse'
     | '/capture'
     | '/cards'
     | '/dashboard'
     | '/list'
+    | '/onboarding'
     | '/quiz'
     | '/settings'
     | '/study'
@@ -141,11 +161,13 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
+    | '/reset-password'
     | '/browse'
     | '/capture'
     | '/cards'
     | '/dashboard'
     | '/list'
+    | '/onboarding'
     | '/quiz'
     | '/settings'
     | '/study'
@@ -155,11 +177,13 @@ export interface FileRouteTypes {
     | '/'
     | '/_content'
     | '/login'
+    | '/reset-password'
     | '/_content/browse'
     | '/_content/capture'
     | '/_content/cards'
     | '/_content/dashboard'
     | '/_content/list'
+    | '/_content/onboarding'
     | '/_content/quiz'
     | '/_content/settings'
     | '/_content/study'
@@ -170,11 +194,19 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ContentRoute: typeof ContentRouteWithChildren
   LoginRoute: typeof LoginRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   DevMotionRoute: typeof DevMotionRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -224,6 +256,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContentQuizRouteImport
       parentRoute: typeof ContentRoute
     }
+    '/_content/onboarding': {
+      id: '/_content/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof ContentOnboardingRouteImport
+      parentRoute: typeof ContentRoute
+    }
     '/_content/list': {
       id: '/_content/list'
       path: '/list'
@@ -268,6 +307,7 @@ interface ContentRouteChildren {
   ContentCardsRoute: typeof ContentCardsRoute
   ContentDashboardRoute: typeof ContentDashboardRoute
   ContentListRoute: typeof ContentListRoute
+  ContentOnboardingRoute: typeof ContentOnboardingRoute
   ContentQuizRoute: typeof ContentQuizRoute
   ContentSettingsRoute: typeof ContentSettingsRoute
   ContentStudyRoute: typeof ContentStudyRoute
@@ -279,6 +319,7 @@ const ContentRouteChildren: ContentRouteChildren = {
   ContentCardsRoute: ContentCardsRoute,
   ContentDashboardRoute: ContentDashboardRoute,
   ContentListRoute: ContentListRoute,
+  ContentOnboardingRoute: ContentOnboardingRoute,
   ContentQuizRoute: ContentQuizRoute,
   ContentSettingsRoute: ContentSettingsRoute,
   ContentStudyRoute: ContentStudyRoute,
@@ -291,6 +332,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ContentRoute: ContentRouteWithChildren,
   LoginRoute: LoginRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   DevMotionRoute: DevMotionRoute,
 }
 export const routeTree = rootRouteImport

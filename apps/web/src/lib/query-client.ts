@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { defaultShouldDehydrateQuery, QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { persistQueryClient, type PersistedClient } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
@@ -45,6 +45,11 @@ export function persistUserCache(queryClient: QueryClient) {
     maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
     // 保存済みデータの形を変えたら上げる（v3: 一覧を続き読みの形に変えた）
     buster: 'v3',
+    dehydrateOptions: {
+      // ログイン中の端末の一覧には認証の鍵が含まれるので、端末に保存しない
+      shouldDehydrateQuery: (query) =>
+        query.queryKey[0] !== 'account' && defaultShouldDehydrateQuery(query),
+    },
   });
   restorePromise.catch(console.error).finally(() => markRestored());
 }

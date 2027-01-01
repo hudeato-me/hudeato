@@ -2,7 +2,7 @@ import { defaultShouldDehydrateQuery, QueryClient } from '@tanstack/react-query'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { persistQueryClient, type PersistedClient } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
-import { wordKeys } from '~/lib/words/keys';
+import { wordKeys, wordSetKeys } from '~/lib/words/keys';
 
 const PERSIST_KEY = 'REACT_QUERY_OFFLINE_CACHE';
 // 端末に残したデータが誰のものか
@@ -52,6 +52,15 @@ const asyncPersister = createAsyncStoragePersister({
   },
 });
 
+// 言葉まわりは、拡張やアプリで集めると、このタブの知らないうちに増える
+const CHANGED_ELSEWHERE = new Set<unknown>([wordKeys.all[0], wordSetKeys.all[0], 'dashboard']);
+// 別のタブから戻ったときに取り直すまでの間合い
+const REVALIDATE_ON_RETURN_MS = 10_000;
+
+/** 一覧・まとめの refetchOnWindowFocus。拡張で集めて戻ると、そのまま並んでいる */
+export const refetchOnReturn = (query: { state: { dataUpdatedAt: number } }) =>
+  Date.now() - query.state.dataUpdatedAt > REVALIDATE_ON_RETURN_MS ? ('always' as const) : false;
+
 let markRestored: () => void;
 // 端末からの復元が終わったら解決する。復元より先に消すと、消したはずのデータが戻ってくる
 const restored = new Promise<void>((resolve) => {
@@ -84,9 +93,12 @@ export function persistUserCache(queryClient: QueryClient) {
   });
   restorePromise
     .then(() => {
-      // 言葉の詳細は、控えを見せつつ取り直す。別の端末や保存の直後の内容を古いまま見せ続けない
+      // 言葉まわりは、控えを見せつつ取り直す。別の端末や拡張、保存の直後の内容を古いまま見せ続けない
       void queryClient.invalidateQueries(
-        { queryKey: wordKeys.details, predicate: (query) => query.state.dataUpdatedAt < startedAt },
+        {
+          predicate: (query) =>
+            CHANGED_ELSEWHERE.has(query.queryKey[0]) && query.state.dataUpdatedAt < startedAt,
+        },
         { cancelRefetch: false },
       );
     })

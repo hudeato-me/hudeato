@@ -27,6 +27,7 @@ import { scheduleDeletion } from '~/lib/words/deletions'
 import { useHiddenWords } from '~/lib/words/hidden'
 import { wordKeys, wordSetKeys } from '~/lib/words/keys'
 import { flattenList, type WordListData } from '~/lib/words/list-cache'
+import { refetchOnReturn } from '~/lib/query-client'
 import { isTempWordId } from '~/lib/words/word-keys'
 import type {
 	CreateWordReq,
@@ -61,6 +62,7 @@ export function useWords(wordSetId: string, { filter = 'all', q = '', enabled = 
 		getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
 		enabled: enabled && !!wordSetId,
 		staleTime: CACHE_STALE_TIME,
+		refetchOnWindowFocus: refetchOnReturn,
 		// 絞り込みを変える間は前の結果を見せる。別のセットの言葉は見せない
 		placeholderData: (previous, previousQuery) =>
 			previousQuery?.queryKey[2] === wordSetId ? previous : undefined,
@@ -106,6 +108,7 @@ export const useWordTexts = (wordSetId: string, enabled = true) => {
 		),
 		enabled: enabled && !!wordSetId,
 		staleTime: CACHE_STALE_TIME,
+		refetchOnWindowFocus: refetchOnReturn,
 	})
 }
 
@@ -199,6 +202,7 @@ export const useDashboard = (wordSetId: string, enabled = true) =>
 		},
 		enabled: enabled && !!wordSetId,
 		staleTime: 1000 * 60, // 1 min
+		refetchOnWindowFocus: refetchOnReturn,
 		gcTime: 1000 * 60 * 30, // 30 mins
 	})
 

@@ -37,6 +37,10 @@ jobs:
       - name: Lint
         run: pnpm -r lint
 
+      # web の型検査は build に含まれる
+      - name: Build (web)
+        run: pnpm --filter web build
+
       # api はカバレッジを取るため次のステップで走らせる
       - name: Test (packages)
         run: pnpm -r --if-present --filter '!api' test

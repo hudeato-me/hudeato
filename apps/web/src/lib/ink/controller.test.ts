@@ -22,10 +22,13 @@ const fakeClock = () => {
   return { clock, advance }
 }
 
-const target = (text: string): InkTarget => ({
+const target = (text: string, id?: string): InkTarget => ({
   node: () => null,
+  id,
+  characters: graphemes(text),
   length: graphemes(text).length,
   shown: 0,
+  dark: 0,
   text,
   draw: () => {},
 })
@@ -73,6 +76,32 @@ describe('InkController', () => {
     const field = target('届いた意味')
     ink.add(field)
     expect(field.shown).toBe(field.length)
+  })
+
+  it('作り直された欄は、書いた所から続ける', () => {
+    const { clock, advance } = fakeClock()
+    const ink = createInkController({ streaming: true, clock })
+    const first = target('静かな朝の光', 'meaning')
+    const remove = ink.add(first)
+    advance(150)
+    const written = first.shown
+    expect(written).toBeGreaterThan(0)
+    remove()
+    const again = target('静かな朝の光', 'meaning')
+    ink.add(again)
+    expect(again.shown).toBe(written)
+  })
+
+  it('作り直された欄の文章が違えば、違う所から書く', () => {
+    const { clock, advance } = fakeClock()
+    const ink = createInkController({ streaming: true, clock })
+    const first = target('静かな朝', 'meaning')
+    const remove = ink.add(first)
+    advance(500)
+    remove()
+    const again = target('静かな夜', 'meaning')
+    ink.add(again)
+    expect(again.shown).toBe(3)
   })
 
   it('字の分け方は、結合した字を割らない', () => {

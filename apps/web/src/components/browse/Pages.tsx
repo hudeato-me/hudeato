@@ -8,6 +8,7 @@ import { InkWaiting } from '~/components/ui/InkWaiting'
 import { Skeleton } from '~/components/ui/Skeleton'
 import { getImageUrl } from '~/hooks/use-image-upload'
 import { cn } from '~/lib/cn'
+import { FitWord } from '~/components/word/FitWord'
 
 export interface BrowseEntry {
   id: string
@@ -47,7 +48,7 @@ function BigWord({ text, className }: { text: string; className?: string }) {
         className,
       )}
     >
-      {text}
+      {vertical ? text : <FitWord text={text} />}
     </span>
   )
 }
@@ -181,7 +182,9 @@ export function RightPage({ entry, actions }: { entry: BrowseEntry; actions: Pag
   return (
     <div className="flex h-full flex-col gap-3 px-10 pb-5 pt-8">
       <header>
-        <h2 className="font-word text-[2rem] leading-snug break-words">{entry.text}</h2>
+        <h2 className="@container font-word text-[2rem] leading-snug break-words">
+          <FitWord text={entry.text} />
+        </h2>
         <Reading entry={entry} actions={actions} />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -200,9 +203,11 @@ export function SinglePage({ entry, actions }: { entry: BrowseEntry; actions: Pa
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pb-4 pt-4">
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {entry.imageKey ? (
-            <h2 className="font-word text-[1.75rem] leading-snug break-words">{entry.text}</h2>
+            <h2 className="@container font-word text-[1.75rem] leading-snug break-words">
+              <FitWord text={entry.text} />
+            </h2>
           ) : (
-            <div className="flex min-h-[46%] items-center justify-center py-6">
+            <div className="@container flex min-h-[46%] items-center justify-center py-6">
               <h2 className="min-w-0 max-w-full">
                 <BigWord text={entry.text} />
               </h2>

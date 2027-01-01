@@ -123,18 +123,44 @@ test("⌘K から探し、無い言葉はそのまま集め、削除は取り消
 	await palette.press("Enter");
 	await expect(palette).toBeHidden();
 
-	// 無い言葉は「集める」へ
+	const collectOption = (word: string) =>
+		page.getByRole("option", { name: `「${word}」を集める` });
+	const toast = (message: string) =>
+		page.locator("[data-toast]").filter({ hasText: message });
+
+	// 書き足してから集めたいときは、Shift+Enter で入力欄へ
 	await openPalette();
 	await palette.fill(text);
-	await page.getByRole("option", { name: `「${text}」を集める` }).click();
+	await expect(collectOption(text)).toBeVisible();
+	await palette.press("Shift+Enter");
 	await expect(wordInput(page)).toHaveValue(text);
-	await wordInput(page).press("Enter");
-	await expect(collected(page).getByText(text, { exact: true })).toBeVisible();
 	await page
 		.locator("[data-capture]")
 		.getByRole("button", { name: "閉じる", exact: true })
 		.click();
 	await expect(wordInput(page)).toBeHidden();
+
+	// 無い言葉は、1回で集め終わる。知らせから取り消せる
+	const undone = `淡雪${testInfo.project.name}${Date.now()}`;
+	await openPalette();
+	await palette.fill(undone);
+	await expect(collectOption(undone)).toBeVisible();
+	await palette.press("Enter");
+	await expect(palette).toBeHidden();
+	await expect(wordInput(page)).toBeHidden();
+	await toast(`「${undone}」を集めました`).getByRole("button", { name: "取り消す" }).click();
+	await expect(page.getByText(undone, { exact: true }).filter({ visible: true })).toHaveCount(0);
+	await openPalette();
+	await palette.fill(undone);
+	await expect(collectOption(undone)).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(palette).toBeHidden();
+
+	// 行を選んでも集められる
+	await openPalette();
+	await palette.fill(text);
+	await collectOption(text).click();
+	await expect(toast(`「${text}」を集めました`)).toBeVisible();
 
 	// 集めた言葉は検索から開ける
 	await openPalette();
@@ -145,7 +171,7 @@ test("⌘K から探し、無い言葉はそのまま集め、削除は取り消
 	await panel(page).getByRole("button", { name: "削除" }).click();
 	// 2ペインは次の言葉へ移り、シートは閉じる
 	await expect(panel(page).getByRole("heading", { name: new RegExp(text) })).toHaveCount(0);
-	await page.getByRole("button", { name: "取り消す" }).click();
+	await toast("削除しました").getByRole("button", { name: "取り消す" }).click();
 	await expect(
 		page.getByText(text, { exact: true }).filter({ visible: true }).first(),
 	).toBeVisible();

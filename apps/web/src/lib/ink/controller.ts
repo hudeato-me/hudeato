@@ -1,3 +1,4 @@
+import { commonPrefixLength } from './graphemes'
 import { createPacer } from './pacer'
 
 // 1本のペンが、登録された欄を画面の並び順に書いていく。
@@ -10,6 +11,12 @@ export interface InkTarget {
   length: number
   /** 書き終えた字数 */
   shown: number
+  /** 先頭から何字を、濃い墨で見せ終えたか。ここより前は二度と薄くしない */
+  dark: number
+  /** 欄の名前。部品が作り直されても、書いた所まで覚えておく */
+  id?: string
+  /** いま書いている文章（作り直された欄が、同じ文章かを見分ける） */
+  characters: readonly string[]
   /** 読み上げに使う全文 */
   text: string
   /** shown を画面に反映する */
@@ -48,6 +55,8 @@ export function createInkController({
   clock = browserClock,
 }: InkControllerOptions = {}) {
   const targets: InkTarget[] = []
+  // 画面から外れた欄が、どこまで書いていたか
+  const memory = new Map<string, { characters: readonly string[]; shown: number; dark: number }>()
   const listeners = new Set<() => void>()
   const pacer = createPacer()
   let isStreaming = streaming
@@ -125,18 +134,30 @@ export function createInkController({
   return {
     add(target: InkTarget) {
       // 書いていないときに現れた欄は、はじめから書き終えている
-      if (!isInking) target.shown = target.length
+      const before = target.id === undefined ? undefined : memory.get(target.id)
+      if (!isInking) {
+        target.shown = target.dark = target.length
+      } else if (before) {
+        const same = commonPrefixLength(before.characters, target.characters)
+        target.shown = Math.max(target.shown, Math.min(before.shown, same))
+        // 一度見せた字は、書き直さずに濃いまま出す
+        target.dark = Math.max(target.dark, Math.min(before.dark, same))
+      }
       targets.push(target)
       wake()
       return () => {
         const index = targets.indexOf(target)
         if (index >= 0) targets.splice(index, 1)
+        if (target.id !== undefined) {
+          const { characters, shown, dark } = target
+          memory.set(target.id, { characters, shown, dark })
+        }
         settleIfDone()
       }
     },
     /** 登録済みの欄の内容が変わった */
     update(target: InkTarget) {
-      if (!isInking) target.shown = target.length
+      if (!isInking) target.shown = target.dark = target.length
       wake()
     },
     setStreaming(value: boolean) {

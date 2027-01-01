@@ -16,6 +16,7 @@ import { LuCircleAlert, LuCircleCheck, LuX } from 'react-icons/lu'
 import { useOverlayHost } from '~/hooks/use-overlay-host'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
+import { useTopModal } from '~/lib/overlay-stack'
 import { DISMISS, DURATION, EASE_OUT, OFFSET, SPRING_UI, TRANSITION } from '~/lib/motion'
 
 export interface ToastOptions {
@@ -53,6 +54,7 @@ const MIN_REMAINING_MS = 1000
 const PEEK_OFFSET = 8
 const PEEK_SCALE = 0.05
 const EXPANDED_GAP = 8
+const TOAST_GAP = 8
 
 export function useToast(): ToastApi {
   const api = useContext(ToastContext)
@@ -122,6 +124,41 @@ const useDocumentHidden = () => {
   return isHidden
 }
 
+/**
+ * スマホでシートが開いている間は、中の項目に重ならないようシートの上へ出す。
+ * 上に入りきらないとき、集める面では画面の上端へ出し、ほかの面では元の場所のままにする
+ * （高いシートの上端には閉じるボタンがある）。戻り値は置き場所の bottom
+ */
+function useClearOfSheet(height: number) {
+  const modal = useTopModal()
+  const [sheet, setSheet] = useState<{ height: number; isCapture: boolean } | null>(null)
+  const isVisible = height > 0
+
+  useLayoutEffect(() => {
+    const panel = isVisible ? modal?.querySelector<HTMLElement>('[data-sheet-panel]') : null
+    if (!modal || !panel) return setSheet(null)
+    const update = () => {
+      // キーボードの分は、ダイアログの下の余白になっている
+      const keyboard = parseFloat(modal.style.paddingBottom) || 0
+      const isWide = window.matchMedia('(min-width: 1024px)').matches
+      setSheet(
+        isWide
+          ? null
+          : { height: panel.offsetHeight + keyboard, isCapture: !!panel.querySelector('[data-capture]') },
+      )
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(panel)
+    observer.observe(modal)
+    return () => observer.disconnect()
+  }, [modal, isVisible])
+
+  if (sheet === null) return undefined
+  if (window.innerHeight - sheet.height >= height + TOAST_GAP * 2) return `${sheet.height + TOAST_GAP}px`
+  return sheet.isCapture ? `calc(100dvh - env(safe-area-inset-top) - ${height + TOAST_GAP}px)` : undefined
+}
+
 function ToastViewport({
   toasts,
   announcement,
@@ -151,6 +188,9 @@ function ToastViewport({
     setHeights((current) => (current[id] === height ? current : { ...current, [id]: height }))
   }, [])
 
+  const newest = toasts[toasts.length - 1]
+  const bottom = useClearOfSheet(newest ? (heights[newest.id] ?? 0) : 0)
+
   if (!host) return null
 
   // 手前（新しい順）から積み上げる位置
@@ -162,7 +202,10 @@ function ToastViewport({
   })
 
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)_+_6rem)] z-[300] flex justify-center px-4 lg:bottom-6">
+    <div
+      style={{ bottom }}
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)_+_6rem)] z-[300] flex justify-center px-4 lg:bottom-6"
+    >
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
       </div>

@@ -299,17 +299,13 @@ const requestDelete = async (wordSetId: string, wordId: string) =>
 		),
 	)
 
-/**
- * すぐ画面から消して「取り消す」を出し、知らせが消えてからサーバーへ送る。
- * 保存前（仮の id）の言葉は消せないので false を返す
- */
-export const useDeleteWordWithUndo = (wordSetId: string) => {
+/** 言葉を隠して、削除をサーバーへ送る段取り。失敗したら知らせて、元に戻る */
+const useDeletionOf = (wordSetId: string) => {
 	const queryClient = useQueryClient()
 	const toast = useToast()
 	return useCallback(
-		(word: { id: string; text: string }) => {
-			if (isTempWordId(word.id)) return false
-			const deletion = scheduleDeletion(word.id, async () => {
+		(word: { id: string; text: string }) =>
+			scheduleDeletion(word.id, async () => {
 				try {
 					await requestDelete(wordSetId, word.id)
 					removeWordFromCache(queryClient, wordSetId, word.id)
@@ -320,7 +316,31 @@ export const useDeleteWordWithUndo = (wordSetId: string) => {
 						message: `「${word.text}」を削除できませんでした`,
 					})
 				}
-			})
+			}),
+		[queryClient, toast, wordSetId],
+	)
+}
+
+/** すぐに消す（集めたばかりの言葉の取り消し） */
+export const useRemoveWordNow = (wordSetId: string) => {
+	const deletionOf = useDeletionOf(wordSetId)
+	return useCallback(
+		(word: { id: string; text: string }) => void deletionOf(word).commit(),
+		[deletionOf],
+	)
+}
+
+/**
+ * すぐ画面から消して「取り消す」を出し、知らせが消えてからサーバーへ送る。
+ * 保存前（仮の id）の言葉は消せないので false を返す
+ */
+export const useDeleteWordWithUndo = (wordSetId: string) => {
+	const toast = useToast()
+	const deletionOf = useDeletionOf(wordSetId)
+	return useCallback(
+		(word: { id: string; text: string }) => {
+			if (isTempWordId(word.id)) return false
+			const deletion = deletionOf(word)
 			toast.show({
 				id: `delete:${word.id}`,
 				message: `「${word.text}」を削除しました`,
@@ -329,7 +349,7 @@ export const useDeleteWordWithUndo = (wordSetId: string) => {
 			})
 			return true
 		},
-		[queryClient, toast, wordSetId],
+		[deletionOf, toast],
 	)
 }
 

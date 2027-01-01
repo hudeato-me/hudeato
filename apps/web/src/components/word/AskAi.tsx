@@ -1,5 +1,5 @@
 import { COMPLETION_PROMPT_MAX_LENGTH } from '@hudeato/schema'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { LuMessageSquare } from 'react-icons/lu'
 import { Button } from '~/components/ui/Button'
 import { TextField } from '~/components/ui/TextField'
@@ -21,11 +21,17 @@ export function AskAi({
 }) {
   const [isOpen, setOpen] = useState(false)
   const [prompt, setPrompt] = useState('')
+  // 閉じたら、開いたボタンへ焦点を戻す
+  const returnRef = useRef(false)
+  const close = () => {
+    returnRef.current = true
+    setOpen(false)
+  }
 
   const send = (request: (prompt: string | null) => void) => {
     request(prompt.trim() || null)
     setPrompt('')
-    setOpen(false)
+    close()
   }
 
   const handleSubmit = (event: FormEvent) => {
@@ -35,7 +41,18 @@ export function AskAi({
 
   if (!isOpen) {
     return (
-      <Button variant="ghost" icon={<LuMessageSquare aria-hidden />} disabled={busy} onClick={() => setOpen(true)} className="-ml-3">
+      <Button
+        ref={(element: HTMLButtonElement | null) => {
+          if (!element || !returnRef.current) return
+          returnRef.current = false
+          element.focus({ preventScroll: true })
+        }}
+        variant="ghost"
+        icon={<LuMessageSquare aria-hidden />}
+        disabled={busy}
+        onClick={() => setOpen(true)}
+        className="-ml-3"
+      >
         AI に頼む
       </Button>
     )
@@ -48,7 +65,7 @@ export function AskAi({
         if (event.key !== 'Escape') return
         event.preventDefault()
         event.stopPropagation()
-        setOpen(false)
+        close()
       }}
       className="animate-ink-appear space-y-2"
     >
@@ -71,7 +88,7 @@ export function AskAi({
             この意味を書き直してもらう
           </Button>
         )}
-        <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
+        <Button variant="ghost" size="sm" onClick={close}>
           やめる
         </Button>
       </div>

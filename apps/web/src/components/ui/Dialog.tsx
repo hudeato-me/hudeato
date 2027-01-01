@@ -62,11 +62,11 @@ export function Dialog({
       >
         <div className="flex items-start gap-3 px-6 pt-5">
           <div className="min-w-0 flex-1 pt-1">
-            <h2 id={titleId} className="text-[17px] font-medium leading-snug">
+            <h2 id={titleId} className="text-phrase text-[17px] font-medium leading-snug">
               {title}
             </h2>
             {description && (
-              <p id={descriptionId} className="mt-2 text-sm leading-relaxed text-ink-muted">
+              <p id={descriptionId} className="text-phrase mt-2 text-sm leading-relaxed text-ink-muted">
                 {description}
               </p>
             )}

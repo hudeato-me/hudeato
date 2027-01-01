@@ -37,9 +37,9 @@ export function ErrorState({
         {icon ?? <LuTriangleAlert />}
       </span>
       <div role="alert">
-        <Heading className="text-[17px] font-medium text-ink">{title}</Heading>
+        <Heading className="text-phrase text-[17px] font-medium text-ink">{title}</Heading>
         {description && (
-          <p className="mt-2 max-w-sm text-pretty text-sm leading-relaxed text-ink-muted">{description}</p>
+          <p className="mt-2 text-phrase max-w-sm text-sm leading-relaxed text-ink-muted">{description}</p>
         )}
       </div>
       {(onRetry || secondaryAction) && (

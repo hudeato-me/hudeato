@@ -124,6 +124,12 @@
   }
 }
 
+/* 短い見出しと説明文は、行の長さをそろえて文節で折り返す（1〜2字だけが次の行に残らないように） */
+@utility text-phrase {
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
 @keyframes fade-in-up {
   from {
     opacity: 0;

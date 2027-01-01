@@ -8,7 +8,7 @@ const subset = (family: string, text: string) =>
 
 const INTER = google('family=Inter:wght@400;500;600;700')
 const WORD = google('family=Klee+One')
-const WORDMARK = subset('Comfortaa:wght@700', 'hudeato.me')
+const WORDMARK = subset('Comfortaa:wght@400;700', 'hudeato.me')
 
 // LP の丸ゴシック（見出し・紹介文・付箋・挿絵）で使う字。本文は端末の書体を使う。
 // 文言を足したらここにも足す（足し忘れは e2e/tests/lp.spec.ts が見つける）
@@ -35,7 +35,7 @@ export const LP_DISPLAY_TEXT = [
 
 const LP_DISPLAY = subset('Zen+Maru+Gothic:wght@500;700', LP_DISPLAY_TEXT)
 const LP_BRAND = subset(
-  'Comfortaa:wght@700',
+  'Comfortaa:wght@400;700',
   'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.&/ːɜ',
 )
 

@@ -63,6 +63,10 @@ test("クイズをキーボードだけで解き、結果が履歴に残る", as
 	await page.goto("/quiz");
 	await page.getByRole("radio", { name: "5問" }).click();
 	await page.getByRole("button", { name: "始める" }).click();
+	// 結果の保存は画面の表示を待たせない。開き直す前に、届いたことを確かめる
+	const saved = page.waitForResponse(
+		(response) => response.request().method() === "POST" && /\/sessions$/.test(response.url()),
+	);
 
 	for (let question = 1; question <= 5; question++) {
 		await expect(counter(page)).toHaveText(`${question} / 5`);
@@ -73,6 +77,7 @@ test("クイズをキーボードだけで解き、結果が履歴に残る", as
 
 	await expect(page.getByLabel(/^5問中\d問正解/)).toBeVisible();
 	await page.getByRole("button", { name: "次のクイズへ" }).waitFor();
+	expect((await saved).ok()).toBe(true);
 
 	await page.goto("/quiz");
 	await expect(page.getByLabel(/、5問中\d問正解$/)).toBeVisible();

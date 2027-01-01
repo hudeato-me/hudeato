@@ -67,6 +67,8 @@ export function useQuizSessions(setId: string) {
       parseResponse(
         sessionsRoute.$get({ param: { setId }, query: { limit: HISTORY_LIMIT } }),
       ),
+    // 保存した控えは古いことがある（直前の結果や、ほかの端末で解いた分）ので、開くたびに取り直す
+    refetchOnMount: 'always',
   })
 }
 

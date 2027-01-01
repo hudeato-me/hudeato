@@ -5,9 +5,11 @@ import {
 	CardsBatchRequestSchema,
 	CardsQuerySchema,
 	CardSwipeRequestSchema,
+	CardUndoRequestSchema,
 	type CardsBatchResponse,
 	type CardsResponse,
 	type CardSwipeResponse,
+	type CardUndoResponse,
 } from "@hudeato/schema";
 import { Bindings, WordsRouteVariables } from "../types";
 import { findWordForUser } from "../modules/study/repository";
@@ -15,6 +17,7 @@ import {
 	generateCardDeck,
 	loadCards,
 	recordCardSwipe,
+	undoSwipe,
 } from "../modules/cards/service";
 import { handleZodError } from "../utils/error-validator";
 
@@ -80,6 +83,33 @@ const cards = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 				{ success: true, ...result } satisfies CardSwipeResponse,
 				201,
 			);
+		},
+	)
+	// 直前のスワイプを取り消す（後から別のレビューがあれば 409）
+	.post(
+		"/:setId/undo",
+		zValidator("param", z.object({ setId: z.string() }), handleZodError),
+		zValidator("json", CardUndoRequestSchema, handleZodError),
+		async (c) => {
+			const { setId } = c.req.valid("param");
+			const { reviewLogIds } = c.req.valid("json");
+			const result = await undoSwipe(
+				c.get("db"),
+				c.get("userId"),
+				setId,
+				reviewLogIds,
+			);
+			if (result.status === "notFound") {
+				return c.json({ error: "Not Found", data: null } as const, 404);
+			}
+			if (result.status === "conflict") {
+				return c.json({ error: "Conflict", data: null } as const, 409);
+			}
+			return c.json({
+				success: true,
+				wordId: result.wordId,
+				isMastered: result.isMastered,
+			} satisfies CardUndoResponse);
 		},
 	);
 

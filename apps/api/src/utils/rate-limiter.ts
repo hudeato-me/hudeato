@@ -24,7 +24,8 @@ const CARD_SWIPE_BUCKET: RateLimitBucket = {
     requestsPerMinute: 300,
 };
 
-const CARD_SWIPE_PATH_PATTERN = /\/v1\/cards\/[^/]+\/swipe$/;
+// 取り消しも同じ枠（発音で枠を使い切った直後でも、押し間違いを戻せるように）
+const CARD_SWIPE_PATH_PATTERN = /\/v1\/cards\/[^/]+\/(swipe|undo)$/;
 
 // リクエストがどの枠で数えられるかを決める。
 export const rateLimitBucketFor = (method: string, path: string): RateLimitBucket =>

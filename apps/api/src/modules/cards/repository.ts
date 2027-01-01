@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
 import type { StudyScope } from "@hudeato/schema";
-import { reviewState, word, wordMeaning } from "../../db";
+import { reviewLog, reviewState, word, wordMeaning } from "../../db";
 import { Db } from "../../types/words-route-type";
 import {
 	answerableMeaning,
@@ -8,6 +8,10 @@ import {
 	saveReviewInTx,
 	studyPriority,
 } from "../study/repository";
+import {
+	SwipePreviousStateSchema,
+	type SwipePreviousState,
+} from "./previous-state";
 
 // フラッシュカード(P3)のデッキ取得クエリを定義する。
 // カードは単語1枚で、裏面に配下の全ての意味を並べるため、単語と意味をまとめて取得する。
@@ -105,6 +109,7 @@ export const findCardWordsByIds = async (
 // (b) 全 meaning の isRemembered を remembered で更新
 // (c) word.isMastered を再計算（study.recalcMasteredInTx を共有）
 // review_log は meaning 単位で残すため、単語の意味数だけ行が増える（P4 の入力として必要）。
+// 各 review_log には変更前の状態を残す（取り消しで戻すため）。
 // 呼び出し元で対象 word の所有確認を済ませている前提。
 // 表示できる意味を1件も持たない単語（デッキに出ないはず）の場合は
 // 何も記録せず isRemembered=false と空の reviewLogIds を返す。
@@ -113,9 +118,24 @@ export const saveCardSwipe = async (
 	params: { wordId: string; remembered: boolean },
 ) => {
 	return db.transaction(async (tx) => {
+		// 変更前の状態も同じ1回の問い合わせで読み、スワイプの往復を増やさない
 		const meanings = await tx
-			.select({ id: wordMeaning.id })
+			.select({
+				id: wordMeaning.id,
+				isRemembered: wordMeaning.isRemembered,
+				isMastered: word.isMastered,
+				lastReviewedAt: word.lastReviewedAt,
+				state: {
+					meaningId: reviewState.meaningId,
+					nextReviewAt: reviewState.nextReviewAt,
+					intervalDays: reviewState.intervalDays,
+					easeFactor: reviewState.easeFactor,
+					rememberedAt: reviewState.rememberedAt,
+				},
+			})
 			.from(wordMeaning)
+			.innerJoin(word, eq(word.id, wordMeaning.wordId))
+			.leftJoin(reviewState, eq(reviewState.meaningId, wordMeaning.id))
 			.where(and(eq(wordMeaning.wordId, params.wordId), answerableMeaning))
 			.orderBy(asc(wordMeaning.slot));
 
@@ -123,8 +143,23 @@ export const saveCardSwipe = async (
 			return { isRemembered: false, isMastered: false, reviewLogIds: [] };
 		}
 
+		const swipeId = crypto.randomUUID();
 		const reviewLogIds: string[] = [];
 		for (const meaning of meanings) {
+			const previousState: SwipePreviousState = {
+				swipeId,
+				isRemembered: meaning.isRemembered,
+				reviewState: meaning.state && {
+					nextReviewAt: meaning.state.nextReviewAt?.getTime() ?? null,
+					intervalDays: meaning.state.intervalDays,
+					easeFactor: meaning.state.easeFactor,
+					rememberedAt: meaning.state.rememberedAt?.getTime() ?? null,
+				},
+				word: {
+					isMastered: meaning.isMastered,
+					lastReviewedAt: meaning.lastReviewedAt?.getTime() ?? null,
+				},
+			};
 			const logId = crypto.randomUUID();
 			reviewLogIds.push(logId);
 			await saveReviewInTx(tx, {
@@ -133,6 +168,7 @@ export const saveCardSwipe = async (
 				meaningId: meaning.id,
 				mode: "flashcard",
 				result: params.remembered ? "known" : "unknown",
+				previousState,
 			});
 		}
 
@@ -144,5 +180,119 @@ export const saveCardSwipe = async (
 		const isMastered = await recalcMasteredInTx(tx, params.wordId);
 
 		return { isRemembered: params.remembered, isMastered, reviewLogIds };
+	});
+};
+
+// ---------------------------------------------------------------------------
+// スワイプの取り消し。
+// ---------------------------------------------------------------------------
+
+export type UndoSwipeResult =
+	| { status: "undone"; wordId: string; isMastered: boolean }
+	// 記録が無い（取り消し済みを含む）か、そのユーザー・セットのものではない
+	| { status: "notFound" }
+	// 後から別のレビューがあるか、戻し方を持たない記録
+	| { status: "conflict" };
+
+const toDate = (milliseconds: number | null) =>
+	milliseconds === null ? null : new Date(milliseconds);
+
+// スワイプ1回分の記録を消し、変更前の状態に戻す（1トランザクション）。
+// 戻せるのはその言葉の最新のスワイプだけ。順に取り消せば何回分でも戻れる。
+export const undoCardSwipe = async (
+	db: Db,
+	params: {
+		userId: string;
+		wordSetId: string;
+		reviewLogIds: string[];
+	},
+): Promise<UndoSwipeResult> => {
+	const ids = [...new Set(params.reviewLogIds)];
+	// rowid は記録した順に増える（同じミリ秒の記録も前後が分かる）
+	const logRowId = sql<number>`${reviewLog}.rowid`;
+
+	return db.transaction(async (tx) => {
+		const logs = await tx
+			.select({
+				rowId: logRowId,
+				wordId: reviewLog.wordId,
+				meaningId: reviewLog.meaningId,
+				previousState: reviewLog.previousState,
+			})
+			.from(reviewLog)
+			.innerJoin(word, eq(word.id, reviewLog.wordId))
+			.where(
+				and(
+					inArray(reviewLog.id, ids),
+					eq(word.userId, params.userId),
+					eq(word.wordSetId, params.wordSetId),
+				),
+			);
+		if (logs.length !== ids.length) return { status: "notFound" };
+
+		const targets: { meaningId: string; previous: SwipePreviousState }[] = [];
+		for (const log of logs) {
+			const parsed = SwipePreviousStateSchema.safeParse(log.previousState);
+			if (!parsed.success) return { status: "conflict" };
+			targets.push({ meaningId: log.meaningId, previous: parsed.data });
+		}
+		const [{ wordId }] = logs;
+		const [{ previous }] = targets;
+		const isSingleSwipe =
+			logs.every((log) => log.wordId === wordId) &&
+			targets.every((target) => target.previous.swipeId === previous.swipeId);
+		if (!isSingleSwipe) return { status: "conflict" };
+
+		// 後のレビューと、指定から漏れた同じスワイプの記録を探す
+		const [blocking] = await tx
+			.select({ id: reviewLog.id })
+			.from(reviewLog)
+			.where(
+				and(
+					eq(reviewLog.wordId, wordId),
+					notInArray(reviewLog.id, ids),
+					or(
+						sql`${logRowId} > ${Math.max(...logs.map((log) => log.rowId))}`,
+						sql`json_extract(${reviewLog.previousState}, '$.swipeId') = ${previous.swipeId}`,
+					),
+				),
+			)
+			.limit(1);
+		if (blocking) return { status: "conflict" };
+
+		for (const target of targets) {
+			const before = target.previous.reviewState;
+			if (before) {
+				await tx
+					.update(reviewState)
+					.set({
+						nextReviewAt: toDate(before.nextReviewAt),
+						intervalDays: before.intervalDays,
+						easeFactor: before.easeFactor,
+						rememberedAt: toDate(before.rememberedAt),
+					})
+					.where(eq(reviewState.meaningId, target.meaningId));
+			} else {
+				// このスワイプが最初のレビューだった
+				await tx
+					.delete(reviewState)
+					.where(eq(reviewState.meaningId, target.meaningId));
+			}
+			await tx
+				.update(wordMeaning)
+				.set({ isRemembered: target.previous.isRemembered })
+				.where(eq(wordMeaning.id, target.meaningId));
+		}
+
+		await tx
+			.update(word)
+			.set({
+				isMastered: previous.word.isMastered,
+				lastReviewedAt: toDate(previous.word.lastReviewedAt),
+			})
+			.where(eq(word.id, wordId));
+		await tx.delete(reviewLog).where(inArray(reviewLog.id, ids));
+
+		return { status: "undone", wordId, isMastered: previous.word.isMastered };
 	});
 };

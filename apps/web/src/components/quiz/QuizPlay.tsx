@@ -9,6 +9,7 @@ import { Button } from '~/components/ui/Button'
 import { IconButton } from '~/components/ui/IconButton'
 import { Kbd } from '~/components/ui/Kbd'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
+import { FitWord } from '~/components/word/FitWord'
 import { useHotkeys } from '~/hooks/use-hotkeys'
 import { useQuizExplanation } from '~/hooks/use-quiz'
 import { useTtsPlayer, useVoiceEnabled } from '~/hooks/use-tts'
@@ -310,7 +311,7 @@ function QuestionPaper({
             className="paper-grain relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-paper-raised shadow-[0_1px_0_#fff,0_2px_0_#e3dfd5,0_6px_16px_rgb(29_28_26_/_0.07)]"
         >
             <p className="px-5 pt-4 text-[13px] text-ink-muted">{PROMPT_LABEL[direction]}</p>
-            <div className="flex min-h-0 flex-1 overflow-y-auto px-6 py-2">
+            <div className="@container flex min-h-0 flex-1 overflow-y-auto px-6 py-2">
                 <p
                     className={cn(
                         'm-auto max-w-full break-words text-center text-ink',
@@ -318,7 +319,7 @@ function QuestionPaper({
                         direction === 'wordToMeaning' ? 'font-word' : 'text-phrase',
                     )}
                 >
-                    {question.prompt}
+                    {direction === 'wordToMeaning' ? <FitWord text={question.prompt} /> : question.prompt}
                 </p>
             </div>
             {/* 答え合わせの欄は先に場所を取り、現れても問題文が動かないようにする */}

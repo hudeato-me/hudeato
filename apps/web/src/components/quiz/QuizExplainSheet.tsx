@@ -5,6 +5,8 @@ import { Button } from '~/components/ui/Button'
 import { ErrorState } from '~/components/ui/ErrorState'
 import { Sheet } from '~/components/ui/Sheet'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
+import { FitWord } from '~/components/word/FitWord'
+import { SourceView } from '~/components/word/SourceView'
 import { WordSheet } from '~/components/word/WordSheet'
 import { useInvalidateQuizAfterWordEdit, useQuizExplanation } from '~/hooks/use-quiz'
 import type { QuizExplainMeaning } from '~/types'
@@ -53,7 +55,9 @@ export function QuizExplainSheet({
                     {word.data ? (
                         <>
                             <div className="min-w-0 space-y-1">
-                                <h2 className="break-words font-word text-[1.75rem] text-ink">{word.data.text}</h2>
+                                <h2 className="@container break-words font-word text-[1.75rem] text-ink">
+                                    <FitWord text={word.data.text} />
+                                </h2>
                                 {word.data.locationLabel && (
                                     <p className="text-[13px] text-ink-muted">{word.data.locationLabel}で出会った言葉</p>
                                 )}
@@ -94,7 +98,7 @@ export function QuizExplainSheet({
 
 function MeaningBlock({ meaning, number }: { meaning: QuizExplainMeaning; number: number | null }) {
     const fields = (['partOfSpeech', 'phonetic', 'example', 'collocation', 'synonym', 'etymology', 'source'] as const)
-        .map((key) => ({ label: WORD_FIELDS[key].label, value: meaning[key] }))
+        .map((key) => ({ key, label: WORD_FIELDS[key].label, value: meaning[key] }))
         .filter((field) => field.value?.trim())
 
     return (
@@ -108,7 +112,9 @@ function MeaningBlock({ meaning, number }: { meaning: QuizExplainMeaning; number
                     {fields.map((field) => (
                         <div key={field.label} className="flex gap-3">
                             <dt className="w-24 shrink-0 text-ink-muted">{field.label}</dt>
-                            <dd className="min-w-0 break-words text-ink-soft">{field.value}</dd>
+                            <dd className="min-w-0 break-words text-ink-soft">
+                                {field.key === 'source' ? <SourceView value={field.value ?? ''} /> : field.value}
+                            </dd>
                         </div>
                     ))}
                 </dl>

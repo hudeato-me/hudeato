@@ -4,6 +4,7 @@ import { LuPencil, LuVolume2 } from 'react-icons/lu'
 import { Button } from '~/components/ui/Button'
 import { IconButton } from '~/components/ui/IconButton'
 import { Kbd } from '~/components/ui/Kbd'
+import { FitWord } from '~/components/word/FitWord'
 import { cn } from '~/lib/cn'
 import { isWordSide, sideTexts, type CardSide } from './card-text'
 
@@ -60,7 +61,7 @@ export function CardFace({
             <div
                 ref={bodyRef}
                 className={cn(
-                    'flex min-h-0 flex-1 flex-col items-center overflow-hidden text-center',
+                    '@container flex min-h-0 flex-1 flex-col items-center overflow-hidden text-center',
                     isOverflowing ? '[mask-image:linear-gradient(#000_75%,transparent)]' : 'justify-center',
                 )}
             >
@@ -73,7 +74,7 @@ export function CardFace({
                             isWord ? 'font-word' : 'text-phrase',
                         )}
                     >
-                        {text}
+                        {isWord ? <FitWord text={text} /> : text}
                     </p>
                 ))}
                 {note && (

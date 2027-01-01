@@ -59,6 +59,7 @@ export function Footer({ onOpenSearch }: { onOpenSearch: () => void }) {
     >
       <div
         data-enter-target
+        data-bottom-chrome
         className="pointer-events-auto mx-auto flex h-16 max-w-[406px] items-center gap-1 rounded-full border border-line bg-paper-raised px-1.5 shadow-float">
         {renderLink(NAV_ITEMS.home)}
         {renderLink(NAV_ITEMS.list)}

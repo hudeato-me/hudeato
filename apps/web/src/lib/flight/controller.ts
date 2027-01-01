@@ -95,14 +95,22 @@ const measureSource = (from: Element | DOMRect): Source => {
 
 const HIDDEN_BOX = { left: 0, top: 0, width: 0, height: 0 }
 
+/** 手前の面か、画面の下に浮いているナビ（data-bottom-chrome）に隠れる場所は、大きさを持たせない */
 const boxOf = (element: Element, cover: Element | null) => {
   const box = element.getBoundingClientRect()
-  if (!cover || cover.contains(element)) return box
-  const over = cover.getBoundingClientRect()
   const x = box.left + box.width / 2
   const y = box.top + box.height / 2
-  const isCovered = x >= over.left && x <= over.right && y >= over.top && y <= over.bottom
-  return isCovered ? HIDDEN_BOX : box
+  const chrome = document.querySelector('[data-bottom-chrome]')
+  if (chrome && !chrome.contains(element)) {
+    const bar = chrome.getBoundingClientRect()
+    // ナビが隠れている画面では高さが無い
+    if (bar.height > 0 && y >= bar.top) return HIDDEN_BOX
+  }
+  if (cover && !cover.contains(element)) {
+    const over = cover.getBoundingClientRect()
+    if (x >= over.left && x <= over.right && y >= over.top && y <= over.bottom) return HIDDEN_BOX
+  }
+  return box
 }
 
 const findTarget = (ids: string[], cover: Element | null) =>

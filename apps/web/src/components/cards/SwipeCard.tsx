@@ -66,8 +66,12 @@ export function SwipeCard({
     const rotate = useTransform(x, (value) => (prefersReducedMotion() ? 0 : tiltFor(value, gripRef.current)))
     const scale = useTransform(rise, (value) => 1 - UNDER_SCALE * (1 - value))
     const translateY = useTransform(() => y.get() + UNDER_OFFSET * (1 - rise.get()))
-    const knownOpacity = useTransform(x, [20, 90], [0, 1])
-    const againOpacity = useTransform(x, [-90, -20], [1, 0])
+    // 戻ってきた紙はばねで少し行き過ぎる。そのとき反対側の判子が押されないようにする
+    const mutedSideRef = useRef<Side | null>(returnFrom ? (returnFrom === 1 ? -1 : 1) : null)
+    const stampOpacity = (side: Side, value: number) =>
+        mutedSideRef.current === side ? 0 : Math.min(Math.max((value * side - 20) / 70, 0), 1)
+    const knownOpacity = useTransform(x, (value) => stampOpacity(1, value))
+    const againOpacity = useTransform(x, (value) => stampOpacity(-1, value))
 
     // 下の紙は引いた量に付いていき、上に出たらそのまませり上がりきる
     useEffect(() => {
@@ -98,6 +102,7 @@ export function SwipeCard({
         const isReduced = prefersReducedMotion()
         if (role === 'leaving' && fling) {
             dragRef.current = null
+            mutedSideRef.current = null
             const controls = isReduced
                 ? animate(opacity, 0, TRANSITION.fade)
                 : animate(x, offscreen(fling.side), { ...FLING, velocity: fling.velocity })
@@ -119,6 +124,7 @@ export function SwipeCard({
         wasDraggedRef.current = false
         if (role !== 'top' || !event.isPrimary || event.button !== 0) return
         if ((event.target as Element).closest('button')) return
+        mutedSideRef.current = null
         x.stop()
         y.stop()
         // つかんだ所を軸に回す。傾いている途中で軸を移すと跳ぶので、そのときは変えない

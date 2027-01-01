@@ -193,7 +193,12 @@ function CardRun({ wordSetId }: { wordSetId: string }) {
         if (!last) return null
         // まだ送っていなければ取り下げるだけ。送っていれば、取り消しを続けて送る
         if (!recorder.cancel(last.entryId)) {
-            recorder.record({ kind: 'undo', setId: wordSetId, swipeEntryId: last.entryId })
+            recorder.record({
+                kind: 'undo',
+                setId: wordSetId,
+                swipe: { wordId: last.wordId, remembered: last.remembered },
+                swipeEntryId: last.entryId,
+            })
         }
         swipesRef.current = swipesRef.current.slice(0, -1)
         setSwipes(swipesRef.current)

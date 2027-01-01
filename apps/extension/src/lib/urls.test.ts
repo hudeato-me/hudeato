@@ -20,4 +20,8 @@ describe("createWebUrls", () => {
 			`${origin}/list?set=s+1&word=w1`,
 		);
 	});
+
+	it("プランは設定のプランの項目を直接開く", () => {
+		expect(createWebUrls(origin).plans).toBe(`${origin}/settings?section=plan`);
+	});
 });

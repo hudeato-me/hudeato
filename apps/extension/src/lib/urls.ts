@@ -9,7 +9,7 @@ export const createWebUrls = (origin: string) => ({
 		if (wordId) url.searchParams.set("word", wordId);
 		return url.href;
 	},
-	plans: `${origin}/settings`,
+	plans: `${origin}/settings?section=plan`,
 });
 
 // ログインや最初の設定の途中の画面。ここを抜けたら、集める続きを始められる

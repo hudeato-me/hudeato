@@ -179,6 +179,18 @@ export const markWordCompletionFailed = async (
 		.where(and(eq(word.id, wordId), eq(word.completionStatus, "pending")));
 };
 
+// 利用上限で補完しなかった言葉を、補完中のまま残さない。
+export const skipWordCompletion = async (
+	db: Db,
+	wordId: string,
+	status: Exclude<CompletionStatus, "pending">,
+): Promise<void> => {
+	await db
+		.update(word)
+		.set({ completionStatus: status })
+		.where(and(eq(word.id, wordId), eq(word.completionStatus, "pending")));
+};
+
 // この時間より長く補完中のままの言葉は、生成が途中で落ちたとみなして再実行できる。
 export const STALE_PENDING_MS = 2 * 60 * 1000;
 

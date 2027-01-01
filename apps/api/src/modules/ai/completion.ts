@@ -6,6 +6,7 @@ import {
 	type PartialGeneratedMeaning,
 } from "@hudeato/schema";
 import { createDb } from "../../db";
+import { createAiQuota, PlanLimitError } from "../billing/limits";
 import type { Bindings } from "../../types";
 import type { Db } from "../../types/words-route-type";
 import { upsertWordEmbedding } from "../study/repository";
@@ -27,6 +28,7 @@ import {
 	applyWordCompletion,
 	findWordForCompletion,
 	markWordCompletionFailed,
+	skipWordCompletion,
 	type CompletionMeaningRow,
 } from "./repository";
 
@@ -180,11 +182,26 @@ export const mergeTargetedFields = (
 	return { updates, inserts: [] };
 };
 
+// AI を呼べる回数の枠。上限に達していれば reserve が PlanLimitError を投げる。
+export interface AiQuota {
+	// 1回分を確保し、返却する関数を返す
+	reserve: (userId: string) => Promise<() => Promise<void>>;
+}
+
 export interface CompleteWordDeps {
 	db: Db;
 	generator: MeaningGenerator;
 	cache: MeaningCacheStore;
+	quota: AiQuota;
 }
+
+// カスタムprompt付き・上書き指定ありの生成は文脈依存のため、共有キャッシュを使わない
+// （グローバルキャッシュの汚染防止）。
+export const isContextualCompletion = (
+	request: Pick<WordCompletionMessage, "prompt" | "targets">,
+): boolean =>
+	(request.prompt != null && request.prompt.trim() !== "") ||
+	(request.targets != null && request.targets.length > 0);
 
 export interface CompleteWordOptions {
 	// 生成途中の意味を受け取る（キャッシュヒット時は呼ばれない）。
@@ -202,7 +219,7 @@ export const completeWord = async (
 	msg: WordCompletionMessage,
 	options: CompleteWordOptions = {},
 ): Promise<void> => {
-	const { db, generator, cache } = deps;
+	const { db, generator, cache, quota } = deps;
 	const target = await findWordForCompletion(
 		db,
 		msg.userId,
@@ -212,11 +229,7 @@ export const completeWord = async (
 	// 単語が削除済みなどで見つからなければ何もしない。
 	if (!target) return;
 
-	// カスタムprompt付き・上書き指定ありの生成は文脈依存のため、
-	// 共有キャッシュを読まない・書かない（グローバルキャッシュの汚染防止）。
-	const isContextual =
-		(msg.prompt != null && msg.prompt.trim() !== "") ||
-		(msg.targets != null && msg.targets.length > 0);
+	const isContextual = isContextualCompletion(msg);
 
 	// 上書き指定つき再生成では、対象スロットの既存の語義をプロンプトに渡し、
 	// 生成される語義の並びが対象とずれる（別の語義で上書きする）のを防ぐ。
@@ -240,35 +253,49 @@ export const completeWord = async (
 		? null
 		: await readMeaningCache(cache, target.text, msg.lang);
 	let generated: GeneratedMeaning[];
+	let release: (() => Promise<void>) | null = null;
 	if (cached) {
 		generated = cached;
 	} else {
-		const result = await generateWordCompletion({
-			generator,
-			word: target.text,
-			lang: msg.lang,
-			prompt: effectivePrompt,
-			...options,
-		});
-		generated = result.meanings;
+		// キャッシュで足りないときだけ、AI を呼ぶ直前に利用回数を確保する
+		release = await quota.reserve(msg.userId);
+		try {
+			const result = await generateWordCompletion({
+				generator,
+				word: target.text,
+				lang: msg.lang,
+				prompt: effectivePrompt,
+				...options,
+			});
+			generated = result.meanings;
+		} catch (error) {
+			await release();
+			throw error;
+		}
 		if (!isContextual) {
 			// 次のユーザーのために共有キャッシュへ保存する。
 			await writeMeaningCache(cache, target.text, msg.lang, generated);
 		}
 	}
 
-	options.signal?.throwIfAborted();
+	try {
+		options.signal?.throwIfAborted();
 
-	// 明示指定があればその欄だけ上書き、なければ空欄のみ補完する。
-	// 空欄のみ補完は反映トランザクション内で空欄を再チェックし、
-	// 生成中に入ったユーザー編集を上書きしない。
-	const isTargeted = msg.targets != null && msg.targets.length > 0;
-	const merged = isTargeted
-		? mergeTargetedFields(target.meanings, generated, msg.targets!)
-		: mergeEmptyFields(target.meanings, generated);
-	await applyWordCompletion(db, msg.wordId, merged, {
-		fillBlanksOnly: !isTargeted,
-	});
+		// 明示指定があればその欄だけ上書き、なければ空欄のみ補完する。
+		// 空欄のみ補完は反映トランザクション内で空欄を再チェックし、
+		// 生成中に入ったユーザー編集を上書きしない。
+		const isTargeted = msg.targets != null && msg.targets.length > 0;
+		const merged = isTargeted
+			? mergeTargetedFields(target.meanings, generated, msg.targets!)
+			: mergeEmptyFields(target.meanings, generated);
+		await applyWordCompletion(db, msg.wordId, merged, {
+			fillBlanksOnly: !isTargeted,
+		});
+	} catch (error) {
+		// キャッシュに残らない生成は次の試行で AI を呼び直すので、二重に数えないよう返す
+		if (isContextual) await release?.();
+		throw error;
+	}
 };
 
 // 埋め込みの入力テキストを組み立てる（単語 + 意味）。P2の近傍検索の質を左右する。
@@ -344,13 +371,24 @@ export const handleWordCompletionQueue = async (
 				continue;
 			}
 			await completeWord(
-				{ db, generator, cache: env.MEANING_CACHE },
+				{
+					db,
+					generator,
+					cache: env.MEANING_CACHE,
+					quota: createAiQuota({ env, db }),
+				},
 				message.body,
 			);
 			// 補完成功後に埋め込みを生成（best-effort、失敗してもackする）。
 			await generateWordEmbedding({ db, ai: env.AI }, message.body);
 			message.ack();
 		} catch (error) {
+			// 利用上限は再試行しても変わらないので、補完せずに終える
+			if (error instanceof PlanLimitError) {
+				await skipWordCompletion(db, message.body.wordId, "done");
+				message.ack();
+				continue;
+			}
 			console.error("word completion failed", message.body.wordId, error);
 			if (message.attempts >= MAX_COMPLETION_DELIVERIES) {
 				// failed の記録に失敗した場合は ack せず再配信に賭ける

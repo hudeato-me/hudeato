@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { Bindings, WordsRouteVariables } from "../types";
 import { getImageKeysForSet, getWordSets, createWordSet, updateWordSet, removeWordSet } from "../modules/word/service";
-import { deleteImage } from "../modules/upload/service";
+import { deleteImage, isOwnObject } from "../modules/upload/service";
 import { assertCanCreateSet } from "../modules/billing/limits";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
@@ -61,7 +61,9 @@ const wordSets = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }
 			const userId = c.get("userId");
 			const bucket = c.env.IMAGES_BUCKET;
 
-			const imageKeys = await getImageKeysForSet(db, userId, setId);
+			const imageKeys = (await getImageKeysForSet(db, userId, setId)).filter((key) =>
+				isOwnObject(userId, key),
+			);
 
 			await removeWordSet(db, userId, setId);
 

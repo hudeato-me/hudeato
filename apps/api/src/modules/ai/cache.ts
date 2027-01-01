@@ -51,7 +51,7 @@ export const readMeaningCache = async (
 		const parsed = CachedMeaningsSchema.safeParse(raw);
 		return parsed.success && parsed.data.length > 0 ? parsed.data : null;
 	} catch (error) {
-		console.error("failed to read meaning cache", word, error);
+		console.error("failed to read meaning cache", error);
 		return null;
 	}
 };
@@ -71,6 +71,6 @@ export const writeMeaningCache = async (
 			expirationTtl: MEANING_CACHE_TTL_SECONDS,
 		});
 	} catch (error) {
-		console.error("failed to write meaning cache", word, error);
+		console.error("failed to write meaning cache", error);
 	}
 };

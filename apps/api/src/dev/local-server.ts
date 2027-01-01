@@ -9,6 +9,7 @@ import type { WordCompletionMessage } from "../modules/ai/completion";
 import type { Bindings } from "../types";
 import { createFakeAi } from "./fake-ai";
 import { createConsoleEmail } from "./fake-email";
+import { FAKE_POLAR_ENV, installFakePolar } from "./fake-polar";
 import { createMemoryKv } from "./fake-kv";
 import { createLocalQueue } from "./fake-queue";
 import { createDiskR2 } from "./fake-r2";
@@ -45,6 +46,8 @@ const main = async () => {
 	await mkdir(dataDir, { recursive: true });
 	await migrateDatabase(databaseUrl);
 	const redis = await startFakeRedisServer();
+	const localBilling = process.env.LOCAL_BILLING === "1";
+	if (localBilling) installFakePolar();
 
 	const env: Bindings = {
 		ENVIRONMENT: "development",
@@ -57,6 +60,7 @@ const main = async () => {
 		UPSTASH_REDIS_REST_TOKEN: redis.token,
 		// 空なら課金は無効になり、上限もかからない
 		POLAR_ACCESS_TOKEN: "",
+		...(localBilling ? FAKE_POLAR_ENV : {}),
 		IMAGES_BUCKET: createDiskR2(path.join(dataDir, "r2")),
 		AI: createFakeAi({
 			delayMs: process.env.FAKE_AI_DELAY_MS

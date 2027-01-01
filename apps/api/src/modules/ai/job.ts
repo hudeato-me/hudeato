@@ -1,4 +1,6 @@
 import type { Queue } from "@cloudflare/workers-types";
+import type { CompletionStatus } from "@hudeato/schema";
+import { PlanLimitError } from "../billing/limits";
 import {
 	completeWord,
 	failWordCompletion,
@@ -6,6 +8,7 @@ import {
 	type CompleteWordOptions,
 	type WordCompletionMessage,
 } from "./completion";
+import { skipWordCompletion } from "./repository";
 
 // ===========================================================================
 // リクエストを受けた Worker でそのまま補完する（キューを待たない）。
@@ -46,7 +49,8 @@ const untilAborted = (work: Promise<void>, signal?: AbortSignal) =>
 	});
 
 // done=反映済み / retrying=キューで再試行 / failed=再試行にも載せられなかった
-export type CompletionOutcome = "done" | "retrying" | "failed";
+// limited=AI の利用上限で補完しなかった
+export type CompletionOutcome = "done" | "retrying" | "failed" | "limited";
 
 export interface CompletionJobDeps extends CompleteWordDeps {
 	queue: Queue<WordCompletionMessage>;
@@ -56,12 +60,16 @@ export interface CompletionJobDeps extends CompleteWordDeps {
 export const runCompletionJob = async (
 	deps: CompletionJobDeps,
 	message: WordCompletionMessage,
-	options: Pick<CompleteWordOptions, "onPartial" | "signal"> = {},
+	options: Pick<CompleteWordOptions, "onPartial" | "signal"> & {
+		// 利用上限で補完しなかったときに戻すステータス
+		statusWhenLimited?: Exclude<CompletionStatus, "pending">;
+	} = {},
 ): Promise<CompletionOutcome> => {
+	const { statusWhenLimited = "done", ...completeOptions } = options;
 	try {
 		await untilAborted(
 			completeWord(deps, message, {
-				...options,
+				...completeOptions,
 				// 作り直しはキューに任せ、失敗をすぐ画面に伝える
 				retry: { attempts: 1 },
 			}),
@@ -69,6 +77,11 @@ export const runCompletionJob = async (
 		);
 		return "done";
 	} catch (error) {
+		// 利用上限は再試行しても変わらないので、キューに載せない
+		if (error instanceof PlanLimitError) {
+			await skipWordCompletion(deps.db, message.wordId, statusWhenLimited);
+			return "limited";
+		}
 		console.error("inline word completion failed", message.wordId, error);
 	}
 

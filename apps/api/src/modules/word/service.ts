@@ -6,6 +6,7 @@ import {
 	findWordPage,
 	findWordTexts,
 	findSameWord,
+	hasWordSet,
 	findWordsBySet,
 	getActivityTimestamps,
 	searchWords,
@@ -157,6 +158,10 @@ export const searchWordList = async (
 	const results = await searchWords(db, userId, wordSetId, query, limit);
 	return results;
 };
+
+// 言葉を足してよいセットか（本人のセットだけ）
+export const isOwnWordSet = async (db: Db, userId: string, wordSetId: string) =>
+	hasWordSet(db, userId, wordSetId);
 
 // 単語の作成
 export const createWord = async (

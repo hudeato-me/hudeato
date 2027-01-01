@@ -1,6 +1,7 @@
 import type { R2Bucket } from "@cloudflare/workers-types";
 import type { Bindings } from "../../types/bindings";
 import type { Db } from "../../types/words-route-type";
+import { cancelSubscriptionForUser } from "../billing/service";
 import { userObjectPrefix } from "../upload/service";
 
 export type BeforeDeleteUserContext = {
@@ -15,7 +16,10 @@ export type BeforeDeleteUserHook = (
 
 // アカウントを消す前に、DB の外に残るもの（契約など）を片付ける処理をここに並べる。
 // どれかが失敗すると削除全体を中止し、何も消さない。
-export const beforeDeleteHooks: BeforeDeleteUserHook[] = [];
+export const beforeDeleteHooks: BeforeDeleteUserHook[] = [
+	// 解約できないまま消すと請求だけが残る
+	({ userId, env, db }) => cancelSubscriptionForUser({ env, db }, userId),
+];
 
 export const runBeforeDeleteHooks = async (
 	context: BeforeDeleteUserContext,

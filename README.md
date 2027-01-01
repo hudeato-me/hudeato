@@ -67,7 +67,9 @@ pnpm --filter api seed:local  # 別のターミナルで。テスト用のデー
 | Upstash Redis / Workers KV / Queues | メモリ（API を再起動するとログアウトする） |
 | Workers AI | 固定の辞書と、辞書に無い言葉への仮の説明（`apps/api/src/dev/fake-dictionary.ts`） |
 
-発音（Google TTS）と課金（Polar）は無効です。最初からやり直すときは `apps/api/.local` を消します。
+発音（Google TTS）と課金（Polar）は無効です。`LOCAL_BILLING=1` を付けて起動すると偽の Polar で課金が有効になり、
+無料プランの上限を確かめられます（実際の Polar には接続しません。価格の表示と決済画面は使えません）。
+最初からやり直すときは `apps/api/.local` を消します。
 
 API だけを動かすときは `pnpm --filter api dev:local` を使います。指定できる環境変数は次のとおりです。
 
@@ -77,6 +79,7 @@ API だけを動かすときは `pnpm --filter api dev:local` を使います。
 | `LOCAL_DATA_DIR` | `.local`（`apps/api` から） | データの置き場所。シードにも同じ値を渡す |
 | `WEB_ORIGIN` | `http://localhost:3000` | web のオリジン |
 | `FAKE_AI_DELAY_MS` | `1500` | 偽の AI が生成にかける時間 |
+| `LOCAL_BILLING` | なし | `1` で偽の Polar につなぎ、プランの上限をかける |
 
 ## E2E テスト
 

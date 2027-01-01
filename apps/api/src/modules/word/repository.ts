@@ -325,6 +325,15 @@ export const findImageKeysBySet = async (db: Db, userId: string, wordSetId: stri
 		.filter((k): k is string => !!k);
 };
 
+// セットがそのユーザーのものか
+export const hasWordSet = async (db: Db, userId: string, wordSetId: string) => {
+	const row = await db.query.wordSet.findFirst({
+		where: and(eq(wordSet.id, wordSetId), eq(wordSet.userId, userId)),
+		columns: { id: true },
+	});
+	return row !== undefined;
+};
+
 // 単語の作成 (意味も同時)
 export const insertWord = async (
 	db: Db,

@@ -10,10 +10,17 @@ import {
 	decodeCursor,
 	searchWordList,
 	createWord,
+	isOwnWordSet,
 	updateWord,
 	removeWord,
 } from "../modules/word/service";
-import { deleteImage } from "../modules/upload/service";
+import { deleteImage, isOwnObject } from "../modules/upload/service";
+import {
+	PlanLimitError,
+	assertAiCompletionAvailable,
+	assertCanCreateWord,
+	createAiQuota,
+} from "../modules/billing/limits";
 import {
 	WordListQuerySchema,
 	WordLookupQuerySchema,
@@ -27,9 +34,15 @@ import {
 	buildEmbeddingInput,
 	generateWordEmbedding,
 	hasEmptyCompletionFields,
+	isContextualCompletion,
 	type WordCompletionMessage,
 } from "../modules/ai/completion";
-import { findWordForCompletion, findWordMeaningDetails, markWordCompletionPending } from "../modules/ai/repository";
+import {
+	findWordForCompletion,
+	findWordMeaningDetails,
+	markWordCompletionPending,
+	skipWordCompletion,
+} from "../modules/ai/repository";
 import { createDetachedDeadline, runCompletionJob, type CompletionOutcome } from "../modules/ai/job";
 import { createCompletionEventStream, EVENT_STREAM_HEADERS } from "../modules/ai/event-stream";
 import { createMeaningGenerator } from "../modules/ai/provider";
@@ -41,6 +54,7 @@ type WordsContext = Context<{ Bindings: Bindings; Variables: WordsRouteVariables
 const RETRYING_MESSAGE = "AI 補完に時間がかかっています。裏側で再試行しています";
 const FAILED_MESSAGE = "AI 補完に失敗しました。あとでもう一度お試しください";
 const ALREADY_PENDING_MESSAGE = "この言葉はいま補完中です";
+const LIMITED_MESSAGE = "今月の AI 補完の上限に達しました";
 
 const wantsEventStream = (c: WordsContext): boolean =>
 	c.req.header("accept")?.includes("text/event-stream") ?? false;
@@ -60,8 +74,37 @@ const completionJobDeps = (c: WordsContext) => ({
 	db: c.get("db"),
 	generator: createMeaningGenerator(c.env),
 	cache: c.env.MEANING_CACHE,
+	quota: createAiQuota({ env: c.env, db: c.get("db") }),
 	queue: c.env.WORD_COMPLETION_QUEUE,
 });
+
+const billingContext = (c: WordsContext) => ({ env: c.env, db: c.get("db") });
+
+// 補完を裏で走らせる JSON の応答向け。共有キャッシュで足りず、AI の枠も残っていなければ
+// PlanLimitError を返す（SSE は生成の直前に分かるので、ここでは確かめない）。
+const findAiLimit = async (
+	c: WordsContext,
+	message: WordCompletionMessage,
+	text: string,
+): Promise<PlanLimitError | null> => {
+	try {
+		await assertAiCompletionAvailable(billingContext(c), message.userId);
+		return null;
+	} catch (error) {
+		if (!(error instanceof PlanLimitError)) throw error;
+		if (
+			!isContextualCompletion(message) &&
+			(await readMeaningCache(c.env.MEANING_CACHE, text, message.lang))
+		) {
+			return null;
+		}
+		return error;
+	}
+};
+
+// 画像キーはクライアントが指定するので、他人の画像を指せないようにする。
+const isForeignImageKey = (userId: string, imageKey: string | null | undefined): boolean =>
+	Boolean(imageKey) && !isOwnObject(userId, imageKey as string);
 
 // 埋め込みはクイズの近傍検索にだけ使うので、失敗しても先に進む（best-effort）。
 const refreshEmbedding = (c: WordsContext, target: { wordId: string; userId: string; wordSetId: string }) =>
@@ -118,13 +161,19 @@ const streamCompletion = async (
 	send: (event: CompletionStreamEvent) => void,
 	message: WordCompletionMessage,
 	signal: AbortSignal,
+	options?: Pick<NonNullable<Parameters<typeof runCompletionJob>[2]>, "statusWhenLimited">,
 ) => {
 	const outcome = await completeAndEmbed(c, message, {
+		...options,
 		signal,
 		onPartial: (meanings) => send({ type: "partial", meanings }),
 	});
 	if (outcome === "done") {
 		await sendDone(c, send, message);
+		return;
+	}
+	if (outcome === "limited") {
+		send({ type: "error", message: LIMITED_MESSAGE, retrying: false, limit: "aiCompletions" });
 		return;
 	}
 	const retrying = outcome === "retrying";
@@ -217,11 +266,19 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 			const { setId } = c.req.valid("param");
 			const { text, locationLabel, imageKey, meanings, autoComplete, completionPrompt } = c.req.valid("json");
 			const userId = c.get("userId");
+			if (isForeignImageKey(userId, imageKey)) {
+				return c.json({ error: "Invalid image key" }, 400);
+			}
+			if (!(await isOwnWordSet(c.get("db"), userId, setId))) {
+				return c.json({ error: "Word set not found" }, 404);
+			}
 
 			// 補完ONかつ空欄がある場合のみ pending にして補完する。
 			const shouldComplete = autoComplete && hasEmptyCompletionFields(meanings);
 			let completionStatus: CompletionStatus = shouldComplete ? "pending" : "done";
 
+			// 言葉の上限に達していれば 402（AI の上限は登録を止めない）
+			const release = await assertCanCreateWord(billingContext(c), userId);
 			const result = await createWord(
 				c.get("db"),
 				userId,
@@ -229,7 +286,7 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 				{ text, locationLabel, imageKey },
 				meanings,
 				{ completionStatus },
-			);
+			).finally(release);
 			const message: WordCompletionMessage = {
 				wordId: result.id,
 				userId,
@@ -259,7 +316,11 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 					// 既知語（キャッシュヒット）: AIを呼ばず同期で補完して即done。
 					// 「補完中」を挟まず一覧に完成状態で戻せる。
 					const outcome = await completeAndEmbed(c, message);
-					completionStatus = outcome === "retrying" ? "pending" : outcome;
+					completionStatus =
+						outcome === "retrying" ? "pending" : outcome === "limited" ? "done" : outcome;
+				} else if (await findAiLimit(c, message, text)) {
+					await skipWordCompletion(c.get("db"), result.id, "done");
+					completionStatus = "done";
 				} else {
 					// 未知語: 応答を返してから、この Worker で続けて補完する。
 					const deadline = createDetachedDeadline();
@@ -286,6 +347,9 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 			const { setId, wordId } = c.req.valid("param");
 			const { text, locationLabel, imageKey, meanings } = c.req.valid("json");
 			const userId = c.get("userId");
+			if (isForeignImageKey(userId, imageKey)) {
+				return c.json({ error: "Invalid image key", data: null } as const, 400);
+			}
 			const before = await findWordForCompletion(c.get("db"), userId, setId, wordId);
 			const found = await updateWord(c.get("db"), userId, setId, wordId, { text, locationLabel, imageKey }, meanings);
 			if (!found) {
@@ -321,9 +385,6 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 				return c.json({ error: "Not Found", data: null } as const, 404);
 			}
 
-			// 補完中表示に切り替える。すでに補完中なら何もしない
-			// （連打・並行リクエストによる多重 AI 実行の防止）。
-			const transitioned = await markWordCompletionPending(db, userId, setId, wordId);
 			const message: WordCompletionMessage = {
 				wordId,
 				userId,
@@ -332,6 +393,17 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 				prompt: prompt ?? null,
 				targets: targets ?? null,
 			};
+			// 利用上限で補完しなかったときは、失敗していた言葉は失敗のままにする
+			const statusWhenLimited = target.completionStatus === "failed" ? "failed" : "done";
+
+			if (!wantsEventStream(c) && target.completionStatus !== "pending") {
+				const limitError = await findAiLimit(c, message, target.text);
+				if (limitError) throw limitError;
+			}
+
+			// 補完中表示に切り替える。すでに補完中なら何もしない
+			// （連打・並行リクエストによる多重 AI 実行の防止）。
+			const transitioned = await markWordCompletionPending(db, userId, setId, wordId);
 
 			if (wantsEventStream(c)) {
 				return respondWithEvents(c, 200, async (send, signal) => {
@@ -339,7 +411,7 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 						send({ type: "error", message: ALREADY_PENDING_MESSAGE, retrying: true });
 						return;
 					}
-					await streamCompletion(c, send, message, signal);
+					await streamCompletion(c, send, message, signal, { statusWhenLimited });
 				});
 			}
 
@@ -348,7 +420,9 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 				deadline.start();
 				runInBackground(
 					c,
-					completeAndEmbed(c, message, { signal: deadline.signal }).finally(deadline.clear),
+					completeAndEmbed(c, message, { signal: deadline.signal, statusWhenLimited }).finally(
+						deadline.clear,
+					),
 				);
 			}
 			// 結果は応答のあとで決まる（失敗は言葉の completionStatus に現れる）
@@ -371,7 +445,7 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 
 			await removeWord(db, userId, setId, wordId);
 
-			if (target?.imageKey) {
+			if (target?.imageKey && isOwnObject(userId, target.imageKey)) {
 				deleteImage(c.env.IMAGES_BUCKET, target.imageKey).catch((err) =>
 					console.error("Failed to delete image from R2", target.imageKey, err),
 				);

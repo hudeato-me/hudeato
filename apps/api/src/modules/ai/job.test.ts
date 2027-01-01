@@ -70,6 +70,7 @@ describe("runCompletionJob", () => {
 				db,
 				generator,
 				cache,
+				quota: { reserve: async () => async () => {} },
 				queue: { send } as unknown as Queue<WordCompletionMessage>,
 			},
 			message,

@@ -46,6 +46,7 @@ const makeFakeKv = () => {
 // 生成関数はモジュールごとモックするため、AIバインディングと生成元はダミーでよい。
 const fakeAi = { run: vi.fn() };
 const fakeGenerator = { maxAttempts: 1, stream: vi.fn() };
+const unlimitedQuota = { reserve: async () => async () => {} };
 
 // ---------------------------------------------------------------------------
 // 純粋関数（DB不要）
@@ -281,7 +282,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, generator: fakeGenerator, cache },
+			{ db, generator: fakeGenerator, cache, quota: unlimitedQuota },
 			{ wordId: "w1", userId: "u1", wordSetId: "s1", lang: "ja", prompt: null },
 		);
 
@@ -309,7 +310,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, generator: fakeGenerator, cache },
+			{ db, generator: fakeGenerator, cache, quota: unlimitedQuota },
 			{ wordId: "w2", userId: "u1", wordSetId: "s1", lang: "ja", prompt: null },
 		);
 
@@ -335,7 +336,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, generator: fakeGenerator, cache },
+			{ db, generator: fakeGenerator, cache, quota: unlimitedQuota },
 			{
 				wordId: "w3",
 				userId: "u1",
@@ -354,7 +355,7 @@ describe("completeWord", () => {
 		generateWordCompletion.mockResolvedValue({ meanings: [{ meaning: "x" }] });
 		await expect(
 			completeWord(
-				{ db, generator: fakeGenerator, cache },
+				{ db, generator: fakeGenerator, cache, quota: unlimitedQuota },
 				{
 					wordId: "ghost",
 					userId: "u1",
@@ -380,7 +381,7 @@ describe("completeWord", () => {
 
 		// u1 として w-other を補完しようとしても対象が見つからない
 		await completeWord(
-			{ db, generator: fakeGenerator, cache },
+			{ db, generator: fakeGenerator, cache, quota: unlimitedQuota },
 			{
 				wordId: "w-other",
 				userId: "u1",
@@ -407,7 +408,7 @@ describe("completeWord", () => {
 		);
 
 		await completeWord(
-			{ db, generator: fakeGenerator, cache },
+			{ db, generator: fakeGenerator, cache, quota: unlimitedQuota },
 			{
 				wordId: "w-cache",
 				userId: "u1",
@@ -439,7 +440,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, generator: fakeGenerator, cache },
+			{ db, generator: fakeGenerator, cache, quota: unlimitedQuota },
 			{
 				wordId: "w-miss",
 				userId: "u1",
@@ -473,7 +474,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, generator: fakeGenerator, cache },
+			{ db, generator: fakeGenerator, cache, quota: unlimitedQuota },
 			{
 				wordId: "w-ctx",
 				userId: "u1",
@@ -514,7 +515,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, generator: fakeGenerator, cache },
+			{ db, generator: fakeGenerator, cache, quota: unlimitedQuota },
 			{
 				wordId: "w-target",
 				userId: "u1",

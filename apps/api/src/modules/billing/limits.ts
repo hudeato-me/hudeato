@@ -6,12 +6,14 @@ import {
 	type PlanLimits,
 } from "@hudeato/schema";
 import { HTTPException } from "hono/http-exception";
+import type { AiQuota } from "../ai/completion";
 import { getBillingConfig, type BillingContext } from "./config";
 import { effectivePlan, loadSubscriptionState, redisFor } from "./entitlement";
 import {
 	countUserSets,
 	countUserWords,
 	decrementAiUsage,
+	findAiUsageCount,
 	incrementAiUsage,
 } from "./repository";
 
@@ -132,14 +134,34 @@ export const reserveAiCompletion = async (
 
 	const month = usageMonth(now);
 	if (max === 0 || !(await incrementAiUsage(billing.db, userId, month, max))) {
-		throw new PlanLimitError({
-			error: "limit_exceeded",
-			limit: "aiCompletions",
-			plan: enforced.plan,
-			max,
-		});
+		throw aiLimitExceeded(enforced.plan, max);
 	}
 	return { userId, month };
+};
+
+const aiLimitExceeded = (plan: Plan, max: number) =>
+	new PlanLimitError({
+		error: "limit_exceeded",
+		limit: "aiCompletions",
+		plan,
+		max,
+	});
+
+// これから AI を呼ぶ余地があるかを、数えずに確かめる。
+// 補完を裏で走らせる前に、上限に達していることを応答で知らせるために使う。
+export const assertAiCompletionAvailable = async (
+	billing: BillingContext,
+	userId: string,
+	now: Date = new Date(),
+): Promise<void> => {
+	const enforced = await findEnforcedLimits(billing, userId);
+	if (!enforced) return;
+	const max = enforced.limits.aiCompletionsPerMonth;
+	if (max === null) return;
+
+	if ((await findAiUsageCount(billing.db, userId, usageMonth(now))) >= max) {
+		throw aiLimitExceeded(enforced.plan, max);
+	}
 };
 
 // AI の呼び出しが失敗したときに1回分を返す。
@@ -155,3 +177,11 @@ export const releaseAiCompletion = async (
 		console.error("failed to release ai completion", error);
 	}
 };
+
+// 補完の処理に渡す、AI の利用回数の枠
+export const createAiQuota = (billing: BillingContext): AiQuota => ({
+	reserve: async (userId) => {
+		const reservation = await reserveAiCompletion(billing, userId);
+		return () => releaseAiCompletion(billing, reservation);
+	},
+});

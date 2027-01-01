@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createOutbox, type OutboxEntry } from './outbox'
+import { createOutbox, type Delivery, type OutboxEntry } from './outbox'
+import { createEntryStore } from './outbox-store'
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -124,5 +125,200 @@ describe('createOutbox', () => {
         outbox.resume()
         await flush()
         expect(calls).toEqual(['old'])
+    })
+})
+
+// タブをまたいで使う保存先の代わり
+const sharedStore = () => {
+    let saved: OutboxEntry<string>[] = []
+    return {
+        load: () => structuredClone(saved),
+        save: (entries: OutboxEntry<string>[]) => void (saved = structuredClone(entries)),
+    }
+}
+
+describe('届いたか分からない記録', () => {
+    it('一度送った記録は、送り直しを待つ間も取り下げられない', async () => {
+        let saved: OutboxEntry<string>[] = []
+        const outbox = createOutbox<string>({
+            send: async () => {
+                throw new Error('返事が無い')
+            },
+            isRetryable: () => true,
+            wait: () => new Promise(() => {}),
+            save: (entries) => (saved = entries),
+        })
+        outbox.push(entry('a'), entry('b'))
+        await flush()
+        expect(outbox.cancel('a')).toBe(false)
+        expect(outbox.cancel('b')).toBe(true)
+        expect(saved).toEqual([{ id: 'a', payload: 'a', attempted: true }])
+    })
+})
+
+describe('保存先を共有する送信箱', () => {
+    it('互いの記録を消さない', () => {
+        const store = sharedStore()
+        const options = { send: async () => {}, isRetryable: () => true, isOffline: () => true, ...store }
+        const first = createOutbox<string>(options)
+        const second = createOutbox<string>(options)
+        first.push(entry('a'))
+        second.push(entry('b'))
+        first.push(entry('c'))
+        expect(store.load().map((item) => item.id)).toEqual(['a', 'b', 'c'])
+        expect(second.cancel('a')).toBe(true)
+        expect(store.load().map((item) => item.id)).toEqual(['b', 'c'])
+    })
+
+    it('順番に鍵を取り、同じ記録を二度送らない', async () => {
+        const store = sharedStore()
+        let tail: Promise<unknown> = Promise.resolve()
+        const exclusive = <T>(task: () => Promise<T>) => {
+            const next = tail.then(task)
+            tail = next.catch(() => {})
+            return next
+        }
+        const calls: string[] = []
+        let offline = true
+        const options = {
+            send: async ({ id }: OutboxEntry<string>) => void calls.push(id),
+            isRetryable: () => true,
+            isOffline: () => offline,
+            exclusive,
+            ...store,
+        }
+        const first = createOutbox<string>(options)
+        const second = createOutbox<string>(options)
+        first.push(entry('a'))
+        second.push(entry('b'))
+        offline = false
+        first.resume()
+        second.resume()
+        await flush()
+        expect(calls).toEqual(['a', 'b'])
+        expect(store.load()).toEqual([])
+    })
+})
+
+describe('他のタブがあるときの安全', () => {
+    it('他の送信箱が積んだ、二度送ると困る記録は送らない', async () => {
+        const store = sharedStore()
+        const calls: string[] = []
+        const options = {
+            send: async ({ id }: OutboxEntry<string>) => void calls.push(id),
+            isRetryable: () => true,
+            isShareable: (payload: string) => payload.startsWith('swipe'),
+            ...store,
+        }
+        const first = createOutbox<string>(options)
+        createOutbox<string>({ ...options, isOffline: () => true }).push(entry('answer'), entry('swipe'))
+        first.resume()
+        await flush()
+        expect(calls).toEqual(['swipe'])
+        expect(store.load().map((item) => item.id)).toEqual(['answer'])
+    })
+
+    it('届けた記録が保存先に戻って見えても、送り直さない', async () => {
+        const store = sharedStore()
+        const calls: string[] = []
+        const outbox = createOutbox<string>({
+            send: async ({ id }) => void calls.push(id),
+            isRetryable: () => true,
+            ...store,
+        })
+        outbox.push(entry('a'))
+        await flush()
+        store.save([entry('a')])
+        outbox.resume()
+        await flush()
+        expect(calls).toEqual(['a'])
+    })
+})
+
+describe('組の違う記録', () => {
+    it('同時に送り、同じ組と組の無い記録は順番を守る', async () => {
+        const started: string[] = []
+        const pending = new Map<string, () => void>()
+        let offline = true
+        const outbox = createOutbox<string>({
+            send: ({ id }) => {
+                started.push(id)
+                return new Promise<void>((resolve) => pending.set(id, resolve))
+            },
+            isRetryable: () => true,
+            isOffline: () => offline,
+            // 先頭の文字が組。x は組なし
+            laneOf: (payload) => (payload.startsWith('x') ? null : payload[0]),
+        })
+        outbox.push(entry('a1'), entry('b1'), entry('a2'), entry('x'), entry('c1'))
+        offline = false
+        outbox.resume()
+        const finish = async (...ids: string[]) => {
+            ids.forEach((id) => pending.get(id)?.())
+            await flush()
+        }
+        expect(started).toEqual(['a1', 'b1'])
+        await finish('a1', 'b1')
+        expect(started).toEqual(['a1', 'b1', 'a2'])
+        await finish('a2')
+        expect(started).toEqual(['a1', 'b1', 'a2', 'x'])
+        await finish('x')
+        expect(started).toEqual(['a1', 'b1', 'a2', 'x', 'c1'])
+    })
+})
+
+describe('記録の行き先', () => {
+    it('届いた・捨てた・取り下げたを知らせる', async () => {
+        const first = deferred()
+        const outbox = createOutbox<string>({
+            send: async ({ id }) => {
+                if (id === 'a') return first.promise
+                throw new Error('404')
+            },
+            isRetryable: () => false,
+        })
+        outbox.push(entry('a'), entry('b'), entry('c'))
+        const deliveries: Promise<Delivery>[] = ['a', 'b', 'c'].map((id) => outbox.delivery(id, 1000))
+        outbox.cancel('c')
+        first.resolve('log')
+        const [a, b, c] = await Promise.all(deliveries)
+        expect(a).toEqual({ status: 'sent', result: 'log' })
+        expect(b.status).toBe('dropped')
+        expect(c.status).toBe('cancelled')
+    })
+
+    it('すぐ届けられないときは、待たせずに pending を返す', async () => {
+        const offline = createOutbox<string>({
+            send: async () => {},
+            isRetryable: () => true,
+            isOffline: () => true,
+        })
+        offline.push(entry('a'))
+        expect(await offline.delivery('a', 60_000)).toEqual({ status: 'pending' })
+
+        const failing = createOutbox<string>({
+            send: async () => {
+                throw new Error('503')
+            },
+            isRetryable: () => true,
+            wait: () => new Promise(() => {}),
+        })
+        failing.push(entry('a'))
+        expect(await failing.delivery('a', 60_000)).toEqual({ status: 'pending' })
+    })
+})
+
+describe('createEntryStore', () => {
+    it('保存できない環境では、開いている間だけ手元に持つ', () => {
+        const store = createEntryStore<string>('key', () => {
+            throw new Error('使えない')
+        })
+        store.save([entry('a')])
+        expect(store.load()).toEqual([entry('a')])
+    })
+
+    it('壊れた中身は空とみなす', () => {
+        const store = createEntryStore<string>('key', () => ({ getItem: () => '{', setItem: () => {} }))
+        expect(store.load()).toEqual([])
     })
 })

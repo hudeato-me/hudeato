@@ -19,15 +19,12 @@ import { useStudyRecorder, useStudySummary } from '~/hooks/use-study'
 import { useContentContext } from '~/lib/content-context'
 import { primeQuizSound } from '~/lib/quiz-sound'
 import { dropQuizDecks, prepareQuizDeck } from '~/lib/study/quiz-deck'
-import { useStudySettings, type StudySettings } from '~/lib/study/settings'
+import { QUIZ_MIN_WORDS, reviewQuizSettings, useStudySettings, type StudySettings } from '~/lib/study/settings'
 
 export const Route = createFileRoute('/_content/study')({
     ssr: false,
     component: StudyPage,
 })
-
-// 4択を作るのに必要な言葉の数
-const QUIZ_MIN_WORDS = 4
 
 const DIRECTION_LABEL: Record<QuizDirection, string> = {
     wordToMeaning: '言葉 → 意味',
@@ -80,22 +77,27 @@ function StudyHome({ wordSetId }: { wordSetId: string }) {
     useEffect(() => {
         if (!wordSetId || !canQuiz) return
         dropQuizDecks()
-        prepareQuizDeck(wordSetId, settings.quiz, recorder.settled).catch(() => {})
+        // 「復習を始める」と「4択クイズ」の両方のぶん。範囲が同じなら1回だけ作る
+        for (const quiz of [reviewQuizSettings(settings.quiz), settings.quiz]) {
+            prepareQuizDeck(wordSetId, quiz, recorder.settled).catch(() => {})
+        }
     }, [wordSetId, canQuiz, settings.quiz, summary.data, recorder])
 
-    const start = (mode: StudyMode) => {
+    const start = (mode: StudyMode, review = false) => {
+        const search = review ? { review } : {}
         if (mode === 'quiz') {
             if (!canQuiz) return
             // 時間切れの音は指が触れていなくても鳴らすので、ここで音の準備をする
             primeQuizSound()
-            void navigate({ to: '/quiz' })
+            void navigate({ to: '/quiz', search })
             return
         }
-        if (canFlip) void navigate({ to: '/cards' })
+        if (canFlip) void navigate({ to: '/cards', search })
     }
 
     useHotkeys({
-        enter: () => start('quiz'),
+        // Enter は紙の上の主なボタンと同じ
+        enter: () => start('quiz', true),
         q: () => start('quiz'),
         c: () => start('cards'),
     })
@@ -110,9 +112,9 @@ function StudyHome({ wordSetId }: { wordSetId: string }) {
                         isError={summary.isError}
                         isFetching={summary.isFetching}
                         onRetry={() => void summary.refetch()}
-                        settingsLabel={describeQuiz(settings)}
-                        onStart={() => start('quiz')}
-                        onFlip={() => start('cards')}
+                        settingsLabel={describeQuiz({ ...settings, quiz: reviewQuizSettings(settings.quiz) })}
+                        onStart={() => start('quiz', true)}
+                        onFlip={() => start('cards', true)}
                     />
                     <ModeRow
                         title="4択クイズ"
@@ -197,35 +199,46 @@ function TodaySheet({
         )
     }
 
-    const today = summary.dueWords + summary.newWords
+    const { dueWords, newWords } = summary
     const missing = QUIZ_MIN_WORDS - summary.totalWords
+    const startLabel = dueWords > 0 ? '復習を始める' : newWords > 0 ? '解きはじめる' : '先の言葉も解いておく'
+    const isPrimary = dueWords > 0 || newWords > 0
 
     return (
         <section className={SHEET_CLASS} aria-labelledby="today-heading">
-            <h2 id="today-heading" className="text-sm text-ink-muted">
-                今日の復習
-            </h2>
             {missing > 0 ? (
-                <p className="text-phrase mt-2 text-xl leading-relaxed text-ink">
-                    4択クイズは、あと{missing}語で作れます
-                </p>
-            ) : today > 0 ? (
                 <>
-                    <p className="mt-1 text-ink">
-                        <span className="text-6xl font-medium tabular-nums">{today}</span>
-                        <span className="ml-2 text-lg">語</span>
-                    </p>
-                    <p className="mt-1 text-[13px] text-ink-muted">
-                        {[
-                            summary.dueWords > 0 && `そろそろ思い出したい ${summary.dueWords}語`,
-                            summary.newWords > 0 && `はじめて解く ${summary.newWords}語`,
-                        ]
-                            .filter(Boolean)
-                            .join('・')}
+                    <h2 id="today-heading" className="text-sm text-ink-muted">
+                        今日の復習
+                    </h2>
+                    <p className="text-phrase mt-2 text-xl leading-relaxed text-ink">
+                        4択クイズは、あと{missing}語で作れます
                     </p>
                 </>
+            ) : dueWords > 0 ? (
+                <>
+                    <h2 id="today-heading" className="text-sm text-ink-muted">
+                        今日の復習
+                    </h2>
+                    <p className="mt-1 text-ink">
+                        <span className="text-6xl font-medium tabular-nums">{dueWords}</span>
+                        <span className="ml-2 text-lg">語</span>
+                    </p>
+                    {newWords > 0 && <p className="mt-1 text-[13px] text-ink-muted">はじめて解く {newWords}語</p>}
+                </>
+            ) : newWords > 0 ? (
+                <h2 id="today-heading" className="text-phrase text-2xl leading-relaxed text-ink">
+                    {/* 文節で折り返す */}
+                    <span className="inline-block">はじめて解く言葉が、</span>
+                    <span className="inline-block tabular-nums">{newWords}語あります</span>
+                </h2>
             ) : (
-                <p className="text-phrase mt-2 text-xl leading-relaxed text-ink">今日のぶんは、もう済んでいます</p>
+                <>
+                    <h2 id="today-heading" className="text-sm text-ink-muted">
+                        今日の復習
+                    </h2>
+                    <p className="text-phrase mt-2 text-xl leading-relaxed text-ink">今日のぶんは、もう済んでいます</p>
+                </>
             )}
 
             <ul
@@ -252,13 +265,13 @@ function TodaySheet({
                 <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
                     <Button
                         size="lg"
-                        variant={today > 0 ? 'primary' : 'secondary'}
+                        variant={isPrimary ? 'primary' : 'secondary'}
                         haptic="medium"
                         onClick={onStart}
                         className="lg:min-w-56"
                     >
-                        {today > 0 ? '復習を始める' : '先の言葉も解いておく'}
-                        <Kbd combo="enter" inverse={today > 0} />
+                        {startLabel}
+                        <Kbd combo="enter" inverse={isPrimary} />
                     </Button>
                     <p className="text-center text-[13px] text-ink-muted">4択・{settingsLabel}</p>
                 </div>

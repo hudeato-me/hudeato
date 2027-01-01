@@ -1,14 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 import { useToast } from '~/components/ui/toast'
-import { useMastered, type MasteredTarget } from '~/hooks/use-mastered'
+import { isNotRecorded, LATER_NOTE, useMastered, type MasteredTarget } from '~/hooks/use-mastered'
+import { useStudyRecorder } from '~/hooks/use-study'
 import { readJson } from '~/lib/api-error'
 import { client } from '~/lib/api-client'
 import { haptic } from '~/lib/haptic'
+import type { Delivery } from '~/lib/study/outbox'
 import { invalidateWordCounts, removeWordFromCache } from '~/lib/words/cache'
 import { scheduleGroupDeletion } from '~/lib/words/deletions'
 import { runPool } from '~/lib/words/pool'
 import { isTempWordId } from '~/lib/words/word-keys'
+
+// まとめて記録するときに、返事を待つ上限。届けられないと分かれば、これより早く終わる
+const BULK_WAIT_MS = 60_000
 
 export interface BulkProgress {
   label: string
@@ -30,6 +35,7 @@ export function useBulkWords(setId: string) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const mastered = useMastered(setId)
+  const recorder = useStudyRecorder()
   const [progress, setProgress] = useState<BulkProgress | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
@@ -43,47 +49,67 @@ export function useBulkWords(setId: string) {
       abortRef.current = controller
       setProgress({ label: '覚えたにしています', finished: 0, total: targets.length })
 
-      const result = await runPool(targets, (word) => mastered.record(word.id, true), {
-        signal: controller.signal,
-        onProgress: (finished) => setProgress((current) => current && { ...current, finished }),
-      })
+      const marks = mastered.record(
+        targets.map((word) => word.id),
+        true,
+        BULK_WAIT_MS,
+      )
+      // 中止したら、まだ送っていないぶんを取り下げる
+      controller.signal.addEventListener('abort', () => marks.forEach((mark) => recorder.cancel(mark.entryId)))
+      let finished = 0
+      const results = await Promise.all(
+        marks.map(async (mark) => {
+          const delivery = await mark.delivery
+          finished += 1
+          setProgress((current) => current && { ...current, finished })
+          return { mark, delivery }
+        }),
+      )
 
       abortRef.current = null
       setProgress(null)
       mastered.settle()
 
-      const recorded = result.done.filter((entry) => entry.value.length > 0)
-      const withoutMeaning = result.done.length - recorded.length
+      const recorded = results.filter(
+        ({ delivery }) =>
+          delivery.status === 'pending' || (delivery.status === 'sent' && !isNotRecorded(delivery)),
+      )
+      const count = (match: (delivery: Delivery) => boolean) =>
+        results.filter(({ delivery }) => match(delivery)).length
+      const withoutMeaning = count(isNotRecorded)
+      const failed = count((delivery) => delivery.status === 'dropped')
+      const skipped = count((delivery) => delivery.status === 'cancelled')
       const notes = [
+        recorded.some(({ delivery }) => delivery.status === 'pending') && LATER_NOTE,
         withoutMeaning > 0 && `意味が無い${withoutMeaning}語は除きました`,
-        result.failed.length > 0 && `${result.failed.length}語は記録できませんでした`,
-        result.skipped.length > 0 && `${result.skipped.length}語は中止しました`,
+        failed > 0 && `${failed}語は記録できませんでした`,
+        skipped > 0 && `${skipped}語は中止しました`,
       ].filter(Boolean)
-      haptic(result.failed.length > 0 ? 'error' : 'success')
+      haptic(failed > 0 ? 'error' : 'success')
       toast.show({
         id: 'bulk',
-        tone: result.failed.length > 0 ? 'danger' : 'neutral',
+        tone: failed > 0 ? 'danger' : 'neutral',
         message: [`${recorded.length}語を覚えました`, ...notes].join('。'),
         action:
           recorded.length > 0
             ? {
                 label: '取り消す',
                 onAction: () => {
-                  void runPool(recorded, (entry) => mastered.undo(entry.value)).then((undone) => {
-                    mastered.settle()
-                    if (undone.failed.length > 0) {
-                      toast.show({
-                        tone: 'danger',
-                        message: `${undone.failed.length}語は元に戻せませんでした`,
-                      })
-                    }
-                  })
+                  void Promise.all(recorded.map(({ mark }) => mastered.undo(mark, BULK_WAIT_MS))).then(
+                    (undone) => {
+                      mastered.settle()
+                      const remaining = undone.filter((delivery) => delivery.status === 'dropped').length
+                      if (remaining > 0) {
+                        toast.show({ tone: 'danger', message: `${remaining}語は元に戻せませんでした` })
+                      }
+                    },
+                  )
                 },
               }
             : undefined,
       })
     },
-    [mastered, toast],
+    [mastered, recorder, toast],
   )
 
   const deleteAll = useCallback(

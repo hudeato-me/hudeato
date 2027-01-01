@@ -13,6 +13,7 @@ import {
 } from "@hudeato/schema";
 import { Bindings, WordsRouteVariables } from "../types";
 import { findWordForUser } from "../modules/study/repository";
+import { findRecordedSwipe } from "../modules/cards/repository";
 import {
 	generateCardDeck,
 	loadCards,
@@ -71,6 +72,21 @@ const cards = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 			const body = c.req.valid("json");
 			const db = c.get("db");
 			const userId = c.get("userId");
+			const key = body.clientReviewId
+				? { userId, id: body.clientReviewId }
+				: undefined;
+
+			// 送り直しは、その後に言葉が消えていても記録済みとして返す（鍵は本人のものしか引けない）
+			const recorded = key && (await findRecordedSwipe(db, key));
+			if (recorded) {
+				if (recorded.wordId !== body.wordId) {
+					return c.json({ error: "Conflict", data: null } as const, 409);
+				}
+				return c.json(
+					{ success: true, ...recorded.response } satisfies CardSwipeResponse,
+					201,
+				);
+			}
 
 			// 対象の単語がログインユーザー・セットに属するか確認
 			const owned = await findWordForUser(db, userId, setId, body.wordId);
@@ -78,7 +94,7 @@ const cards = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 				return c.json({ error: "Not Found", data: null } as const, 404);
 			}
 
-			const result = await recordCardSwipe(db, body);
+			const result = await recordCardSwipe(db, body, key);
 			return c.json(
 				{ success: true, ...result } satisfies CardSwipeResponse,
 				201,

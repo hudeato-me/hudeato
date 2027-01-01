@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
-import type { StudyScope } from "@hudeato/schema";
-import { reviewLog, reviewState, word, wordMeaning } from "../../db";
+import { CardSwipeResponseSchema, type StudyScope } from "@hudeato/schema";
+import { clientReview, reviewLog, reviewState, word, wordMeaning } from "../../db";
 import { Db } from "../../types/words-route-type";
 import {
 	answerableMeaning,
@@ -101,6 +101,33 @@ export const findCardWordsByIds = async (
 // スワイプ記録。
 // ---------------------------------------------------------------------------
 
+// 送り直しを見分ける鍵。ID はクライアントが作るため、必ず userId と組で扱う
+export type ClientReviewKey = { userId: string; id: string };
+
+const RecordedSwipeSchema = CardSwipeResponseSchema.omit({ success: true });
+
+// 同じ clientReviewId で記録済みなら、そのときの言葉と応答を返す
+export const findRecordedSwipe = async (
+	db: Pick<Db, "select">,
+	key: ClientReviewKey,
+) => {
+	const [recorded] = await db
+		.select({ wordId: clientReview.wordId, response: clientReview.response })
+		.from(clientReview)
+		.where(
+			and(
+				eq(clientReview.userId, key.userId),
+				eq(clientReview.clientReviewId, key.id),
+			),
+		);
+	return (
+		recorded && {
+			wordId: recorded.wordId,
+			response: RecordedSwipeSchema.parse(recorded.response),
+		}
+	);
+};
+
 // カードのスワイプ結果を1トランザクションで記録する。
 // カードは単語1枚・評価も単語単位なので、配下の meaning に同じ結果を適用する。
 // ただし対象はカードに表示された意味だけ（空欄の意味は裏面に出ないため、
@@ -113,11 +140,34 @@ export const findCardWordsByIds = async (
 // 呼び出し元で対象 word の所有確認を済ませている前提。
 // 表示できる意味を1件も持たない単語（デッキに出ないはず）の場合は
 // 何も記録せず isRemembered=false と空の reviewLogIds を返す。
+// clientReview を渡すと、同じ ID の2回目以降は何も変えず最初の応答を返す。
 export const saveCardSwipe = async (
 	db: Db,
 	params: { wordId: string; remembered: boolean },
+	key?: ClientReviewKey,
 ) => {
 	return db.transaction(async (tx) => {
+		if (key) {
+			// 送り直しが重なっても、書き込みは順に進むのでここで気づける
+			const recorded = await findRecordedSwipe(tx, key);
+			if (recorded) return recorded.response;
+		}
+		const remember = async (response: {
+			isRemembered: boolean;
+			isMastered: boolean;
+			reviewLogIds: string[];
+		}) => {
+			if (key) {
+				await tx.insert(clientReview).values({
+					userId: key.userId,
+					clientReviewId: key.id,
+					wordId: params.wordId,
+					response,
+				});
+			}
+			return response;
+		};
+
 		// 変更前の状態も同じ1回の問い合わせで読み、スワイプの往復を増やさない
 		const meanings = await tx
 			.select({
@@ -140,7 +190,7 @@ export const saveCardSwipe = async (
 			.orderBy(asc(wordMeaning.slot));
 
 		if (meanings.length === 0) {
-			return { isRemembered: false, isMastered: false, reviewLogIds: [] };
+			return remember({ isRemembered: false, isMastered: false, reviewLogIds: [] });
 		}
 
 		const swipeId = crypto.randomUUID();
@@ -179,7 +229,7 @@ export const saveCardSwipe = async (
 
 		const isMastered = await recalcMasteredInTx(tx, params.wordId);
 
-		return { isRemembered: params.remembered, isMastered, reviewLogIds };
+		return remember({ isRemembered: params.remembered, isMastered, reviewLogIds });
 	});
 };
 

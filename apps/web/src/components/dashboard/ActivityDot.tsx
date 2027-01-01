@@ -11,6 +11,11 @@ function seededRandom(seed: number) {
   return value - Math.floor(value)
 }
 
+// 集めた日（1語以上）の墨の濃さ。集めた量の4段階
+const INK_BY_LEVEL = [0.3, 0.46, 0.62, 0.8]
+// 集めていない日は、にじみの無いごく小さな点にする。集めた日の薄い墨と取り違えないように
+const EMPTY_DOT = { radius: 1.3, opacity: 0.28 }
+
 function createBrushBlobPath(seed: number, cx: number, cy: number, radius: number) {
   const pointCount = 14
   const points = Array.from({ length: pointCount }, (_, index) => {
@@ -31,11 +36,8 @@ function createBrushBlobPath(seed: number, cx: number, cy: number, radius: numbe
   }, '') + ' Z'
 }
 
-export function ActivityDot({ seed, level, label, isToday }: ActivityDotProps) {
-  const opacityMap = [0.08, 0.22, 0.38, 0.55, 0.72]
-  const normalizedLevel = Math.min(Math.max(level, 0), opacityMap.length - 1)
-  const opacity = opacityMap[normalizedLevel]
-
+// 筆で置いた墨のにじみ。日ごとに形が少し違う
+function InkBlot({ seed, opacity }: { seed: number; opacity: number }) {
   const cx = 10 + (seededRandom(seed * 5) - 0.5) * 1
   const cy = 10 + (seededRandom(seed * 7) - 0.5) * 1
   const dotFillScale = 1.2
@@ -59,24 +61,35 @@ export function ActivityDot({ seed, level, label, isToday }: ActivityDotProps) {
   const blurId = `brush-dot-blur-${seed}`
 
   return (
+    <>
+      <defs>
+        <filter id={blurId} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="0.45" />
+        </filter>
+      </defs>
+      <g filter={`url(#${blurId})`}>
+        <path d={corePath} fill="currentColor" opacity={opacity} />
+        <path d={washPathA} fill="currentColor" opacity={opacity * 0.3} />
+        <path d={washPathB} fill="currentColor" opacity={opacity * 0.25} />
+      </g>
+    </>
+  )
+}
+
+export function ActivityDot({ seed, level, label, isToday }: ActivityDotProps) {
+  return (
     <div className="relative group flex items-center justify-center h-[var(--cell-size)] w-[var(--cell-size)]">
       <svg aria-hidden="true" viewBox="0 0 20 20" className="w-full h-full text-ink">
-        <defs>
-          <filter id={blurId} x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="0.45" />
-          </filter>
-        </defs>
-
         {/* 今日の升は細い輪で示す */}
         {isToday && (
           <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1" opacity="0.55" />
         )}
 
-        <g filter={`url(#${blurId})`}>
-          <path d={corePath} fill="currentColor" opacity={Math.max(opacity - 0.1, 0.08)} />
-          <path d={washPathA} fill="currentColor" opacity={Math.max(opacity - 0.16, 0.06)} />
-          <path d={washPathB} fill="currentColor" opacity={Math.max(opacity - 0.24, 0.05)} />
-        </g>
+        {level > 0 ? (
+          <InkBlot seed={seed} opacity={INK_BY_LEVEL[Math.min(level, INK_BY_LEVEL.length) - 1]} />
+        ) : (
+          <circle cx="10" cy="10" r={EMPTY_DOT.radius} fill="currentColor" opacity={EMPTY_DOT.opacity} />
+        )}
       </svg>
       {label && (
         <div className="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-ink text-paper text-[10px] px-2 py-1 rounded-md z-50 whitespace-nowrap shadow-md">

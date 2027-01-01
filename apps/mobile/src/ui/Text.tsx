@@ -52,6 +52,7 @@ export function Text({
   align,
   style,
   accessibilityRole,
+  numberOfLines,
   ...props
 }: TextProps) {
   const isHeading = variant === 'display' || variant === 'title'
@@ -63,8 +64,10 @@ export function Text({
       lineBreakStrategyIOS="push-out"
       textBreakStrategy="balanced"
       {...props}
+      numberOfLines={numberOfLines}
       style={[
-        webPhraseWrap,
+        // 行数を限る文では、web の折り返し指定が省略記号を打ち消すので付けない
+        !numberOfLines && webPhraseWrap,
         typography[variant],
         { color: TONES[tone], textAlign: align },
         // 埋め込み書体に太さを指定すると OS の書体に置き換わるので、400 に固定する

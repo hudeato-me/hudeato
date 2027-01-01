@@ -13,6 +13,8 @@ export const haptics = {
   selection: () => run(() => Haptics.selectionAsync()),
   /** ボタンを押した */
   press: () => run(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
+  /** 紙片が自分の場所に収まった */
+  land: () => run(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft)),
   /** 集めた・保存した・正解した */
   success: () => run(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
   /** 取り消せない操作の確認や、上限への到達 */

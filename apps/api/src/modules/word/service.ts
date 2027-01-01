@@ -18,7 +18,7 @@ import {
 	deleteWordById,
 	type WordListPosition,
 } from "./repository";
-import { countDueWords } from "../study/repository";
+import { countDueWords, countSetReview } from "../study/repository";
 
 import {
 	WORD_TEXTS_MAX,
@@ -111,10 +111,10 @@ export const getDashboard = async (
 	userId: string,
 	wordSetId: string,
 ) => {
-	const [counts, dueWords, dueWordsInSet, recentWords, activityTimestamps] = await Promise.all([
+	const [counts, dueWords, setReview, recentWords, activityTimestamps] = await Promise.all([
 		countData(db, userId),
 		countDueWords(db, userId),
-		countDueWords(db, userId, new Date(), wordSetId),
+		countSetReview(db, userId, wordSetId),
 		findWordsBySet(db, userId, wordSetId, 10),
 		getActivityTimestamps(db, userId),
 	]);
@@ -125,7 +125,9 @@ export const getDashboard = async (
 		// 今日の復習: 次回出題日が来ている言葉の数（一度も解いていない言葉は含めない）
 		dueWords,
 		// ホームから始める学習は選択中のセットが対象なので、そのぶんも分けて返す
-		dueWordsInSet,
+		dueWordsInSet: setReview.dueWords,
+		// 一度も解いていない言葉は、復習の数に混ぜずに別に出す
+		newWordsInSet: setReview.newWords,
 		activityTimestamps,
 		recentWords: recentWords.map((item) => ({
 			id: item.id,

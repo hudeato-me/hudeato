@@ -17,6 +17,7 @@ import { ErrorState } from '~/components/ui/ErrorState'
 import { Sheet } from '~/components/ui/Sheet'
 import { useHotkeys } from '~/hooks/use-hotkeys'
 import { useIsDesktop } from '~/hooks/use-media-query'
+import { useOwnedCache } from '~/hooks/use-owned-cache'
 import { useSelectedWordSet } from '~/hooks/use-selected-word-set'
 import { useWordSets } from '~/hooks/use-words'
 import { cn } from '~/lib/cn'
@@ -41,8 +42,13 @@ export const Route = createFileRoute('/_content')({
             <DefaultCatchBoundary {...props} />
         ),
     pendingComponent: AppSkeleton,
-    component: ContentLayout,
+    component: OwnedContentLayout,
 })
+
+function OwnedContentLayout() {
+    const { session } = Route.useRouteContext()
+    return useOwnedCache(session.user.id) ? <ContentLayout /> : <AppSkeleton />
+}
 
 function ContentLayout() {
     const { session } = Route.useRouteContext()

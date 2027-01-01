@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import { useToast } from '~/components/ui/toast'
 import { authClient } from '~/lib/auth-client'
+import { clearUserCache } from '~/lib/query-client'
 
 /** ログアウトしてログイン画面へ移り、この端末に残したデータを消す。 */
 export function useLogout() {
@@ -26,9 +27,7 @@ export function useLogout() {
         }
         // 先に画面を離れる。表示中にキャッシュを消すと、取り直しが 401 になり戻り先つきで飛ばされる
         await router.navigate({ to: '/login' })
-        queryClient.clear()
-        const { del } = await import('idb-keyval')
-        await del('REACT_QUERY_OFFLINE_CACHE')
+        await clearUserCache(queryClient)
     }, [queryClient, router, toast])
 
     return logout

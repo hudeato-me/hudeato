@@ -6,7 +6,6 @@ import {
   createRootRoute,
 } from '@tanstack/react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { persistQueryClient } from '@tanstack/react-query-persist-client'
 import * as React from 'react'
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
 import { MotionConfig } from 'motion/react'
@@ -14,7 +13,7 @@ import { NotFound } from '~/components/NotFound'
 import { ToastProvider } from '~/components/ui/toast'
 import appCss from '~/styles/app.css?url'
 import { seo } from '~/utils/seo'
-import { createQueryClient, asyncPersister } from '~/lib/query-client'
+import { createQueryClient, persistUserCache } from '~/lib/query-client'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -72,14 +71,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   const [queryClient] = React.useState(() => createQueryClient())
 
   React.useEffect(() => {
-    persistQueryClient({
-      queryClient,
-      persister: asyncPersister,
-      maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-      // 保存済みデータの形を変えたら上げる（v2: 意味に id を追加。id の無い古いデータで
-      // 編集すると学習記録が消えるため、古い保存分は使わない）
-      buster: 'v2',
-    })
+    persistUserCache(queryClient)
   }, [])
 
   return (

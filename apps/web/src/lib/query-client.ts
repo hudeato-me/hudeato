@@ -1,6 +1,11 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import { persistQueryClient } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
+
+const PERSIST_KEY = 'REACT_QUERY_OFFLINE_CACHE';
+// 端末に残したデータが誰のものか
+const OWNER_KEY = 'hudeato:cache-owner';
 
 export const createQueryClient = () => new QueryClient({
   defaultOptions: {
@@ -12,7 +17,8 @@ export const createQueryClient = () => new QueryClient({
 });
 
 // Tanstack Queryが呼び出すメソッドをidb-keyvalのメソッドを使って実装する
-export const asyncPersister = createAsyncStoragePersister({
+const asyncPersister = createAsyncStoragePersister({
+  key: PERSIST_KEY,
   storage: {
     getItem: async (key) => await get(key),
     setItem: async (key, value) => await set(key, value),
@@ -22,3 +28,42 @@ export const asyncPersister = createAsyncStoragePersister({
   serialize: (client) => client as unknown as string,
   deserialize: (cachedString) => cachedString as unknown as any,
 });
+
+let markRestored: () => void;
+// 端末からの復元が終わったら解決する。復元より先に消すと、消したはずのデータが戻ってくる
+const restored = new Promise<void>((resolve) => {
+  markRestored = resolve;
+});
+
+/** キャッシュを端末から復元し、以降の変化を保存する。 */
+export function persistUserCache(queryClient: QueryClient) {
+  const [, restorePromise] = persistQueryClient({
+    queryClient,
+    persister: asyncPersister,
+    maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
+    // 保存済みデータの形を変えたら上げる（v2: 意味に id を追加。id の無い古いデータで
+    // 編集すると学習記録が消えるため、古い保存分は使わない）
+    buster: 'v2',
+  });
+  restorePromise.catch(console.error).finally(() => markRestored());
+}
+
+/** ログイン中の人に紐づくデータを、メモリと端末の両方から消す。 */
+export async function clearUserCache(queryClient: QueryClient) {
+  queryClient.clear();
+  // 端末の保存領域が使えない環境では、残るものも無いので続行する
+  await del(PERSIST_KEY).catch(() => {});
+}
+
+/** 残っているのが別の人のデータなら、画面に出る前に消して持ち主を入れ替える。 */
+export async function claimUserCache(queryClient: QueryClient, userId: string) {
+  await restored;
+  try {
+    if (window.localStorage.getItem(OWNER_KEY) === userId) return;
+    await clearUserCache(queryClient);
+    window.localStorage.setItem(OWNER_KEY, userId);
+  } catch {
+    // 持ち主を記録できない環境では、毎回消して取り直す
+    await clearUserCache(queryClient);
+  }
+}

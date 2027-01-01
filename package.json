@@ -4,6 +4,7 @@
   "scripts": {
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
+    "test": "pnpm -r --if-present test",
     "typecheck": "turbo run typecheck",
     "dev": "turbo run dev"
   },

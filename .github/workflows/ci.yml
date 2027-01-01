@@ -37,6 +37,10 @@ jobs:
       - name: Lint
         run: pnpm -r lint
 
+      # api はカバレッジを取るため次のステップで走らせる
+      - name: Test (packages)
+        run: pnpm -r --if-present --filter '!api' test
+
       - name: Test (with coverage)
         run: pnpm --filter api test:coverage
 

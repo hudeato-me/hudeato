@@ -186,6 +186,25 @@ export function createOutbox<Payload>({
         }
     }
 
+    const resume = () => {
+        wake?.()
+        void run()
+    }
+
+    const idle = (timeoutMs: number) => {
+        sync()
+        if (sendable().length === 0) return Promise.resolve()
+        return Promise.race([
+            new Promise<void>((resolve) => idleWaiters.push(resolve)),
+            new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+        ])
+    }
+
+    const remaining = () => {
+        sync()
+        return queue.length
+    }
+
     return {
         push(...added: OutboxEntry<Payload>[]) {
             added.forEach((entry) => ownIds.add(entry.id))
@@ -219,18 +238,34 @@ export function createOutbox<Payload>({
             })
         },
         /** 通信が戻ったとき、待たずに送り直す */
-        resume() {
-            wake?.()
-            void run()
-        },
+        resume,
         /** 全部届くまで待つ。timeoutMs を過ぎたら待つのをやめる */
-        idle(timeoutMs: number): Promise<void> {
+        idle,
+        /**
+         * 端末の記録を消す前に、残っているものをすべて送る。送れずに残った件数を返す。
+         * 他の送信箱が積んだ記録は、持ち主が送り終えるのを graceMs 待ってから引き取る
+         */
+        async flush(timeoutMs: number, graceMs: number): Promise<number> {
+            if (isOffline()) return remaining()
+            const deadline = Date.now() + timeoutMs
+            resume()
+            await idle(timeoutMs)
             sync()
-            if (sendable().length === 0) return Promise.resolve()
-            return Promise.race([
-                new Promise<void>((resolve) => idleWaiters.push(resolve)),
-                new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
-            ])
+            if (queue.length > sendable().length) {
+                await wait(graceMs)
+                sync()
+                queue.forEach((entry) => ownIds.add(entry.id))
+                resume()
+                await idle(Math.max(0, deadline - Date.now()))
+            }
+            return remaining()
+        },
+        /** まだ届いていないものを捨てる（ログアウトで端末の記録を消すとき） */
+        clear() {
+            update(() => [])
+            ;[...waiters.keys()].forEach((id) => notify(id, { status: 'cancelled' }))
+            wake?.()
+            settle()
         },
         size: () => queue.length,
         subscribe(listener: () => void) {

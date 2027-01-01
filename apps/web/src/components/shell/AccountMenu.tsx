@@ -24,7 +24,7 @@ function Avatar({ name }: { name: string }) {
 /** アカウントの操作（設定・ログアウト）。row はサイドバー、icon はスマホのヘッダー。 */
 export function AccountMenu({ account, variant }: { account: Account; variant: 'row' | 'icon' }) {
   const navigate = useNavigate()
-  const logout = useLogout()
+  const { logout } = useLogout()
 
   const items: MenuItem[] = [
     {

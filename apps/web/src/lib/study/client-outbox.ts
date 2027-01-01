@@ -136,6 +136,16 @@ export function studyOutbox(userId: string, queryClient: QueryClient): Outbox<St
     return outbox
 }
 
+/** この端末に残した送信箱を消す。送れていない記録も捨てる */
+export function discardStudyOutbox(userId: string) {
+    if (instance?.userId === userId) instance.outbox.clear()
+    try {
+        window.localStorage.removeItem(storageKey(userId))
+    } catch {
+        // 保存できない環境では、残っているものも無い
+    }
+}
+
 /** 記録を積む。返した id（records と同じ並び）で取り下げ・取り消し・行き先の確認ができる */
 export function recordStudy(outbox: Outbox<StudyRecord>, records: StudyRecord[]): string[] {
     const entries = records.map((payload) => ({ id: crypto.randomUUID(), payload }))

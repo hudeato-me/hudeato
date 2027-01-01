@@ -231,7 +231,7 @@ function ToastCard({
         {toast.tone === 'danger' && (
           <LuCircleAlert aria-hidden className="shrink-0 text-lg text-danger" />
         )}
-        <span className="min-w-0 flex-1 py-1.5 leading-snug [overflow-wrap:anywhere]">{toast.message}</span>
+        <span className="min-w-0 flex-1 py-1.5 leading-snug [overflow-wrap:anywhere] [word-break:auto-phrase]">{toast.message}</span>
         {toast.action && (
           <button
             type="button"

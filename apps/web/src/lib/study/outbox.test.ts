@@ -322,3 +322,69 @@ describe('createEntryStore', () => {
         expect(store.load()).toEqual([])
     })
 })
+
+describe('端末の記録を消すとき', () => {
+    it('捨てると保存先も空になり、送り直しを待っていたものは送らない', async () => {
+        const store = sharedStore()
+        const calls: string[] = []
+        const outbox = createOutbox<string>({
+            send: async ({ id }) => {
+                calls.push(id)
+                throw new Error('offline')
+            },
+            isRetryable: () => true,
+            wait: () => new Promise(() => {}),
+            ...store,
+        })
+        outbox.push(entry('a'), entry('b'))
+        await flush()
+        const delivery = outbox.delivery('b', 60_000)
+        outbox.clear()
+        await flush()
+        expect(store.load()).toEqual([])
+        expect(calls).toEqual(['a'])
+        expect((await delivery).status).not.toBe('sent')
+    })
+
+    it('送り切ってから 0 を返し、送れないときは残った件数を返す', async () => {
+        const sent = createOutbox<string>({ send: async () => {}, isRetryable: () => true, ...sharedStore() })
+        sent.push(entry('a'))
+        expect(await sent.flush(1000, 0)).toBe(0)
+
+        const offline = createOutbox<string>({
+            send: async () => {},
+            isRetryable: () => true,
+            isOffline: () => true,
+            ...sharedStore(),
+        })
+        offline.push(entry('a'), entry('b'))
+        expect(await offline.flush(1000, 0)).toBe(2)
+
+        const failing = createOutbox<string>({
+            send: async () => {
+                throw new Error('503')
+            },
+            isRetryable: () => true,
+            wait: () => new Promise(() => {}),
+            ...sharedStore(),
+        })
+        failing.push(entry('a'))
+        expect(await failing.flush(20, 0)).toBe(1)
+    })
+
+    it('持ち主が送り終えなかった記録は、引き取って送る', async () => {
+        const store = sharedStore()
+        const calls: string[] = []
+        const options = {
+            send: async ({ id }: OutboxEntry<string>) => void calls.push(id),
+            isRetryable: () => true,
+            isShareable: () => false,
+            ...store,
+        }
+        const outbox = createOutbox<string>(options)
+        createOutbox<string>({ ...options, isOffline: () => true }).push(entry('answer'))
+        expect(await outbox.flush(1000, 0)).toBe(0)
+        expect(calls).toEqual(['answer'])
+        expect(store.load()).toEqual([])
+    })
+})

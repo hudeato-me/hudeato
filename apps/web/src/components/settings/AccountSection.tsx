@@ -15,7 +15,7 @@ import { SessionsGroup } from './SessionsGroup'
 import { SettingsGroup } from './SettingsGroup'
 
 export function AccountSection({ session }: { session: Session }) {
-    const logout = useLogout()
+    const { logout, isLeaving } = useLogout()
     const config = useQuery({ queryKey: authConfigKey, queryFn: () => fetchAuthConfig() }).data
     const accounts = useLinkedAccounts()
     const providers = accounts.data?.map((account) => account.providerId)
@@ -52,7 +52,12 @@ export function AccountSection({ session }: { session: Session }) {
             <SessionsGroup currentToken={session.session.token} />
 
             <div className="mt-7 flex justify-center">
-                <Button variant="secondary" icon={<LuLogOut aria-hidden />} onClick={() => void logout()}>
+                <Button
+                    variant="secondary"
+                    icon={<LuLogOut aria-hidden />}
+                    loading={isLeaving}
+                    onClick={() => void logout()}
+                >
                     ログアウト
                 </Button>
             </div>

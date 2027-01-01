@@ -1,7 +1,7 @@
 import { WORD_FIELDS } from '@hudeato/schema'
 import type { QuizChoiceOrigin, QuizDirection } from '@hudeato/schema'
 import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useTransform, type MotionValue } from 'motion/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { LuPencil, LuVolume2, LuVolumeX } from 'react-icons/lu'
 import { QuickEditDialog, type QuickEditTarget, type WordEdit } from '~/components/study/QuickEditDialog'
 import { StudyHeader } from '~/components/study/StudyHeader'
@@ -14,7 +14,7 @@ import { useQuizExplanation } from '~/hooks/use-quiz'
 import { useTtsPlayer, useVoiceEnabled } from '~/hooks/use-tts'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
-import { isKeyboardInput, SPRING_UI, TRANSITION, useReducedMotion } from '~/lib/motion'
+import { DURATION, isKeyboardInput, SPRING_UI, TRANSITION, useReducedMotion } from '~/lib/motion'
 import { playQuizAnswerSound, primeQuizSound } from '~/lib/quiz-sound'
 import type { QuizQuestion, QuizSessionItem, QuizTimeLimit } from '~/types'
 import { QuizChoices, type QuizAnswer } from './QuizChoices'
@@ -302,6 +302,9 @@ function QuestionPaper({
     const frozenRef = useRef(answer)
     if (isPresent) frozenRef.current = answer
     const shown = frozenRef.current
+    const isReduced = useReducedMotion()
+    const slotRef = useRef<HTMLDivElement>(null)
+    const { promptRef, promptY, coveredHeight } = usePromptSlide(shown !== null, slotRef, isReduced)
 
     return (
         <div
@@ -310,29 +313,69 @@ function QuestionPaper({
             className="paper-grain relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-paper-raised shadow-[0_1px_0_#fff,0_2px_0_#e3dfd5,0_6px_16px_rgb(29_28_26_/_0.07)]"
         >
             <p className="px-5 pt-4 text-[13px] text-ink-muted">{PROMPT_LABEL[direction]}</p>
-            <div className="flex min-h-0 flex-1 overflow-y-auto px-6 py-2">
-                <p
-                    className={cn(
-                        'm-auto max-w-full break-words text-center text-ink',
-                        promptSize(question.prompt),
-                        direction === 'wordToMeaning' ? 'font-word' : 'text-phrase',
-                    )}
+            {/* 答える前は言葉が紙の中央。答えると言葉が上へ寄り、空いた下に答えが現れる */}
+            <div className="relative min-h-0 flex-1">
+                {/* 箱は縮めず下の余白で寄せる。滑っている途中の言葉が切れないように */}
+                <div className="absolute inset-0 flex overflow-y-auto px-6 pt-2" style={{ paddingBottom: coveredHeight + 8 }}>
+                    <motion.p
+                        ref={promptRef}
+                        style={{ y: promptY }}
+                        className={cn(
+                            'm-auto max-w-full break-words text-center text-ink',
+                            promptSize(question.prompt),
+                            direction === 'wordToMeaning' ? 'font-word' : 'text-phrase',
+                        )}
+                    >
+                        {question.prompt}
+                    </motion.p>
+                </div>
+                <div
+                    ref={slotRef}
+                    className="absolute inset-x-0 bottom-0 flex h-[50%] max-h-60 min-h-20 flex-col [@media(max-height:700px)]:h-[44%] [@media(max-height:700px)]:min-h-16"
                 >
-                    {question.prompt}
-                </p>
-            </div>
-            {/* 答え合わせの欄は先に場所を取り、現れても問題文が動かないようにする */}
-            <div
-                className={cn(
-                    'flex h-[44%] max-h-60 min-h-20 shrink-0 flex-col border-t border-dashed px-5 pt-2 [@media(max-height:700px)]:h-[38%] [@media(max-height:700px)]:min-h-16',
-                    shown ? 'border-line-strong' : 'border-transparent',
-                )}
-            >
-                {shown && <Explanation wordSetId={wordSetId} question={question} answer={shown} onEdit={onEdit} />}
+                    {shown && (
+                        <Explanation
+                            wordSetId={wordSetId}
+                            question={question}
+                            answer={shown}
+                            isWordAnswer={direction === 'meaningToWord'}
+                            onEdit={onEdit}
+                        />
+                    )}
+                </div>
             </div>
             <TimerLine remaining={remaining} isStopped={shown !== null} />
         </div>
     )
+}
+
+/**
+ * 答えが出たら、問題文の下を答えの欄に明け渡す。並びは一度に変え、
+ * 変わる前の位置から transform で滑らせる（高さは動かさない）
+ */
+function usePromptSlide(isShown: boolean, slotRef: RefObject<HTMLDivElement | null>, isReduced: boolean) {
+    const promptRef = useRef<HTMLParagraphElement>(null)
+    const promptY = useMotionValue(0)
+    const [coveredHeight, setCoveredHeight] = useState(0)
+    // 直前に描いたときの位置（滑り始める場所）と、そのとき覆っていた高さ
+    const lastRef = useRef({ top: 0, covered: 0 })
+
+    useLayoutEffect(() => {
+        setCoveredHeight(isShown ? (slotRef.current?.offsetHeight ?? 0) : 0)
+    }, [isShown, slotRef])
+
+    useLayoutEffect(() => {
+        const prompt = promptRef.current
+        if (!prompt) return
+        const from = lastRef.current
+        lastRef.current = { top: prompt.offsetTop, covered: coveredHeight }
+        if (from.covered === coveredHeight || isReduced) return
+        // set だと移し替えを速さと数え、ばねが一度逆へ振れる
+        promptY.jump(from.top - prompt.offsetTop)
+        void animate(promptY, 0, isKeyboardInput() ? TRANSITION.exit : SPRING_UI)
+    })
+
+    return { promptRef, promptY, coveredHeight }
 }
 
 // 残りがこの割合を切ったら、線を朱にする
@@ -356,11 +399,14 @@ function Explanation({
     wordSetId,
     question,
     answer,
+    isWordAnswer,
     onEdit,
 }: {
     wordSetId: string
     question: QuizQuestion
     answer: QuizAnswer
+    /** 答えが集めた言葉そのものか */
+    isWordAnswer: boolean
     onEdit: () => void
 }) {
     // 送り出す紙は DOM を並べ替えられることがあり、CSS の動きは最初からやり直される
@@ -378,14 +424,21 @@ function Explanation({
         : []
 
     return (
-        <div className={cn('flex min-h-0 flex-1 flex-col', isPresent && 'animate-ink-appear')}>
+        <div
+            // 問題文が上へ抜けてから現れる（重なって読めなくならないように）
+            style={isPresent && !isKeyboardInput() ? { animationDelay: `${DURATION.exit}s` } : undefined}
+            className={cn(
+                'paper-grain flex min-h-0 flex-1 flex-col border-t border-dashed border-line-strong bg-paper-raised px-5 pt-2',
+                isPresent && 'animate-ink-appear',
+            )}
+        >
             <div className="flex min-h-9 shrink-0 items-center gap-2">
                 <p
                     role="status"
                     className={cn('shrink-0 text-sm font-medium', answer.correct ? 'text-success' : 'text-ink')}
                 >
                     {VERDICT[answer.correct ? 'correct' : answer.reason]}
-                    <span className="sr-only">。{question.choices[question.correctIndex]}</span>
+                    {!answer.correct && <span className="sr-only">。{question.choices[question.correctIndex]}</span>}
                 </p>
                 {meaning && (
                     <p className="min-w-0 truncate text-[13px] text-ink-muted">
@@ -406,6 +459,19 @@ function Explanation({
                     <Kbd>E</Kbd>
                 </Button>
             </div>
+            {/* 正解なら解説は取りに行かず、答えそのものをもう一度目に入れる */}
+            {answer.correct && (
+                <div className="flex min-h-0 flex-1 overflow-y-auto pb-2">
+                    <p
+                        className={cn(
+                            'm-auto max-w-full break-words text-center text-ink',
+                            isWordAnswer ? 'font-word text-2xl leading-snug' : 'text-phrase text-lg leading-relaxed',
+                        )}
+                    >
+                        {question.choices[question.correctIndex]}
+                    </p>
+                </div>
+            )}
             {!answer.correct && (
                 <div className="min-h-0 flex-1 overflow-y-auto">
                     {word.isPending ? (

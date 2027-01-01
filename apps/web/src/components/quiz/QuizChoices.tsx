@@ -172,8 +172,8 @@ function Choice({
                 onClick={onPress}
                 style={{ transitionDelay: `${delay}s` }}
                 className={cn(
-                    // 下の余白は、答え合わせで添える言葉の場所。低い画面では全体を詰める
-                    'flex min-h-16 w-full items-center gap-3 rounded-card border pt-3 pb-5 pl-3 pr-11 text-left [@media(max-height:700px)]:min-h-13 [@media(max-height:700px)]:pt-1.5 [@media(max-height:700px)]:pb-4 transition-[background-color,border-color,transform] active:scale-[0.99]',
+                    // 右の余白は、答え合わせで出す「直す」の場所。低い画面では全体を詰める
+                    'flex min-h-16 w-full items-center gap-3 rounded-card border py-2 pl-3 pr-11 text-left [@media(max-height:700px)]:min-h-13 [@media(max-height:700px)]:py-1.5 transition-[background-color,border-color,transform] active:scale-[0.99]',
                     STATE_CLASS[state],
                 )}
             >
@@ -191,38 +191,47 @@ function Choice({
                 </span>
                 <span
                     className={cn(
-                        'relative min-w-0 break-words leading-snug',
+                        'min-w-0 flex-1 break-words leading-snug',
                         isWord ? 'font-word text-lg' : isLong ? 'text-[13px]' : 'text-[15px]',
                         state === 'rest' ? 'text-ink-muted' : 'text-ink',
                     )}
                 >
-                    <span className={cn(isLong ? 'line-clamp-3 [@media(max-height:700px)]:line-clamp-2' : 'line-clamp-2')}>
-                        {text}
+                    {/* 一筆は文字の長さに合わせる */}
+                    <span className="relative inline-block max-w-full align-middle">
+                        <span className={cn(isLong ? 'line-clamp-3 [@media(max-height:700px)]:line-clamp-2' : 'line-clamp-2')}>
+                            {text}
+                        </span>
+                        {isInked && (
+                            <BrushStroke
+                                variant="answer"
+                                drawOnMount
+                                delayMs={delay * 1000}
+                                className="absolute -bottom-1 left-0 h-1.5 text-success"
+                            />
+                        )}
                     </span>
-                    {isInked && (
-                        <BrushStroke
-                            variant="answer"
-                            drawOnMount
-                            delayMs={delay * 1000}
-                            className="absolute -bottom-1 left-0 h-1.5 text-success"
-                        />
+                </span>
+                {/* 何の言葉だったか。答える前から場所を取り、答えても行の高さと折り返しを変えない */}
+                <span
+                    data-counterpart
+                    className={cn(
+                        'shrink-0 text-right text-xs leading-snug text-ink-muted',
+                        // 選択肢が言葉なら、添えるのは長めの意味
+                        isWord ? 'line-clamp-2 max-w-[55%] break-words' : 'max-w-[38%] truncate',
+                        isRevealed ? 'animate-ink-appear' : 'invisible',
                     )}
+                >
+                    {counterpart}
                 </span>
                 {isRevealed && <span className="sr-only">{state === 'correct' ? '（正解）' : state === 'wrong' ? '（選んだ答え）' : ''}</span>}
             </HapticButton>
             {isRevealed && (
-                <>
-                    {/* 答え合わせのときだけ、それぞれが何の言葉だったかを添える */}
-                    <span className="pointer-events-none absolute bottom-0.5 left-12 right-11 truncate text-right text-[11px] leading-[14px] text-ink-muted animate-ink-appear">
-                        {counterpart}
-                    </span>
-                    <IconButton
-                        label={`「${isWord ? text : counterpart}」を直す`}
-                        icon={<LuPencil className="size-4" />}
-                        onClick={onEdit}
-                        className="absolute right-0 top-1/2 -translate-y-1/2 animate-ink-appear"
-                    />
-                </>
+                <IconButton
+                    label={`「${isWord ? text : counterpart}」を直す`}
+                    icon={<LuPencil className="size-4" />}
+                    onClick={onEdit}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 animate-ink-appear"
+                />
             )}
         </motion.div>
     )

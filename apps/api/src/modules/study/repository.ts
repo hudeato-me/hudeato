@@ -1,6 +1,13 @@
 import { and, asc, count, countDistinct, eq, lte, ne, sql } from "drizzle-orm";
 import type { ReviewMode, ReviewResult, StudyScope } from "@hudeato/schema";
-import { reviewLog, reviewState, word, wordEmbedding, wordMeaning } from "../../db";
+import {
+	LEGACY_EMPTY_MEANING,
+	reviewLog,
+	reviewState,
+	word,
+	wordEmbedding,
+	wordMeaning,
+} from "../../db";
 import { Db } from "../../types/words-route-type";
 import { initialReviewSchedule, scheduleNextReview } from "./spaced-repetition";
 
@@ -43,7 +50,7 @@ export const studyPriority = (now: Date) => {
 // SQLite の1引数 trim() は半角スペースしか削らないため、タブ・改行・復帰も
 // 明示して渡す（JS 側の String.prototype.trim() と判定を揃えるため）。
 export const answerableMeaning =
-	sql`trim(${wordMeaning.meaning}, ' ' || char(9) || char(10) || char(13)) <> ''`;
+	sql`trim(${wordMeaning.meaning}, ' ' || char(9) || char(10) || char(13)) NOT IN ('', ${sql.raw(`'${LEGACY_EMPTY_MEANING}'`)})`;
 
 // 出題対象の単語ID群を抽出する。
 // scope=all       … セット内の全ての言葉

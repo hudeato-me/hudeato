@@ -328,10 +328,12 @@ function DeckSkeleton() {
             className="flex h-[calc(100dvh_-_var(--immersive-pad-top)_-_var(--immersive-pad-bottom))] flex-col gap-4"
         >
             <Skeleton className="mx-auto h-11 w-full shrink-0 lg:max-w-[46rem]" />
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-                <Skeleton className="h-full max-h-[34rem] w-full rounded-card lg:max-h-[28rem] lg:max-w-[34rem]" />
+            <div className="flex min-h-0 flex-1 flex-col gap-4 lg:justify-center lg:gap-10">
+                <div className="flex min-h-0 flex-1 items-center justify-center lg:flex-[0_1_28rem]">
+                    <Skeleton className="h-full max-h-[34rem] w-full rounded-card lg:max-h-[28rem] lg:max-w-[34rem]" />
+                </div>
+                <Skeleton className="mx-auto h-13 w-full shrink-0 rounded-full lg:max-w-[34rem]" />
             </div>
-            <Skeleton className="mx-auto h-13 w-full shrink-0 rounded-full lg:max-w-[34rem]" />
         </SkeletonRegion>
     )
 }

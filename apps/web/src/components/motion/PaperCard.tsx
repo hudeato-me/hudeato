@@ -23,8 +23,8 @@ const THICKNESS = {
   2: 'shadow-[0_1px_0_#fff,0_2px_0_#e3dfd5,0_4px_0_#fbfaf6,0_5px_0_#e3dfd5,0_10px_24px_rgb(29_28_26_/_0.08)]',
 }
 
-// 裏返しの途中で紙にかかる陰の濃さ
-const FLIP_SHADE = 0.14
+// 裏返しの途中で紙にかかる陰の、いちばん濃い端の濃さ。光は手前の辺から当たり、奥へ回る辺ほど陰る
+const FLIP_SHADE = 0.08
 const PERSPECTIVE = 1200
 
 /**
@@ -68,7 +68,8 @@ export function PaperCard({
   const rotate = useTransform(angle, (value) => (isReducedRef.current ? 0 : value))
   const backRotate = useTransform(angle, (value) => (isReducedRef.current ? 0 : value - 180))
 
-  const face = (content: ReactNode, isShown: boolean, style: Record<string, unknown>) => (
+  // shadeTo は陰が濃くなる向き（その面で奥へ回る側）
+  const face = (content: ReactNode, isShown: boolean, style: Record<string, unknown>, shadeTo: string) => (
     <motion.div
       inert={!isShown}
       style={{ ...style, transformPerspective: PERSPECTIVE }}
@@ -81,16 +82,16 @@ export function PaperCard({
       {content}
       <motion.span
         aria-hidden="true"
-        style={{ opacity: shade }}
-        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-ink"
+        style={{ opacity: shade, backgroundImage: `linear-gradient(to ${shadeTo}, transparent, var(--color-ink))` }}
+        className="pointer-events-none absolute inset-0 rounded-[inherit]"
       />
     </motion.div>
   )
 
   return (
     <div {...props} className={cn('grid min-w-0', className)}>
-      {face(children, !flipped, { rotateY: rotate, opacity: frontOpacity })}
-      {back !== undefined && face(back, flipped, { rotateY: backRotate, opacity: backOpacity })}
+      {face(children, !flipped, { rotateY: rotate, opacity: frontOpacity }, 'right')}
+      {back !== undefined && face(back, flipped, { rotateY: backRotate, opacity: backOpacity }, 'left')}
     </div>
   )
 }

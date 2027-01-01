@@ -1,5 +1,13 @@
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { useEffect } from 'react'
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
 import { haptics } from '~/lib/haptics'
+import { EASE_OUT } from '~/lib/motion'
 import { colors, radius, space, TOUCH_TARGET } from '~/theme'
 import { Icon, type IconName } from './Icon'
 import { PressableScale, type PressableScaleProps } from './PressableScale'
@@ -52,7 +60,7 @@ export function Button({
     <PressableScale
       {...props}
       disabled={isInactive}
-      accessibilityLabel={text}
+      accessibilityLabel={props.accessibilityLabel ?? text}
       accessibilityState={{ disabled: !!isInactive, busy: !!loading }}
       onPress={(event) => {
         if (!silent) haptics.press()
@@ -67,12 +75,9 @@ export function Button({
         style,
       ]}
     >
+      {loading && <WaitingLine color={foreground} />}
       <View style={styles.content}>
-        {loading ? (
-          <ActivityIndicator size="small" color={foreground} />
-        ) : (
-          icon && <Icon name={icon} size={18} color={foreground} />
-        )}
+        {!loading && icon && <Icon name={icon} size={18} color={foreground} />}
         <Text
           variant={size === 'lg' ? 'body' : 'label'}
           maxFontSizeMultiplier={1.6}
@@ -83,6 +88,19 @@ export function Button({
       </View>
     </PressableScale>
   )
+}
+
+// 待ちは回る印ではなく、下辺に墨の線をのばす。終わりは分からないので、先へ行くほどゆっくり
+function WaitingLine({ color }: { color: string }) {
+  const reduceMotion = useReducedMotion()
+  const progress = useSharedValue(reduceMotion ? 1 : 0)
+
+  useEffect(() => {
+    if (!reduceMotion) progress.value = withTiming(0.92, { duration: 4000, easing: EASE_OUT })
+  }, [progress, reduceMotion])
+
+  const style = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.value }] }))
+  return <Animated.View style={[styles.waiting, { backgroundColor: color }, style]} />
 }
 
 const styles = StyleSheet.create({
@@ -106,4 +124,13 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.4 },
   content: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   label: { fontWeight: '500', textAlign: 'center', flexShrink: 1 },
+  waiting: {
+    position: 'absolute',
+    left: space(6),
+    right: space(6),
+    bottom: 6,
+    height: 2,
+    opacity: 0.6,
+    transformOrigin: 'left center',
+  },
 })

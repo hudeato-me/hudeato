@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics'
 import { Platform } from 'react-native'
+import { getPreferences } from './preferences'
 
 // 触覚は補助。鳴らせない端末でも操作が成り立つように、失敗は無視する
 const run = (play: () => Promise<void>) => {
-  if (Platform.OS === 'web') return
+  if (Platform.OS === 'web' || !getPreferences().haptics) return
   void play().catch(() => {})
 }
 

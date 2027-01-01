@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import {
   Pressable,
+  StyleSheet,
   type GestureResponderEvent,
   type PressableProps,
   type StyleProp,
@@ -36,10 +37,14 @@ export function PressableScale({
   const reduceMotion = useReducedMotion()
   const pressed = useSharedValue(0)
 
+  // 動くスタイルは後から上書きするので、呼び出し側の薄さ（無効状態など）は掛け合わせる
+  const { opacity } = StyleSheet.flatten(style) ?? {}
+  const baseOpacity = typeof opacity === 'number' ? opacity : 1
+
   const animatedStyle = useAnimatedStyle(() => ({
-    opacity: 1 - pressed.value * 0.15,
+    opacity: baseOpacity * (1 - pressed.value * 0.15),
     transform: [{ scale: reduceMotion ? 1 : 1 - pressed.value * (1 - pressedScale) }],
-  }))
+  }), [baseOpacity, pressedScale, reduceMotion])
 
   const setPressed = useCallback(
     (to: number) => {

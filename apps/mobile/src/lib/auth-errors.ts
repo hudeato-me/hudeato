@@ -8,6 +8,8 @@ const MESSAGES: Record<string, string> = {
     'このメールアドレスは登録済みです。ログインに切り替えてください',
   PASSWORD_TOO_SHORT: 'パスワードは8文字以上にしてください',
   PASSWORD_TOO_LONG: 'パスワードが長すぎます',
+  INVALID_PASSWORD: 'パスワードが違います',
+  SESSION_EXPIRED: '安全のため、一度ログアウトしてログインし直してから、もう一度お試しください',
 }
 
 /** better-auth の失敗を、何をすればよいかが分かる日本語にする。error が無ければ通信の失敗。 */

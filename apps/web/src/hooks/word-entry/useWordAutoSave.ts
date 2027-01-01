@@ -1,14 +1,15 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useCreateWord, useUpdateWord, useDeleteWord } from '~/hooks/use-words';
+import type { CreateWordReq } from '~/types';
 
 interface UseWordAutoSaveProps {
     wordSetId?: string;
     existingWordId?: string | null;
     isOpen: boolean;
     word: string;
-    meanings: any[];
+    meanings: unknown[];
     locationLabel: string;
-    buildPayload: () => any;
+    buildPayload: () => CreateWordReq;
     onClose: () => void;
     setWord: (w: string) => void;
 }

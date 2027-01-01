@@ -54,7 +54,7 @@ function LoginPage() {
       }
       // ログイン前に開いていたページへ戻す
       router.history.push(pathAfterLogin(redirect))
-    } catch (err) {
+    } catch {
       setError('エラーが発生しました。もう一度お試しください。')
       setLoading(false)
     }
@@ -79,7 +79,7 @@ function LoginPage() {
         <div className="flex bg-slate-100/50 rounded-full p-1 mb-8 border border-slate-200/50">
           <button
             type="button"
-            className={`flex-1 py-2 rounded-full text-xs font-medium transition-all duration-300 ${
+            className={`flex-1 py-2 rounded-full text-xs font-medium transition-colors ${
               mode === 'login'
                 ? 'bg-white text-slate-800 shadow-sm ring-1 ring-black/5'
                 : 'bg-transparent text-slate-400 hover:text-slate-600'
@@ -93,7 +93,7 @@ function LoginPage() {
           </button>
           <button
             type="button"
-            className={`flex-1 py-2 rounded-full text-xs font-medium transition-all duration-300 ${
+            className={`flex-1 py-2 rounded-full text-xs font-medium transition-colors ${
               mode === 'signup'
                 ? 'bg-white text-slate-800 shadow-sm ring-1 ring-black/5'
                 : 'bg-transparent text-slate-400 hover:text-slate-600'
@@ -119,7 +119,7 @@ function LoginPage() {
                 type="text"
                 autoComplete="name"
                 placeholder="お名前"
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-all duration-200"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-colors"
               />
             </div>
           )}
@@ -138,7 +138,7 @@ function LoginPage() {
               spellCheck={false}
               placeholder="you@example.com"
               required
-              className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-all duration-200"
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-colors"
             />
           </div>
 
@@ -157,7 +157,7 @@ function LoginPage() {
                 placeholder=""
                 required
                 minLength={8}
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-all duration-200"
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white/50 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-100 transition-colors"
               />
               <button
                 type="button"
@@ -183,7 +183,7 @@ function LoginPage() {
 
           <button
             type="submit"
-            className="mt-2 w-full py-3 rounded-full border border-slate-300 bg-slate-800 text-sm font-medium text-white transition-all duration-300 hover:bg-slate-700 hover:shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
+            className="mt-2 w-full py-3 rounded-full border border-slate-300 bg-slate-800 text-sm font-medium text-white transition-colors hover:bg-slate-700 hover:shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
             disabled={loading}
           >
             {loading
@@ -199,7 +199,7 @@ function LoginPage() {
               e.preventDefault()
               // Google login処理はここに実装予定
             }}
-            className="mt-1 w-full py-3 rounded-full border border-blue-400 bg-white text-sm font-medium text-slate-800 transition-all duration-300 hover:bg-slate-50 hover:shadow-lg flex items-center justify-center gap-2"
+            className="mt-1 w-full py-3 rounded-full border border-blue-400 bg-white text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 hover:shadow-lg flex items-center justify-center gap-2"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
               <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>

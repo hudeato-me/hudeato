@@ -74,5 +74,7 @@ export function haptic(pattern: HapticVariation | number | number[] = 'medium') 
         } finally {
             document.head.removeChild(label)
         }
-    } catch { }
+    } catch {
+        // 触覚が使えない環境では何もしない
+    }
 }

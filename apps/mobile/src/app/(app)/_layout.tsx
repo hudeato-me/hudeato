@@ -1,0 +1,60 @@
+import { Redirect, Stack, useGlobalSearchParams, usePathname, useSegments } from 'expo-router'
+import { useEffect } from 'react'
+import { WordSetProvider } from '~/features/word-sets/WordSetProvider'
+import { forgetDestination, rememberDestination } from '~/lib/pending-destination'
+import { useSession } from '~/lib/session'
+import { UserDataProvider } from '~/lib/user-data-provider'
+import { LaunchScreen } from '~/shell/LaunchScreen'
+import { colors } from '~/theme'
+import { ErrorState } from '~/ui/ErrorState'
+import { Screen } from '~/ui/Screen'
+
+// ディープリンクで直接開いた画面の下にもタブを積み、閉じれば戻れるようにする
+export const unstable_settings = { initialRouteName: '(tabs)' }
+
+/** ログインが必要な画面の入口。ここより内側は、持ち主の決まったキャッシュを使う。 */
+export default function AppLayout() {
+  const { state, isSigningOut, retry } = useSession()
+  const pathname = usePathname()
+  const params = useGlobalSearchParams<Record<string, string>>()
+  const segments = useSegments()
+  const isSignedIn = state.status === 'signedIn'
+
+  // 入れたら戻り先は用済み。残すと次のログインでも同じ画面へ飛ぶ
+  useEffect(() => {
+    if (isSignedIn) forgetDestination()
+  }, [isSignedIn])
+
+  if (state.status === 'loading') return <LaunchScreen />
+  if (state.status === 'unavailable') {
+    return (
+      <Screen bottomInset>
+        <ErrorState title="サーバーにつながりませんでした" onRetry={() => void retry()} />
+      </Screen>
+    )
+  }
+  if (state.status === 'signedOut') {
+    // 自分でログアウトしたときは、次のログインをホームから始める
+    if (!isSigningOut) rememberDestination(pathname, params, segments)
+    return <Redirect href="/login" />
+  }
+
+  return (
+    <UserDataProvider key={state.user.id} userId={state.user.id}>
+      <WordSetProvider userId={state.user.id}>
+        <Stack
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="capture" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="word/[id]" />
+          {/* 出題中は誤って戻らないよう、画面端のスワイプで閉じさせない */}
+          <Stack.Screen name="quiz" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="cards" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="browse" />
+          <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+        </Stack>
+      </WordSetProvider>
+    </UserDataProvider>
+  )
+}

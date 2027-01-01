@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
-import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 import { LuCheck, LuRotateCcw } from 'react-icons/lu'
 import { PaperCard } from '~/components/motion/PaperCard'
 import { cn } from '~/lib/cn'
@@ -77,8 +77,9 @@ export function SwipeCard({
     const knownOpacity = useTransform(x, (value) => stampOpacity(1, value))
     const againOpacity = useTransform(x, (value) => stampOpacity(-1, value))
 
-    // 下の紙は引いた量に付いていき、上に出たらそのまませり上がりきる
-    useEffect(() => {
+    // 下の紙は引いた量に付いていき、上に出たらそのまませり上がりきる。
+    // 紙を送ると親が引いた量を 0 に戻すので、その前に購読を外す（次の紙の文字が一度消えないように）
+    useLayoutEffect(() => {
         const settle = prefersReducedMotion() ? TRANSITION.instant : SPRING_UI
         if (role !== 'under') {
             const controls = animate(rise, 1, settle)

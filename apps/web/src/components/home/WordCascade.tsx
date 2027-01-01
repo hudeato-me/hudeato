@@ -69,6 +69,8 @@ function useElementSize() {
   const [size, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
     if (!element) return
+    // ここで大きさを読むと、描画の前に画面全体の配置を計算させて長い処理になる。
+    // ResizeObserver は監視を始めた直後にも、配置を終えたところで知らせる
     const update = () => {
       const width = element.clientWidth
       const height = element.clientHeight
@@ -79,7 +81,6 @@ function useElementSize() {
           : { width, height },
       )
     }
-    update()
     const observer = new ResizeObserver(update)
     observer.observe(element)
     return () => observer.disconnect()
@@ -185,6 +186,8 @@ export function WordCascade({
         aria-label="集めた言葉"
         onKeyDown={handleKeyDown}
         onClick={handleClick}
+        // ログインから入るときは、言葉を置き終えるまで前の画面を残す
+        data-enter-pending={(!layout && words.length > 0) || undefined}
         className="absolute inset-3 lg:inset-5"
       >
         {layout?.placements.map((placement, rank) => (

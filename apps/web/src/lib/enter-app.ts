@@ -39,11 +39,12 @@ const shapeOf = (element: Element) => {
 const findTarget = () =>
   Array.from(document.querySelectorAll(TARGET)).find((element) => element.getClientRects().length > 0)
 
-/** 行き先の骨組みと、初めての読み込みが無くなった */
+/** 行き先の骨組みと、初めての読み込みと、置き途中の中身が無くなった */
 const isFilled = (layer: Element, queryClient: QueryClient) =>
   queryClient.isFetching({ predicate: (query) => query.state.data === undefined }) === 0 &&
-  Array.from(document.querySelectorAll('[role="status"][aria-busy="true"]')).every((element) =>
-    layer.contains(element),
+  Array.from(document.querySelectorAll('[role="status"][aria-busy="true"], [data-enter-pending]')).every(
+    // 大きさの無いもの（その画面の幅では出さない部品）は待たない
+    (element) => layer.contains(element) || element.clientWidth === 0,
   )
 
 const waitUntilFilled = (layer: Element, queryClient: QueryClient) =>

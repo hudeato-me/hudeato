@@ -74,7 +74,18 @@ describe("recordCardSwipe", () => {
 			remembered: true,
 		});
 
-		expect(result).toEqual({ isRemembered: true, isMastered: true });
+		expect(result).toEqual({
+			isRemembered: true,
+			isMastered: true,
+			reviewLogIds: [expect.any(String), expect.any(String)],
+		});
+		// 返した ID が、残したレビュー記録そのものであること（取り消しに使う）
+		const saved = await db.query.reviewLog.findMany({
+			where: eq(reviewLog.wordId, multiWordId),
+		});
+		expect(result.reviewLogIds.slice().sort()).toEqual(
+			saved.map((log) => log.id).sort(),
+		);
 
 		const meanings = await db.query.wordMeaning.findMany({
 			where: eq(wordMeaning.wordId, multiWordId),
@@ -117,7 +128,11 @@ describe("recordCardSwipe", () => {
 			remembered: false,
 		});
 
-		expect(result).toEqual({ isRemembered: false, isMastered: false });
+		expect(result).toEqual({
+			isRemembered: false,
+			isMastered: false,
+			reviewLogIds: [expect.any(String), expect.any(String)],
+		});
 
 		const meanings = await db.query.wordMeaning.findMany({
 			where: eq(wordMeaning.wordId, multiWordId),
@@ -150,7 +165,11 @@ describe("recordCardSwipe", () => {
 		});
 
 		// 表示された意味だけが「覚えた」になり、それで習得済みと判定される
-		expect(result).toEqual({ isRemembered: true, isMastered: true });
+		expect(result).toEqual({
+			isRemembered: true,
+			isMastered: true,
+			reviewLogIds: [expect.any(String)],
+		});
 
 		const filled = await db.query.wordMeaning.findFirst({
 			where: eq(wordMeaning.id, partialFilledMeaningId),
@@ -176,7 +195,11 @@ describe("recordCardSwipe", () => {
 			remembered: true,
 		});
 
-		expect(result).toEqual({ isRemembered: false, isMastered: false });
+		expect(result).toEqual({
+			isRemembered: false,
+			isMastered: false,
+			reviewLogIds: [],
+		});
 
 		const logs = await db.query.reviewLog.findMany({
 			where: eq(reviewLog.wordId, noMeaningWordId),

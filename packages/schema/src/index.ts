@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WordMeaningDetailSchema } from "./meaning";
 
 export const UserSchema = z.object({
 	id: z.string(),
@@ -86,64 +87,6 @@ export const StudyReviewResponseSchema = z.object({
 export type StudyReviewResponse = z.infer<typeof StudyReviewResponseSchema>;
 
 // ---------------------------------------------------------------------------
-// AI補完（P1）の共有スキーマ
-// Gemini の構造化出力(JSON)を受ける契約。api / web はこのZodを単一の正とする。
-// ---------------------------------------------------------------------------
-
-// 単語の補完ステータス。'pending'=補完中 / 'done'=完了 / 'failed'=失敗。
-export const CompletionStatusSchema = z.enum(["pending", "done", "failed"]);
-export type CompletionStatus = z.infer<typeof CompletionStatusSchema>;
-
-// AIが生成する1つの意味。word_meaning の各slotに対応する。
-// meaning のみ必須。他は不明なら null（Gemini responseSchema でも nullable）。
-// source(出典) はユーザー由来のため AI 生成対象に含めない。
-export const GeneratedMeaningSchema = z.object({
-	meaning: z.string().min(1),
-	partOfSpeech: z.string().nullish(),
-	phonetic: z.string().nullish(),
-	example: z.string().nullish(),
-	collocation: z.string().nullish(),
-	synonym: z.string().nullish(),
-	etymology: z.string().nullish(),
-});
-export type GeneratedMeaning = z.infer<typeof GeneratedMeaningSchema>;
-
-// AI補完1回分の結果（単語の複数語義）。
-export const WordCompletionResultSchema = z.object({
-	meanings: z.array(GeneratedMeaningSchema).min(1),
-});
-export type WordCompletionResult = z.infer<typeof WordCompletionResultSchema>;
-
-// AI補完で埋めうるフィールド（source=出典 はユーザー由来のため対象外）。
-export const CompletableFieldSchema = z.enum([
-	"meaning",
-	"partOfSpeech",
-	"phonetic",
-	"example",
-	"collocation",
-	"synonym",
-	"etymology",
-]);
-export type CompletableField = z.infer<typeof CompletableFieldSchema>;
-export const COMPLETABLE_FIELDS = CompletableFieldSchema.options;
-
-// POST /words/:setId/:wordId/complete のリクエスト（チャット文脈つき再補完）。
-// targets を明示指定した欄だけ上書き再生成する。省略時は空欄のみ補完。
-export const WordRecompleteRequestSchema = z.object({
-	prompt: z.string().nullish(),
-	targets: z
-		.array(
-			z.object({
-				slot: z.number().int().min(1).max(5),
-				fields: z.array(CompletableFieldSchema).min(1),
-			}),
-		)
-		.min(1)
-		.optional(),
-});
-export type WordRecompleteRequest = z.infer<typeof WordRecompleteRequestSchema>;
-
-// ---------------------------------------------------------------------------
 // クイズ(P2)の共有スキーマ
 // クイズは meaning 単位で出題する（review が meaning 単位のため）。
 // 正誤判定はクライアント側で行うため、レスポンスに correctIndex を含める。
@@ -199,23 +142,6 @@ export const QuizAnswerResponseSchema = z.object({
 	isMastered: z.boolean(),
 });
 export type QuizAnswerResponse = z.infer<typeof QuizAnswerResponseSchema>;
-
-// 表示用の意味1件（word_meaning の全項目 + 習得状態）。
-// クイズの解説シートとフラッシュカードの裏面が同じ形を共有する。
-export const WordMeaningDetailSchema = z.object({
-	id: z.string(),
-	slot: z.number().int(),
-	meaning: z.string(),
-	partOfSpeech: z.string().nullable(),
-	phonetic: z.string().nullable(),
-	example: z.string().nullable(),
-	collocation: z.string().nullable(),
-	synonym: z.string().nullable(),
-	etymology: z.string().nullable(),
-	source: z.string().nullable(),
-	isRemembered: z.boolean(),
-});
-export type WordMeaningDetail = z.infer<typeof WordMeaningDetailSchema>;
 
 // GET /quiz/:setId/:wordId/explain のレスポンス（結果一覧からの解説表示用）。
 export const QuizExplainMeaningSchema = WordMeaningDetailSchema;
@@ -357,7 +283,30 @@ export const CardSwipeResponseSchema = z.object({
 	success: z.boolean(),
 	isRemembered: z.boolean(),
 	isMastered: z.boolean(),
+	// このスワイプで残したレビュー記録。取り消すときにそのまま送る。
+	reviewLogIds: z.array(z.string()),
 });
 export type CardSwipeResponse = z.infer<typeof CardSwipeResponseSchema>;
 
+// POST /cards/:setId/undo のリクエスト。スワイプ1回分の reviewLogIds を送る
+// （記録は意味ごとに残るため、件数は意味の上限まで）。
+// 後から別のレビューが記録されている場合は 409。
+export const CardUndoRequestSchema = z.object({
+	reviewLogIds: z.array(z.string().min(1)).min(1).max(5),
+});
+export type CardUndoRequest = z.infer<typeof CardUndoRequestSchema>;
+
+// レスポンス: 取り消した単語と、戻した後の isMastered
+export const CardUndoResponseSchema = z.object({
+	success: z.boolean(),
+	wordId: z.string(),
+	isMastered: z.boolean(),
+});
+export type CardUndoResponse = z.infer<typeof CardUndoResponseSchema>;
+
+export * from "./auth";
+export * from "./billing";
+export * from "./completion";
+export * from "./meaning";
 export * from "./word-set";
+export * from "./words";

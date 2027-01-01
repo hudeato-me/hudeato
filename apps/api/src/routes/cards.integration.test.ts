@@ -253,6 +253,7 @@ describe("POST /api/v1/cards/:setId/swipe", () => {
 			success: true,
 			isRemembered: true,
 			isMastered: true,
+			reviewLogIds: expect.arrayContaining([expect.any(String)]),
 		});
 
 		const updated = await db.query.word.findFirst({

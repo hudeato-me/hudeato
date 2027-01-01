@@ -3,6 +3,7 @@ import type {
 	CardsBatchResponse,
 	CardsResponse,
 	CardSwipeRequest,
+	CardSwipeResponse,
 	StudyScope,
 } from "@hudeato/schema";
 import { Db } from "../../types/words-route-type";
@@ -77,12 +78,13 @@ export const loadCards = async (
 };
 
 // カードのスワイプ結果（右=知っている / 左=まだ知らない）を記録し、
-// 更新後の isRemembered / isMastered を返す（Web の楽観更新の確定用）。
+// 更新後の isRemembered / isMastered（Web の楽観更新の確定用）と、
+// 取り消しに使うレビュー記録の ID を返す。
 // 呼び出し側で対象 word の所有確認を済ませている前提（quiz.recordQuizAnswer と同様）。
 export const recordCardSwipe = async (
 	db: Db,
 	params: CardSwipeRequest,
-): Promise<{ isRemembered: boolean; isMastered: boolean }> => {
+): Promise<Omit<CardSwipeResponse, "success">> => {
 	return saveCardSwipe(db, {
 		wordId: params.wordId,
 		remembered: params.remembered,

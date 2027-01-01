@@ -107,7 +107,7 @@ export const findCardWordsByIds = async (
 // review_log は meaning 単位で残すため、単語の意味数だけ行が増える（P4 の入力として必要）。
 // 呼び出し元で対象 word の所有確認を済ませている前提。
 // 表示できる意味を1件も持たない単語（デッキに出ないはず）の場合は
-// 何も記録せず isRemembered=false を返す。
+// 何も記録せず isRemembered=false と空の reviewLogIds を返す。
 export const saveCardSwipe = async (
 	db: Db,
 	params: { wordId: string; remembered: boolean },
@@ -120,12 +120,15 @@ export const saveCardSwipe = async (
 			.orderBy(asc(wordMeaning.slot));
 
 		if (meanings.length === 0) {
-			return { isRemembered: false, isMastered: false };
+			return { isRemembered: false, isMastered: false, reviewLogIds: [] };
 		}
 
+		const reviewLogIds: string[] = [];
 		for (const meaning of meanings) {
+			const logId = crypto.randomUUID();
+			reviewLogIds.push(logId);
 			await saveReviewInTx(tx, {
-				logId: crypto.randomUUID(),
+				logId,
 				wordId: params.wordId,
 				meaningId: meaning.id,
 				mode: "flashcard",
@@ -140,6 +143,6 @@ export const saveCardSwipe = async (
 
 		const isMastered = await recalcMasteredInTx(tx, params.wordId);
 
-		return { isRemembered: params.remembered, isMastered };
+		return { isRemembered: params.remembered, isMastered, reviewLogIds };
 	});
 };

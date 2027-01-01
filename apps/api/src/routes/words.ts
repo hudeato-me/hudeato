@@ -4,73 +4,11 @@ import { z } from "zod";
 import { Bindings, WordsRouteVariables } from "../types";
 import { getWordById, getWords, searchWordList, createWord, updateWord, removeWord } from "../modules/word/service";
 import { deleteImage } from "../modules/upload/service";
-import { WordRecompleteRequestSchema } from "@hudeato/schema";
+import { WordMutationRequestSchema, WordRecompleteRequestSchema } from "@hudeato/schema";
 import { completeWord, failWordCompletion, generateWordEmbedding, hasEmptyCompletionFields } from "../modules/ai/completion";
 import { markWordCompletionPending } from "../modules/ai/repository";
 import { readMeaningCache } from "../modules/ai/cache";
 import { handleZodError } from "../utils/error-validator";
-
-// 単語の意味 (WordMeaning) スキーマ
-// AI補完ON時は空欄を許容するため meaning は空文字も可（既定は空文字）。
-// id は意味そのものを指す識別子で、クライアントが意味を作るときに発行する。
-// 学習記録は id にぶら下がるため、並び順の slot ではなく id で同じ意味かどうかを判断する。
-const wordMeaningSchema = z.object({
-	id: z.string().min(1).max(64).optional(),
-	meaning: z.string().optional().default(""),
-	partOfSpeech: z.string().nullable().optional(),
-	phonetic: z.string().nullable().optional(),
-	example: z.string().nullable().optional(),
-	collocation: z.string().nullable().optional(),
-	synonym: z.string().nullable().optional(),
-	etymology: z.string().nullable().optional(),
-	source: z.string().nullable().optional(),
-	slot: z.number().int().min(1).max(5),
-});
-
-// 単語の作成/更新用スキーマ
-// autoComplete=true のときは空欄補完を行うため meanings が空/空欄でも許容する。
-// autoComplete=false（既定, PUT編集など）では従来どおり意味を必須にする。
-const wordMutationSchema = z
-	.object({
-		text: z.string().min(1),
-		locationLabel: z.string().nullable().optional(),
-		imageKey: z.string().nullable().optional(),
-		meanings: z.array(wordMeaningSchema),
-		autoComplete: z.boolean().optional().default(false),
-		completionPrompt: z.string().nullable().optional(),
-	})
-	.superRefine((val, ctx) => {
-		const ids = val.meanings.flatMap((m) => (m.id ? [m.id] : []));
-		if (
-			new Set(ids).size !== ids.length ||
-			new Set(val.meanings.map((m) => m.slot)).size !== val.meanings.length
-		) {
-			ctx.addIssue({
-				code: z.ZodIssueCode.custom,
-				path: ["meanings"],
-				message: "meanings must have unique id and slot",
-			});
-			return;
-		}
-		if (val.autoComplete) return;
-		if (val.meanings.length === 0) {
-			ctx.addIssue({
-				code: z.ZodIssueCode.custom,
-				path: ["meanings"],
-				message: "meanings must have at least one item",
-			});
-			return;
-		}
-		val.meanings.forEach((m, i) => {
-			if (!m.meaning.trim()) {
-				ctx.addIssue({
-					code: z.ZodIssueCode.custom,
-					path: ["meanings", i, "meaning"],
-					message: "meaning is required",
-				});
-			}
-		});
-	});
 
 const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 
@@ -120,7 +58,7 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 	.post(
 		"/",
 		zValidator("param", z.object({ setId: z.string() }), handleZodError),
-		zValidator("json", wordMutationSchema, handleZodError),
+		zValidator("json", WordMutationRequestSchema, handleZodError),
 		async (c) => {
 			const { setId } = c.req.valid("param");
 			const { text, locationLabel, imageKey, meanings, autoComplete, completionPrompt } = c.req.valid("json");
@@ -209,7 +147,7 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 	.put(
 		"/:wordId",
 		zValidator("param", z.object({ setId: z.string(), wordId: z.string() }), handleZodError),
-		zValidator("json", wordMutationSchema, handleZodError),
+		zValidator("json", WordMutationRequestSchema, handleZodError),
 		async (c) => {
 			const { setId, wordId } = c.req.valid("param");
 			const { text, locationLabel, imageKey, meanings } = c.req.valid("json");

@@ -8,3 +8,12 @@ GEMINI_API_KEY="your-gemini-api-key"
 GOOGLE_TTS_API_KEY="your-google-tts-api-key"
 # 実機確認用に追加で許可するオリジン（カンマ区切り。例: Tailscale IP）
 DEV_ALLOWED_ORIGINS=""
+# 決済(Polar)。3つ（トークン・Webhook の署名鍵・商品ID）が揃うと課金とプランの上限が有効になる。
+# 空なら無効。管理画面の手順は docs/billing.md
+POLAR_ACCESS_TOKEN=""
+POLAR_WEBHOOK_SECRET=""
+POLAR_PRO_PRODUCT_ID=""
+# 手元ではテスト環境を使う
+POLAR_SERVER="sandbox"
+# 決済画面などから戻る web のオリジン
+WEB_ORIGIN="http://localhost:3000"

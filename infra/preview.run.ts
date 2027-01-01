@@ -74,7 +74,12 @@ export default Alchemy.Stack(
 				UPSTASH_REDIS_REST_TOKEN: yield* Config.Redacted("PREVIEW_UPSTASH_REDIS_REST_TOKEN"),
 				// 未設定なら空文字で渡し、発音(TTS)・決済はプレビューでは無効のまま動かす
 				GOOGLE_TTS_API_KEY: yield* optionalSecret("PREVIEW_GOOGLE_TTS_API_KEY"),
+				// プレビューは Polar のテスト環境にだけつなぐ
+				POLAR_SERVER: "sandbox",
 				POLAR_ACCESS_TOKEN: yield* optionalSecret("PREVIEW_POLAR_ACCESS_TOKEN"),
+				POLAR_WEBHOOK_SECRET: yield* optionalSecret("PREVIEW_POLAR_WEBHOOK_SECRET"),
+				POLAR_PRO_PRODUCT_ID: yield* optionalSecret("PREVIEW_POLAR_PRO_PRODUCT_ID"),
+				WEB_ORIGIN: webOrigin,
 				IMAGES_BUCKET: imagesBucket,
 				MEANING_CACHE: meaningCache,
 				WORD_COMPLETION_QUEUE: wordCompletionQueue,

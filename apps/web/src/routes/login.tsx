@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LuFingerprint } from 'react-icons/lu'
@@ -93,6 +94,7 @@ export const Route = createFileRoute('/login')({
 
 function LoginPage() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const search = Route.useSearch()
   const { authConfig } = Route.useRouteContext()
   const isOnline = useOnline()
@@ -123,6 +125,7 @@ function LoginPage() {
     await enterApp(
       () => router.history.push(path),
       isDesktop ? asideRef.current : sheetRef.current,
+      queryClient,
     )
   }
   const enterRef = useRef(enter)

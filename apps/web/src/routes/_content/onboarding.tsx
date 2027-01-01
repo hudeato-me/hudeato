@@ -1,4 +1,5 @@
 import type { WordSetPreset } from '@hudeato/schema'
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Navigate, useRouter } from '@tanstack/react-router'
 import { animate, AnimatePresence, motion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
@@ -14,7 +15,7 @@ import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
 import { isWriting, useCompletion, useCompletionStream } from '~/hooks/use-completion-stream'
 import { usePresets } from '~/hooks/use-presets'
 import { useSurfaceHistory } from '~/hooks/use-surface-history'
-import { useCreateWordSet } from '~/hooks/use-words'
+import { dashboardQuery, useCreateWordSet, wordTextsQuery } from '~/hooks/use-words'
 import { client } from '~/lib/api-client'
 import { limitOf, readJson } from '~/lib/api-error'
 import { notifyAuthChange } from '~/lib/auth-events'
@@ -40,6 +41,8 @@ export const Route = createFileRoute('/_content/onboarding')({
 
 // プリセットが1つも無いときに作るセットの名前
 const DEFAULT_SET_NAME = 'わたしの言葉'
+// ホームへ移る前に、中身が読めるのを待つ上限
+const HOME_WAIT_MS = 2000
 const SAVE_ERROR = '保存できませんでした。通信環境を確認して、もう一度お試しください'
 
 const PLACEHOLDERS: Record<string, string> = {
@@ -70,6 +73,7 @@ function OnboardingPage() {
     const createWordSet = useCreateWordSet()
     const { collect } = useCompletionStream()
     const { launch } = useFlight()
+    const queryClient = useQueryClient()
 
     const [step, setStep] = useState<Step>('choose')
     const [preset, setPreset] = useState<WordSetPreset | null>(null)
@@ -186,6 +190,19 @@ function OnboardingPage() {
         }
     }
 
+    /** ホームの中身を先に読み、着地先の無い画面を挟まない。遅ければ待たずに移る */
+    const preloadHome = () => {
+        const setId = setIdRef.current
+        if (!setId) return
+        return Promise.race([
+            Promise.all([
+                queryClient.prefetchQuery(dashboardQuery(setId)),
+                queryClient.prefetchQuery(wordTextsQuery(setId)),
+            ]),
+            new Promise((resolve) => setTimeout(resolve, HOME_WAIT_MS)),
+        ])
+    }
+
     const finish = async () => {
         if (busy || !wordKey || !entry) return
         setBusy('finish')
@@ -193,6 +210,7 @@ function OnboardingPage() {
             fail(null)
             return
         }
+        await preloadHome()
         haptic('medium')
         leave(() => {
             const element = wordRef.current

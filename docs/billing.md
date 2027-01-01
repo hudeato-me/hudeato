@@ -14,7 +14,9 @@
 | `POLAR_SERVER` | `sandbox` でテスト環境。未設定は本番 |
 | `WEB_ORIGIN` | web のオリジン（例 `https://hudeato.me`）。決済画面からの戻り先。公開環境では省くと `BETTER_AUTH_BASE_URL` のオリジンになる |
 
-本番は secret を `wrangler secret put <名前>` で登録する。
+本番は GitHub の environment `production` の secret `PRODUCTION_POLAR_ACCESS_TOKEN` / `PRODUCTION_POLAR_WEBHOOK_SECRET` / `PRODUCTION_POLAR_PRO_PRODUCT_ID` に登録する（3つそろえる。一部だけだとデプロイが止まる。[deploy.md](./deploy.md)）。接続先は常に本番の Polar。
+
+有効にする前に、特定商取引法に基づく表記が公開されていること（運営者情報がそろっていること）を確かめる。
 
 ## Polar の管理画面で行うこと
 
@@ -23,7 +25,7 @@
 1. **商品を作る**: Products → New。定期課金（月額か年額）、請求間隔は「1」、固定価格を1つ。商品 ID を `POLAR_PRO_PRODUCT_ID` にする。価格はアプリが商品から読むので、コードの変更は要らない（反映まで最大1時間）。値段を変えるときは**商品を作り直さず価格を編集する**（商品 ID が変わると、既存の契約者が次の更新で free になる）。
 2. **トークンを作る**: Settings → Developers → New Token。スコープは `products:read` / `checkouts:write` / `customer_sessions:write` / `customers:write`（アカウント削除時の解約に使う）。
 3. **Webhook を登録する**: Settings → Webhooks → Add Endpoint。
-   - URL: `https://<API のホスト>/api/webhooks/polar`
+   - URL: `https://<web のホスト>/api/webhooks/polar`（web の Worker が API に中継する）
    - Format: Raw
    - Secret: 生成された値を `POLAR_WEBHOOK_SECRET` にする
    - Events: `subscription.created` / `subscription.updated` / `subscription.active` / `subscription.canceled` / `subscription.uncanceled` / `subscription.revoked`

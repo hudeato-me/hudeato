@@ -5,6 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"typecheck": "tsc -p .",
+		"test": "vitest run",
 		"deploy:shared": "alchemy deploy shared.run.ts --stage shared",
 		"deploy:preview": "alchemy deploy preview.run.ts",
 		"destroy:preview": "alchemy destroy preview.run.ts"
@@ -20,6 +21,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "^22",
-		"typescript": "^5"
+		"typescript": "^5",
+		"vitest": "^4.0.18"
 	}
 }

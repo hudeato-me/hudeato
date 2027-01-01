@@ -1,3 +1,5 @@
+# wrangler dev 用。外部サービスなしで動かすときは pnpm dev:local（この値は要らない）。
+# 本番の値は GitHub の environment に置く（docs/deploy.md）。
 TURSO_DATABASE_URL="libsql://hudeato-dev-hudeato-me.aws-ap-northeast-1.turso.io"
 TURSO_AUTH_TOKEN="hoge"
 BETTER_AUTH_BASE_URL="http://localhost:8787/api/auth"
@@ -13,7 +15,6 @@ EMAIL_FROM=""
 EXTENSION_IDS=""
 UPSTASH_REDIS_REST_URL="http://127.0.0.1:6379"
 UPSTASH_REDIS_REST_TOKEN="eyJVc2VySUQiOiJkZWZhdWx0VXNlciIsIlBhc3N3b3JkIjoiZGVmYXVsdFBhc3N3b3JkIn0="
-GEMINI_API_KEY="your-gemini-api-key"
 GOOGLE_TTS_API_KEY="your-google-tts-api-key"
 # 設定すると意味の生成に Claude API を使う（空なら Workers AI）
 ANTHROPIC_API_KEY=""

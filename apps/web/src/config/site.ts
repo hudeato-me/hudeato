@@ -10,8 +10,8 @@
 
 const env = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 
-/** 公開している Web のオリジン（OGP や canonical に使う） */
-export const SITE_URL = 'https://hudeato.me'
+/** 公開している Web のオリジン（OGP や canonical に使う）。本番のデプロイは実際のドメインを渡す */
+export const SITE_URL = env(import.meta.env.VITE_SITE_URL) || 'https://hudeato.me'
 
 export const OPERATOR = {
   /** 事業者名（個人なら氏名） */

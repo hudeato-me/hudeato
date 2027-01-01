@@ -1,22 +1,13 @@
 import type { Page } from "@playwright/test";
-import { SEED_USER } from "../env";
-import {
-	emailInput,
-	expect,
-	passwordInput,
-	test,
-	waitForForm,
-} from "./helpers";
+import { createUser, expect, signInOnForm, test } from "./helpers";
 
-// 集める流れの確認。ほかのテストが見る「英単語」を増やさないよう、言葉は「日本語」セットへ入れる
+// 集める流れの確認
 
-const signIn = async (page: Page, path: string) => {
+// 未ログインで開いた先から、ログインして戻る
+const signIn = async (page: Page, email: string, path: string) => {
 	await page.goto(path);
 	await page.waitForURL(/\/login/);
-	await waitForForm(page);
-	await emailInput(page).fill(SEED_USER.email);
-	await passwordInput(page).fill(SEED_USER.password);
-	await passwordInput(page).press("Enter");
+	await signInOnForm(page, email);
 };
 
 const waitForPersisted = (page: Page, text: string) =>
@@ -48,7 +39,9 @@ const panel = (page: Page) => page.locator("[data-word-panel]");
 
 test("持ち込んだ言葉を集め、続けて打って、開いた所でそのまま直せる", async ({
 	page,
+	request,
 }, testInfo) => {
+	const { email } = await createUser(request);
 	const suffix = `${testInfo.project.name}${Date.now()}`;
 	const first = `木漏れ日${suffix}`;
 	const second = `薫風${suffix}`;
@@ -59,7 +52,7 @@ test("持ち込んだ言葉を集め、続けて打って、開いた所でそ�
 		title: "初夏の随筆",
 		url: "https://example.com/essay",
 	});
-	await signIn(page, `/capture?${params}`);
+	await signIn(page, email, `/capture?${params}`);
 	await expect(wordInput(page)).toHaveValue(first);
 	await expect(page.getByRole("button", { name: /初夏の随筆/ })).toBeVisible();
 
@@ -75,7 +68,8 @@ test("持ち込んだ言葉を集め、続けて打って、開いた所でそ�
 	await wordInput(page).fill(second);
 	await wordInput(page).press("Enter");
 	await expect(collected(page).getByText(second, { exact: true })).toBeVisible();
-	await expect(collected(page).getByText(`「${first}」`, { exact: false })).toBeVisible();
+	// 同じ文は読み上げ用の控えにも入るので、紙に書かれた方を見る
+	await expect(collected(page).locator("[data-ink]", { hasText: `「${first}」` })).toBeVisible();
 
 	// 同じ言葉は二重に集めず、開ける
 	await wordInput(page).fill(first);
@@ -98,9 +92,11 @@ test("持ち込んだ言葉を集め、続けて打って、開いた所でそ�
 
 test("⌘K から探し、無い言葉はそのまま集め、削除は取り消せる", async ({
 	page,
+	request,
 }, testInfo) => {
+	const { email } = await createUser(request);
 	const text = `朧月${testInfo.project.name}${Date.now()}`;
-	await signIn(page, "/list");
+	await signIn(page, email, "/list");
 	await expect(page).toHaveURL(/\/list/);
 	await expect(
 		page.getByText("resilient").filter({ visible: true }).first(),
@@ -108,12 +104,18 @@ test("⌘K から探し、無い言葉はそのまま集め、削除は取り消
 
 	const palette = page.getByRole("combobox", { name: "言葉と操作を検索" });
 	const openPalette = async () => {
-		if (testInfo.project.name === "mobile") {
-			await page.getByRole("button", { name: "検索", exact: true }).click();
-		} else {
-			await page.keyboard.press("ControlOrMeta+k");
-		}
-		await expect(palette).toBeFocused();
+		// ショートカットは画面が描かれた直後に有効になる。負荷が高いと描画だけ先に見えて
+		// 最初の一打が届かないことがあるので、開いていなければ打ち直す
+		await expect(async () => {
+			if (!(await palette.isVisible())) {
+				if (testInfo.project.name === "mobile") {
+					await page.getByRole("button", { name: "検索", exact: true }).click();
+				} else {
+					await page.keyboard.press("ControlOrMeta+k");
+				}
+			}
+			await expect(palette).toBeFocused({ timeout: 2_000 });
+		}).toPass({ timeout: 15_000 });
 	};
 
 	// セットの切り替え

@@ -1,9 +1,11 @@
 import type { Page } from "@playwright/test";
-import { SEED_USER } from "../env";
 import {
+	createUser,
 	emailInput,
 	expect,
+	newEmail,
 	passwordInput,
+	signInOnForm,
 	test,
 	waitForForm,
 } from "./helpers";
@@ -49,25 +51,22 @@ test("サインアップするとダッシュボードに着く", async ({ page 
 	await page.goto("/login");
 	await waitForForm(page);
 
-	await signUp(page, `e2e-${testInfo.project.name}-${Date.now()}@example.com`);
+	await signUp(page, newEmail(testInfo.project.name));
 
 	await expect(
 		page.getByText(/言葉/).filter({ visible: true }).first(),
 	).toBeVisible();
 });
 
-test("ログインすると集めた言葉が一覧に並ぶ", async ({ page }) => {
+test("ログインすると集めた言葉が一覧に並ぶ", async ({ page, request }) => {
+	const { email } = await createUser(request);
 	// 未ログインで開いた画面には、ログイン後に戻ってくる
 	await page.goto("/list");
 	await page.waitForURL(/\/login/);
-	await waitForForm(page);
-
-	await emailInput(page).fill(SEED_USER.email);
-	await passwordInput(page).fill(SEED_USER.password);
-	await passwordInput(page).press("Enter");
+	await signInOnForm(page, email);
 
 	await expect(page).toHaveURL(/\/list/);
-	// シードでいちばん新しい言葉
+	// いちばん新しい言葉
 	await expect(
 		page.getByText("resilient").filter({ visible: true }).first(),
 	).toBeVisible();
@@ -76,12 +75,11 @@ test("ログインすると集めた言葉が一覧に並ぶ", async ({ page }) 
 test("セッションが切れた端末で別の人が登録しても、前の人の言葉は見えない", async ({
 	page,
 	context,
+	request,
 }, testInfo) => {
+	const { email } = await createUser(request);
 	await page.goto("/login");
-	await waitForForm(page);
-	await emailInput(page).fill(SEED_USER.email);
-	await passwordInput(page).fill(SEED_USER.password);
-	await passwordInput(page).press("Enter");
+	await signInOnForm(page, email);
 	const seededWord = page.getByText("resilient").filter({ visible: true });
 	await expect(seededWord.first()).toBeVisible();
 
@@ -111,7 +109,7 @@ test("セッションが切れた端末で別の人が登録しても、前の�
 	await context.clearCookies();
 	await page.goto("/login");
 	await waitForForm(page);
-	await signUp(page, `e2e-other-${testInfo.project.name}-${Date.now()}@example.com`);
+	await signUp(page, newEmail(`other-${testInfo.project.name}`));
 
 	// 案内を後回しにするとセットが1つできるので、新しい人の空のホームが見える
 	await expect(

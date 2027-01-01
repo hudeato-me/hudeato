@@ -95,8 +95,11 @@ test("単語帳は、はらって仕分け、1枚戻せる", async ({ page, requ
 	const from = { x: box.x + box.width / 2, y: box.y + box.height / 3 };
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
-	await page.mouse.move(from.x + 40, from.y, { steps: 5 });
-	await page.waitForTimeout(200);
+	// ゆっくり引く。続けて送ると1コマごとの間隔しだいで「はらった」速さを超え、仕分けになる
+	for (let step = 1; step <= 5; step++) {
+		await page.mouse.move(from.x + step * 8, from.y);
+		await page.waitForTimeout(50);
+	}
 	await page.mouse.up();
 	await expect(counter(page)).toHaveText("1 / 9");
 

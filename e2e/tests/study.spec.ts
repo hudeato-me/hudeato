@@ -1,14 +1,8 @@
-import type { Page } from "@playwright/test";
-import { SEED_USER } from "../env";
-import {
-	emailInput,
-	expect,
-	passwordInput,
-	test,
-	waitForForm,
-} from "./helpers";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { createUser, expect, signInOnForm, test } from "./helpers";
 
-const login = async (page: Page) => {
+const login = async (page: Page, request: APIRequestContext) => {
+	const { email } = await createUser(request);
 	// 短い出題にして、時間切れと読み上げが結果に混ざらないようにする
 	await page.addInitScript(() => {
 		window.localStorage.setItem(
@@ -22,10 +16,7 @@ const login = async (page: Page) => {
 		window.localStorage.setItem("flashcard-audio", "false");
 	});
 	await page.goto("/login");
-	await waitForForm(page);
-	await emailInput(page).fill(SEED_USER.email);
-	await passwordInput(page).fill(SEED_USER.password);
-	await passwordInput(page).press("Enter");
+	await signInOnForm(page, email);
 	await page.waitForURL(/\/dashboard/);
 };
 
@@ -45,8 +36,9 @@ const startReview = async (page: Page) => {
 
 test("学習ページから始めて解き切ると、まちがえた問題だけをもう一度解ける", async ({
 	page,
+	request,
 }) => {
-	await login(page);
+	await login(page, request);
 	await startReview(page);
 
 	for (let number = 1; number <= 5; number++) {
@@ -64,13 +56,13 @@ test("学習ページから始めて解き切ると、まちがえた問題だ�
 	await expect(page.getByText(/^1 \/ [1-5]$/)).toBeVisible();
 });
 
-test("指を置いたままずらして離すと、その選択肢に決まる", async ({ browser }, testInfo) => {
+test("指を置いたままずらして離すと、その選択肢に決まる", async ({ browser, request }, testInfo) => {
 	const context = await browser.newContext({
 		...testInfo.project.use,
 		hasTouch: true,
 	});
 	const page = await context.newPage();
-	await login(page);
+	await login(page, request);
 	await startReview(page);
 
 	const from = await choice(page, 0).boundingBox();
@@ -92,8 +84,8 @@ test("指を置いたままずらして離すと、その選択肢に決まる",
 	await context.close();
 });
 
-test("単語帳でめくった1枚を、戻してやり直せる", async ({ page }, testInfo) => {
-	await login(page);
+test("単語帳でめくった1枚を、戻してやり直せる", async ({ page, request }, testInfo) => {
+	await login(page, request);
 	await page.goto("/cards");
 	const topCard = page.locator('[data-card="top"]');
 	await expect(topCard).toBeVisible();

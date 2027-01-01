@@ -1,3 +1,4 @@
+import type { StudySummaryResponse } from "@hudeato/schema";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { reviewLog, reviewState, user, word, wordMeaning, wordSet } from "../db";
@@ -344,13 +345,37 @@ describe("GET /api/v1/study/:setId/summary", () => {
 			unmasteredWords: 2,
 			dueWords: 1,
 			newWords: 1,
-			// 期限が来た言葉が、未回答より先
-			nextWords: [
-				{ id: "sum-due", text: "due" },
-				{ id: "sum-new", text: "new" },
-				{ id: "sum-later", text: "later" },
-			],
+			// 数として掲げる期限の言葉だけを並べる
+			nextWords: [{ id: "sum-due", text: "due" }],
 		});
+	});
+
+	const summaryOf = async () =>
+		(await (
+			await requestJson(app, "GET", `/api/v1/study/${summarySetId}/summary`, cookie)
+		).json()) as StudySummaryResponse;
+
+	const scheduleDue = (nextReviewAt: Date) =>
+		db
+			.update(reviewState)
+			.set({ nextReviewAt })
+			.where(eq(reviewState.meaningId, "sum-due-1"));
+
+	it("期限の言葉が無ければ、まだ解いていない言葉だけを並べる", async () => {
+		await scheduleDue(new Date(Date.now() + 2 * DAY_MS));
+		const summary = await summaryOf();
+		expect(summary.dueWords).toBe(0);
+		expect(summary.nextWords).toEqual([{ id: "sum-new", text: "new" }]);
+	});
+
+	it("期限もまだの言葉も無ければ、先の言葉を次回出題日の順に並べる", async () => {
+		await db
+			.insert(reviewState)
+			.values({ meaningId: "sum-new-1", nextReviewAt: new Date(Date.now() + 3 * DAY_MS) });
+		const summary = await summaryOf();
+		expect(summary).toMatchObject({ dueWords: 0, newWords: 0 });
+		// sum-due は解いていない意味を持つので、未着手の段で先頭に来る
+		expect(summary.nextWords.map((next) => next.id)).toEqual(["sum-due", "sum-later", "sum-new"]);
 	});
 
 	it("他ユーザーのセットはすべて0（認可スコープ）", async () => {

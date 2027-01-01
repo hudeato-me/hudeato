@@ -203,6 +203,10 @@ function TodaySheet({
     const missing = QUIZ_MIN_WORDS - summary.totalWords
     const startLabel = dueWords > 0 ? '復習を始める' : newWords > 0 ? '解きはじめる' : '先の言葉も解いておく'
     const isPrimary = dueWords > 0 || newWords > 0
+    // 並べる言葉は、掲げる数と同じ対象。数が無いときは先に解いておける言葉を見せる
+    const counted = dueWords > 0 ? dueWords : newWords
+    const rest = Math.max(0, counted - summary.nextWords.length)
+    const listLabel = dueWords > 0 ? '復習する言葉' : newWords > 0 ? 'はじめて解く言葉' : 'この先の言葉'
 
     return (
         <section className={SHEET_CLASS} aria-labelledby="today-heading">
@@ -224,7 +228,6 @@ function TodaySheet({
                         <span className="text-6xl font-medium tabular-nums">{dueWords}</span>
                         <span className="ml-2 text-lg">語</span>
                     </p>
-                    {newWords > 0 && <p className="mt-1 text-[13px] text-ink-muted">はじめて解く {newWords}語</p>}
                 </>
             ) : newWords > 0 ? (
                 <h2 id="today-heading" className="text-phrase text-2xl leading-relaxed text-ink">
@@ -241,16 +244,25 @@ function TodaySheet({
                 </>
             )}
 
-            <ul
-                aria-label="次に出る言葉"
-                className="my-5 flex min-h-0 flex-1 flex-wrap content-center items-baseline gap-x-5 gap-y-2 overflow-hidden"
-            >
-                {summary.nextWords.map((word) => (
-                    <li key={word.id} className="max-w-full truncate font-word text-xl text-ink-soft lg:text-2xl">
-                        {word.text}
-                    </li>
-                ))}
-            </ul>
+            <div className="my-5 flex min-h-0 flex-1 flex-col justify-center gap-2">
+                {counted === 0 && missing <= 0 && (
+                    <p aria-hidden="true" className="text-[13px] text-ink-muted">
+                        {listLabel}
+                    </p>
+                )}
+                <ul aria-label={listLabel} className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+                    {summary.nextWords.map((word) => (
+                        <li key={word.id} className="max-w-full truncate font-word text-xl text-ink-soft lg:text-2xl">
+                            {word.text}
+                        </li>
+                    ))}
+                    {rest > 0 && <li className="text-[13px] text-ink-muted">ほか{rest}語</li>}
+                </ul>
+            </div>
+            {/* 大きな数の言葉と混ざらないよう、まだの言葉は並びの下に分けて書く */}
+            {missing <= 0 && dueWords > 0 && newWords > 0 && (
+                <p className="mb-3 text-center text-[13px] text-ink-muted lg:text-left">はじめて解く {newWords}語</p>
+            )}
 
             {missing > 0 ? (
                 <div className="flex flex-col gap-2 lg:flex-row">

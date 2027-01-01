@@ -92,6 +92,11 @@ export const findTargetWordIds = async (
 // 次に出す言葉として見せる数
 const SUMMARY_NEXT_WORDS = 8;
 
+// 言葉ごとに、次回出題日が来ている意味があるか／一度も解いていないか
+const isDueWord = (now: Date) =>
+	sql<number>`coalesce(max(${reviewState.nextReviewAt} <= ${now.getTime()}), 0)`;
+const isNewWord = sql<number>`count(${reviewState.nextReviewAt}) = 0`;
+
 // 意味のある言葉1つにつき1行の、復習の状態。学習の画面とホームが同じ数え方を使う。
 //   is_due … 次回出題日が来ている意味がある
 //   is_new … 一度も解いていない
@@ -100,10 +105,8 @@ const reviewStatusByWord = (db: Db, userId: string, wordSetId: string, now: Date
 		.select({
 			id: word.id,
 			isMastered: word.isMastered,
-			isDue: sql<number>`coalesce(max(${reviewState.nextReviewAt} <= ${now.getTime()}), 0)`.as(
-				"is_due",
-			),
-			isNew: sql<number>`count(${reviewState.nextReviewAt}) = 0`.as("is_new"),
+			isDue: isDueWord(now).as("is_due"),
+			isNew: isNewWord.as("is_new"),
 		})
 		.from(word)
 		.innerJoin(
@@ -141,30 +144,37 @@ export const findStudySummary = async (
 ) => {
 	const perWord = reviewStatusByWord(db, userId, wordSetId, now);
 
-	const [counts, nextWords] = await Promise.all([
-		db
-			.select({
-				totalWords: count(),
-				unmasteredWords: sql<number>`coalesce(sum(${perWord.isMastered} = 0), 0)`,
-				dueWords: sql<number>`coalesce(sum(${perWord.isDue}), 0)`,
-				newWords: sql<number>`coalesce(sum(${perWord.isNew}), 0)`,
-			})
-			.from(perWord),
-		db
-			.select({ id: word.id, text: word.text })
-			.from(word)
-			.innerJoin(
-				wordMeaning,
-				and(eq(wordMeaning.wordId, word.id), answerableMeaning),
-			)
-			.leftJoin(reviewState, eq(reviewState.meaningId, wordMeaning.id))
-			.where(and(eq(word.userId, userId), eq(word.wordSetId, wordSetId)))
-			.groupBy(word.id)
-			.orderBy(sql`min(${studyPriority(now)})`, asc(word.createdAt))
-			.limit(SUMMARY_NEXT_WORDS),
-	]);
+	const [counts] = await db
+		.select({
+			totalWords: count(),
+			unmasteredWords: sql<number>`coalesce(sum(${perWord.isMastered} = 0), 0)`,
+			dueWords: sql<number>`coalesce(sum(${perWord.isDue}), 0)`,
+			newWords: sql<number>`coalesce(sum(${perWord.isNew}), 0)`,
+		})
+		.from(perWord);
 
-	return { ...counts[0], nextWords };
+	// 並べる言葉は、画面が数として掲げる対象とそろえる
+	const counted =
+		counts.dueWords > 0
+			? sql`${isDueWord(now)} = 1`
+			: counts.newWords > 0
+				? sql`${isNewWord} = 1`
+				: undefined;
+	const nextWords = await db
+		.select({ id: word.id, text: word.text })
+		.from(word)
+		.innerJoin(
+			wordMeaning,
+			and(eq(wordMeaning.wordId, word.id), answerableMeaning),
+		)
+		.leftJoin(reviewState, eq(reviewState.meaningId, wordMeaning.id))
+		.where(and(eq(word.userId, userId), eq(word.wordSetId, wordSetId)))
+		.groupBy(word.id)
+		.having(counted)
+		.orderBy(sql`min(${studyPriority(now)})`, asc(word.createdAt))
+		.limit(SUMMARY_NEXT_WORDS);
+
+	return { ...counts, nextWords };
 };
 
 // 期限が来ている（次回出題日が現在時刻以前の）言葉の数を数える。

@@ -56,7 +56,8 @@ export const StudySummaryResponseSchema = z.object({
 	dueWords: z.number().int().nonnegative(),
 	// 一度も解いていない言葉
 	newWords: z.number().int().nonnegative(),
-	// クイズが次に出す順の先頭
+	// クイズが次に出す順の先頭。期日の言葉があればそれだけ、無ければまだ解いていない言葉だけ、
+	// どちらも無ければ先の言葉
 	nextWords: z.array(z.object({ id: z.string(), text: z.string() })),
 });
 export type StudySummaryResponse = z.infer<typeof StudySummaryResponseSchema>;

@@ -58,3 +58,59 @@ jobs:
           name: api-coverage
           path: apps/api/coverage/
           if-no-files-found: ignore
+
+  # E2E は手元の代わりの実装（偽の AI・Redis・R2）で動くので、秘密は使わない
+  e2e-web:
+    name: e2e (web / ${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      # 時間を縮めるために画面の大きさで分ける。片方が落ちても、もう片方は最後まで見る
+      fail-fast: false
+      matrix:
+        project: [desktop, mobile]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install browser
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
+      - name: E2E (web)
+        run: pnpm --filter e2e e2e --project=${{ matrix.project }}
+      - name: Upload results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-web-${{ matrix.project }}
+          path: e2e/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  e2e-app:
+    name: e2e (app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install browser
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
+      - name: E2E (app)
+        run: pnpm --filter e2e e2e:app
+      - name: Upload results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-app
+          path: e2e/test-results/
+          retention-days: 7
+          if-no-files-found: ignore

@@ -6,6 +6,7 @@ import { openAPI } from "better-auth/plugins";
 import { prepareAccountDeletion } from "../../modules/account/service";
 import type { Bindings } from "../../types/bindings";
 import type { Db } from "../../types/words-route-type";
+import { logError, logWarn, redactText } from "../log";
 import { isDeployed, primaryWebOrigin, trustedAuthOrigins } from "./origins";
 import { buildResetPasswordEmail } from "./reset-password-email";
 import { withSessionDefaults } from "./session-defaults";
@@ -112,13 +113,7 @@ export const createAuthOptions = ({
 								expiresInMinutes: RESET_PASSWORD_TOKEN_MINUTES,
 							}),
 						)
-						.catch((error: { code?: string; name?: string }) => {
-							// message には宛先が含まれうるので、種類だけを残す
-							console.error(
-								"再設定メールを送れませんでした",
-								error.code ?? error.name,
-							);
-						});
+						.catch((error: unknown) => logError("email.reset_password_failed", error));
 					// 登録のあるメールかどうかが応答時間に表れないよう、送信は待たせない
 					if (waitUntil) waitUntil(sending);
 					else await sending;
@@ -133,8 +128,12 @@ export const createAuthOptions = ({
 			// 自動では結びつけない（他人が先に登録しておくと、本人のデータを覗けてしまう）。
 			accountLinking: { disableImplicitLinking: true },
 		},
-		// Google から戻るときの失敗は、Web のログイン画面に ?error= を付けて見せる
-		onAPIError: webOrigin ? { errorURL: `${webOrigin}/login` } : undefined,
+		onAPIError: {
+			// 想定外の例外は better-auth に任せると値ごとログに出るので、こちらの共通の処理まで投げさせる
+			throw: true,
+			// Google から戻るときの失敗は、Web のログイン画面に ?error= を付けて見せる
+			...(webOrigin && { errorURL: `${webOrigin}/login` }),
+		},
 		rateLimit: {
 			enabled: rateLimit,
 			storage: "secondary-storage",
@@ -150,11 +149,19 @@ export const createAuthOptions = ({
 			},
 		},
 		logger: {
-			// better-auth は付帯情報にメールアドレスを載せるので、本文と例外だけを残す
-			log: (level, message, ...details: unknown[]) => {
-				console[level](
-					`[auth] ${message}`,
-					...details.filter((detail) => detail instanceof Error),
+			// better-auth は見出しの後ろや付帯情報にメールアドレス・URL・クエリの引数を載せる。
+			// 見出しの先頭と例外の種類だけを残す
+			log: (level, message: unknown, ...details: unknown[]) => {
+				const write = level === "error" ? logError : logWarn;
+				write(
+					"auth.log",
+					[message, ...details].find((detail) => detail instanceof Error),
+					{
+						summary:
+							typeof message === "string"
+								? redactText(message.split(/[:\n]/)[0]).slice(0, 120)
+								: undefined,
+					},
 				);
 			},
 		},

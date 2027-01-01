@@ -47,6 +47,7 @@ import { createDetachedDeadline, runCompletionJob, type CompletionOutcome } from
 import { createCompletionEventStream, EVENT_STREAM_HEADERS } from "../modules/ai/event-stream";
 import { createMeaningGenerator } from "../modules/ai/provider";
 import { readMeaningCache } from "../modules/ai/cache";
+import { logError, requestIdOf } from "../lib/log";
 import { handleZodError } from "../utils/error-validator";
 
 type WordsContext = Context<{ Bindings: Bindings; Variables: WordsRouteVariables }>;
@@ -61,7 +62,9 @@ const wantsEventStream = (c: WordsContext): boolean =>
 
 // 応答を返したあとも処理を続ける。
 const runInBackground = (c: WordsContext, job: Promise<unknown>) => {
-	const handled = job.catch((error) => console.error("background job failed", error));
+	const handled = job.catch((error) =>
+		logError("background.failed", error, { requestId: requestIdOf(c.req.raw) }),
+	);
 	try {
 		c.executionCtx.waitUntil(handled);
 	} catch {
@@ -446,8 +449,8 @@ const words = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>()
 			await removeWord(db, userId, setId, wordId);
 
 			if (target?.imageKey && isOwnObject(userId, target.imageKey)) {
-				deleteImage(c.env.IMAGES_BUCKET, target.imageKey).catch((err) =>
-					console.error("Failed to delete image from R2", target.imageKey, err),
+				deleteImage(c.env.IMAGES_BUCKET, target.imageKey).catch((error) =>
+					logError("r2.delete_failed", error, { requestId: requestIdOf(c.req.raw) }),
 				);
 			}
 

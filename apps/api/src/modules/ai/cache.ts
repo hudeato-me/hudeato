@@ -1,5 +1,6 @@
 import { GeneratedMeaningSchema, type GeneratedMeaning } from "@hudeato/schema";
 import { z } from "zod";
+import { logError } from "../../lib/log";
 
 // ===========================================================================
 // 共有キャッシュ（P1-4）
@@ -51,7 +52,7 @@ export const readMeaningCache = async (
 		const parsed = CachedMeaningsSchema.safeParse(raw);
 		return parsed.success && parsed.data.length > 0 ? parsed.data : null;
 	} catch (error) {
-		console.error("failed to read meaning cache", error);
+		logError("kv.meaning_cache.read_failed", error);
 		return null;
 	}
 };
@@ -71,6 +72,6 @@ export const writeMeaningCache = async (
 			expirationTtl: MEANING_CACHE_TTL_SECONDS,
 		});
 	} catch (error) {
-		console.error("failed to write meaning cache", error);
+		logError("kv.meaning_cache.write_failed", error);
 	}
 };

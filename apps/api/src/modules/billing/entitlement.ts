@@ -1,4 +1,5 @@
 import type { Plan } from "@hudeato/schema";
+import { logError } from "../../lib/log";
 import { getRedis } from "../../lib/redis/redis";
 import type { Bindings } from "../../types";
 import type { BillingContext } from "./config";
@@ -62,7 +63,7 @@ export const loadSubscriptionState = async (
 			};
 		}
 	} catch (error) {
-		console.error("failed to read subscription cache", error);
+		logError("redis.subscription_cache.read_failed", error);
 	}
 
 	const row = await findSubscription(db, userId);
@@ -84,7 +85,7 @@ export const loadSubscriptionState = async (
 		};
 		await redis.set(cacheKey(userId), value, { ex: CACHE_TTL_SECONDS });
 	} catch (error) {
-		console.error("failed to write subscription cache", error);
+		logError("redis.subscription_cache.write_failed", error);
 	}
 
 	return state;
@@ -94,6 +95,6 @@ export const clearSubscriptionCache = async (env: Bindings, userId: string) => {
 	try {
 		await redisFor(env).del(cacheKey(userId));
 	} catch (error) {
-		console.error("failed to clear subscription cache", error);
+		logError("redis.subscription_cache.clear_failed", error);
 	}
 };

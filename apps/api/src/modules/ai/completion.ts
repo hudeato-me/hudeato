@@ -6,6 +6,7 @@ import {
 	type PartialGeneratedMeaning,
 } from "@hudeato/schema";
 import { createDb } from "../../db";
+import { logError } from "../../lib/log";
 import { createAiQuota, PlanLimitError } from "../billing/limits";
 import type { Bindings } from "../../types";
 import type { Db } from "../../types/words-route-type";
@@ -336,7 +337,7 @@ export const generateWordEmbedding = async (
 		const vector = await generateEmbedding({ ai, text: input });
 		await upsertWordEmbedding(db, target.wordId, vector, WORKERS_AI_EMBEDDING_MODEL);
 	} catch (error) {
-		console.error("failed to generate word embedding", target.wordId, error);
+		logError("ai.embedding.failed", error);
 	}
 };
 
@@ -362,6 +363,7 @@ export const handleWordCompletionQueue = async (
 	const db = createDb(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN);
 	const generator = createMeaningGenerator(env);
 	for (const message of batch.messages) {
+		const context = { messageId: message.id, attempts: message.attempts };
 		try {
 			// 再配信や別経路での完了で、すでに補完中でなければ生成しない。
 			const { userId, wordSetId, wordId } = message.body;
@@ -383,28 +385,25 @@ export const handleWordCompletionQueue = async (
 			await generateWordEmbedding({ db, ai: env.AI }, message.body);
 			message.ack();
 		} catch (error) {
-			// 利用上限は再試行しても変わらないので、補完せずに終える
-			if (error instanceof PlanLimitError) {
-				await skipWordCompletion(db, message.body.wordId, "done");
-				message.ack();
-				continue;
-			}
-			console.error("word completion failed", message.body.wordId, error);
-			if (message.attempts >= MAX_COMPLETION_DELIVERIES) {
-				// failed の記録に失敗した場合は ack せず再配信に賭ける
-				// （記録できないまま ack すると単語が pending のまま取り残されるため）。
-				try {
+			try {
+				// 利用上限は再試行しても変わらないので、補完せずに終える
+				if (error instanceof PlanLimitError) {
+					await skipWordCompletion(db, message.body.wordId, "done");
+					message.ack();
+					continue;
+				}
+				logError("queue.completion.failed", error, context);
+				if (message.attempts >= MAX_COMPLETION_DELIVERIES) {
+					logError("queue.completion.gave_up", undefined, context);
 					await markWordCompletionFailed(db, message.body.wordId);
 					message.ack();
-				} catch (markError) {
-					console.error(
-						"failed to mark word completion as failed",
-						message.body.wordId,
-						markError,
-					);
+				} else {
 					message.retry();
 				}
-			} else {
+			} catch (recordError) {
+				// 結果を記録できないまま ack すると言葉が pending のまま取り残されるので、再配信に賭ける。
+				// ここから投げると、実行環境が例外を値ごとログに出す
+				logError("queue.completion.record_failed", recordError, context);
 				message.retry();
 			}
 		}

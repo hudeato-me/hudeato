@@ -5,6 +5,7 @@ import { migrate } from "drizzle-orm/libsql/migrator";
 import { mkdir } from "node:fs/promises";
 import * as path from "node:path";
 import worker from "../index";
+import { enableDetailedErrorLogs } from "../lib/log";
 import type { WordCompletionMessage } from "../modules/ai/completion";
 import type { Bindings } from "../types";
 import { createFakeAi } from "./fake-ai";
@@ -42,6 +43,8 @@ const executionContext = {
 };
 
 const main = async () => {
+	// 手元のデータは作り物なので、原因を追えるようにメッセージも出す
+	enableDetailedErrorLogs();
 	const { port, dataDir, databaseUrl, webOrigin } = readLocalConfig();
 	await mkdir(dataDir, { recursive: true });
 	await migrateDatabase(databaseUrl);

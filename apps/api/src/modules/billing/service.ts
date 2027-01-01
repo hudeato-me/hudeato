@@ -9,6 +9,7 @@ import {
 	type PlanLimits,
 } from "@hudeato/schema";
 import { primaryWebOrigin } from "../../lib/auth/origins";
+import { logError } from "../../lib/log";
 import type { Bindings } from "../../types";
 import { getBillingConfig, type BillingConfig, type BillingContext } from "./config";
 import {
@@ -113,13 +114,8 @@ export const getBillingPlans = async (env: Bindings): Promise<BillingPlans> => {
 // ---------------------------------------------------------------------------
 
 // Polar のエラー本文には顧客の情報が含まれうるので、種類と状態コードだけを出す
-const logPolarError = (operation: string, error: unknown) => {
-	const { name, statusCode } = (error ?? {}) as {
-		name?: string;
-		statusCode?: number;
-	};
-	console.error(`polar ${operation} failed`, name, statusCode);
-};
+const logPolarError = (operation: string, error: unknown) =>
+	logError("billing.polar_failed", error, { operation });
 
 // 戻り先は設定値と固定のパスだけから作る（リクエストの値を混ぜない）
 const settingsUrl = (webOrigin: string, query = "") =>
@@ -136,7 +132,7 @@ const requireRedirectConfig = (
 	if (!config) return null;
 	const webOrigin = primaryWebOrigin(env);
 	if (!webOrigin) {
-		console.error("WEB_ORIGIN が未設定のため、決済画面を開けません");
+		logError("billing.web_origin_missing");
 		return null;
 	}
 	return { config, webOrigin };

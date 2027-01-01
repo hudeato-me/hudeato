@@ -5,6 +5,8 @@
 // （modules/ai/workers-ai.ts と同じ流儀。テストでは差し替える）。
 // ===========================================================================
 
+import { logError } from "../../lib/log";
+
 // 対応言語。将来、単語の言語自動判定に差し替える予定（issue #90）だが、
 // APIのlangパラメータ設計自体はそのまま流用できる形にしておく。
 export type TtsLang = "en" | "ja";
@@ -85,13 +87,13 @@ export async function synthesizeSpeech(
 			}),
 		});
 	} catch (error) {
-		console.error("failed to call Google TTS", error);
+		logError("tts.request_failed", error);
 		return { ok: false, status: 502, error: "Failed to synthesize speech" };
 	}
 
 	if (!response.ok) {
-		const body = await response.text().catch(() => "");
-		console.error("Google TTS returned an error", response.status, body);
+		// 応答の本文には読み上げる言葉が含まれうるので、状態コードだけを残す
+		logError("tts.error_response", undefined, { status: response.status });
 		return { ok: false, status: 502, error: "Failed to synthesize speech" };
 	}
 
@@ -100,7 +102,7 @@ export async function synthesizeSpeech(
 	} | null;
 	const audioContent = json?.audioContent;
 	if (!audioContent) {
-		console.error("Google TTS response did not contain audioContent");
+		logError("tts.empty_response");
 		return { ok: false, status: 502, error: "Failed to synthesize speech" };
 	}
 
@@ -116,7 +118,7 @@ async function readTtsCache(
 	try {
 		return await cache.get(key, "text");
 	} catch (error) {
-		console.error("failed to read tts cache", key, error);
+		logError("kv.tts_cache.read_failed", error);
 		return null;
 	}
 }
@@ -130,7 +132,7 @@ async function writeTtsCache(
 	try {
 		await cache.put(key, base64Audio, { expirationTtl: TTS_CACHE_TTL_SECONDS });
 	} catch (error) {
-		console.error("failed to write tts cache", key, error);
+		logError("kv.tts_cache.write_failed", error);
 	}
 }
 

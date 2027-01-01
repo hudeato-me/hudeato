@@ -1,5 +1,6 @@
 import type { Queue } from "@cloudflare/workers-types";
 import type { CompletionStatus } from "@hudeato/schema";
+import { logError } from "../../lib/log";
 import { PlanLimitError } from "../billing/limits";
 import {
 	completeWord,
@@ -82,20 +83,20 @@ export const runCompletionJob = async (
 			await skipWordCompletion(deps.db, message.wordId, statusWhenLimited);
 			return "limited";
 		}
-		console.error("inline word completion failed", message.wordId, error);
+		logError("ai.completion.failed", error);
 	}
 
 	try {
 		await deps.queue.send(message);
 		return "retrying";
 	} catch (error) {
-		console.error("failed to enqueue word completion", message.wordId, error);
+		logError("ai.completion.enqueue_failed", error);
 	}
 
 	try {
 		await failWordCompletion(deps.db, message.wordId);
 	} catch (error) {
-		console.error("failed to mark word completion as failed", message.wordId, error);
+		logError("ai.completion.mark_failed_failed", error);
 	}
 	return "failed";
 };

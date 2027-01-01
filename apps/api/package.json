@@ -10,8 +10,8 @@
 	},
 	"scripts": {
 		"dev": "wrangler dev --ip 0.0.0.0",
-		"dev:local": "tsx --conditions=import src/dev/local-server.ts",
-		"seed:local": "tsx --conditions=import src/dev/seed-local.ts",
+		"dev:local": "tsx --conditions=hudeato-source src/dev/local-server.ts",
+		"seed:local": "tsx --conditions=hudeato-source src/dev/seed-local.ts",
 		"deploy": "wrangler deploy",
 		"cf-typegen": "wrangler types",
 		"typecheck": "tsc --noEmit",

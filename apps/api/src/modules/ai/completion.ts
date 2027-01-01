@@ -213,6 +213,18 @@ export interface CompleteWordOptions {
 	retry?: RetryOptions;
 }
 
+// 中断されたら、処理の終わりを待たずに失敗にする。
+// 生成元は次の文字が届くまで中断に気づけないことがあり、待っていると Worker が打ち切られる。
+const settleOnAbort = <T>(work: Promise<T>, signal?: AbortSignal) =>
+	new Promise<T>((resolve, reject) => {
+		const abort = () => reject(signal?.reason);
+		signal?.addEventListener("abort", abort, { once: true });
+		work
+			.then(resolve, reject)
+			.finally(() => signal?.removeEventListener("abort", abort));
+		if (signal?.aborted) abort();
+	});
+
 // 1件分の補完を実行する（基盤非依存のコア）。
 // 対象取得 → 共有キャッシュ確認(ヒットならAIスキップ) → AI生成 → 空欄のみマージ → 反映(status=done)。
 // 例外は呼び出し側でリトライ/failed判定する。
@@ -262,15 +274,19 @@ export const completeWord = async (
 		// キャッシュで足りないときだけ、AI を呼ぶ直前に利用回数を確保する
 		release = await quota.reserve(msg.userId);
 		try {
-			const result = await generateWordCompletion({
-				generator,
-				word: target.text,
-				lang: msg.lang,
-				prompt: effectivePrompt,
-				...options,
-			});
+			const result = await settleOnAbort(
+				generateWordCompletion({
+					generator,
+					word: target.text,
+					lang: msg.lang,
+					prompt: effectivePrompt,
+					...options,
+				}),
+				options.signal,
+			);
 			generated = result.meanings;
 		} catch (error) {
+			// 失敗でも中断でも、何も得られなかった分は数えない
 			await release();
 			throw error;
 		}

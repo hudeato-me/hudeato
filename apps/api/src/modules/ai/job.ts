@@ -38,17 +38,6 @@ export const createDetachedDeadline = () => {
 	};
 };
 
-// 中断されたら、処理の終わりを待たずに失敗にする。
-const untilAborted = (work: Promise<void>, signal?: AbortSignal) =>
-	new Promise<void>((resolve, reject) => {
-		const abort = () => reject(signal?.reason);
-		signal?.addEventListener("abort", abort, { once: true });
-		work
-			.then(resolve, reject)
-			.finally(() => signal?.removeEventListener("abort", abort));
-		if (signal?.aborted) abort();
-	});
-
 // done=反映済み / retrying=キューで再試行 / failed=再試行にも載せられなかった
 // limited=AI の利用上限で補完しなかった
 export type CompletionOutcome = "done" | "retrying" | "failed" | "limited";
@@ -68,14 +57,11 @@ export const runCompletionJob = async (
 ): Promise<CompletionOutcome> => {
 	const { statusWhenLimited = "done", ...completeOptions } = options;
 	try {
-		await untilAborted(
-			completeWord(deps, message, {
-				...completeOptions,
-				// 作り直しはキューに任せ、失敗をすぐ画面に伝える
-				retry: { attempts: 1 },
-			}),
-			options.signal,
-		);
+		await completeWord(deps, message, {
+			...completeOptions,
+			// 作り直しはキューに任せ、失敗をすぐ画面に伝える
+			retry: { attempts: 1 },
+		});
 		return "done";
 	} catch (error) {
 		// 利用上限は再試行しても変わらないので、キューに載せない

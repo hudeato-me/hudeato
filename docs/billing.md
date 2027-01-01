@@ -48,4 +48,5 @@ GitHub の secret `PREVIEW_POLAR_ACCESS_TOKEN` / `PREVIEW_POLAR_WEBHOOK_SECRET` 
 - Webhook は順不同・重複して届くため、サブスクの更新時刻が古い通知は反映しない。
 - 契約状態は Redis に60秒キャッシュし、Webhook で消す。
 - AI補完の回数は UTC の暦月で数える。キャッシュで返せた補完は数えない。
+- 生成を呼ぶ直前に1回分を確保し、失敗した分は返す。上限でも言葉の登録は成功し、補完だけを行わない（`/complete` は JSON なら 402、SSE なら `limit` 付きの `error`）。
 - Webhook を取りこぼした場合は、管理画面の Webhooks の配信履歴から再送する。

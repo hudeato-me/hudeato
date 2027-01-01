@@ -70,7 +70,7 @@ export function ExampleCard({
                         <dl className="mt-5 w-full space-y-2.5 border-t border-line pt-4 text-left text-[13px] leading-relaxed">
                             {backFields(preset, example).map((field) => (
                                 <div key={field.key} className="flex gap-3">
-                                    <dt className="w-16 shrink-0 text-ink-muted">{field.label}</dt>
+                                    <dt className="w-24 shrink-0 text-ink-muted">{field.label}</dt>
                                     <dd className="min-w-0 flex-1 text-ink-soft">{field.value}</dd>
                                 </div>
                             ))}

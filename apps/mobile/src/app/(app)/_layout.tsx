@@ -1,6 +1,7 @@
 import { Redirect, Stack, useGlobalSearchParams, usePathname, useSegments } from 'expo-router'
 import { useEffect } from 'react'
 import { WordSetProvider } from '~/features/word-sets/WordSetProvider'
+import { WordsProvider } from '~/features/words/WordsProvider'
 import { forgetDestination, rememberDestination } from '~/lib/pending-destination'
 import { useSession } from '~/lib/session'
 import { UserDataProvider } from '~/lib/user-data-provider'
@@ -42,18 +43,29 @@ export default function AppLayout() {
   return (
     <UserDataProvider key={state.user.id} userId={state.user.id}>
       <WordSetProvider userId={state.user.id}>
-        <Stack
-          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}
-        >
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="capture" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="word/[id]" />
-          {/* 出題中は誤って戻らないよう、画面端のスワイプで閉じさせない */}
-          <Stack.Screen name="quiz" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="cards" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="browse" />
-          <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
-        </Stack>
+        <WordsProvider>
+          <Stack
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}
+          >
+            <Stack.Screen name="(tabs)" />
+            {/* 出入りは画面の側で描く（閉じるときに紙片を下の画面へ運ぶ） */}
+            <Stack.Screen
+              name="capture"
+              options={{
+                presentation: 'transparentModal',
+                animation: 'none',
+                gestureEnabled: false,
+                contentStyle: { backgroundColor: 'transparent' },
+              }}
+            />
+            <Stack.Screen name="word/[id]" />
+            {/* 出題中は誤って戻らないよう、画面端のスワイプで閉じさせない */}
+            <Stack.Screen name="quiz" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="cards" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="browse" />
+            <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+          </Stack>
+        </WordsProvider>
       </WordSetProvider>
     </UserDataProvider>
   )

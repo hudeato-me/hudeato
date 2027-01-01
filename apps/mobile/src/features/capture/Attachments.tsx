@@ -92,7 +92,7 @@ export function Attachments({ photo, onPhotoChange, place, onPlaceChange }: Atta
               autoFocus
               value={place.label}
               onChangeText={(label) => onPlaceChange({ ...place, label })}
-              placeholder="場所の名前（例: 駅前の本屋）"
+              placeholder="場所（例: 駅前の本屋）"
               placeholderTextColor={colors.inkMuted}
               accessibilityLabel="場所の名前"
               selectionColor={colors.accent}

@@ -1,53 +1,9 @@
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import * as path from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { API_URL, WEB_URL } from "../env";
 import { expect, test } from "./helpers";
 
-// モバイルアプリ（apps/mobile）を web に書き出して、集める・眺める・直す流れを確かめる。
-// API は web と同じオリジンだけを許すので、書き出した画面を WEB_URL の応答として差し込む。
+// アプリの集める・眺める・直す流れを確かめる。playwright.app.config.ts で動かす。
 
-const APP_DIR = path.resolve(__dirname, "../../apps/mobile");
-const BUILD_DIR = path.resolve(__dirname, "../.data/mobile-web");
 const PASSWORD = "password1234";
-
-test.describe.configure({ mode: "serial" });
-
-test.beforeEach(async ({ context, isMobile }) => {
-	test.skip(!isMobile, "モバイルアプリはスマホの幅で確かめる");
-	// 差し込んだ画面は外から来た扱いになるので、手元の API への通信を許可する
-	await context.grantPermissions(["local-network-access"], { origin: WEB_URL });
-	await context.route(`${WEB_URL}/**`, (route) => {
-		const { pathname } = new URL(route.request().url());
-		const file = path.join(BUILD_DIR, decodeURIComponent(pathname));
-		const isAsset = path.extname(file) !== "" && existsSync(file);
-		return route.fulfill({
-			path: isAsset ? file : path.join(BUILD_DIR, "index.html"),
-		});
-	});
-});
-
-// Playwright は第1引数に分割代入を求めるので、空でも書く
-// eslint-disable-next-line no-empty-pattern
-test.beforeAll(({}, testInfo) => {
-	if (testInfo.project.name !== "mobile") return;
-	testInfo.setTimeout(300_000);
-	execFileSync(
-		"npx",
-		["expo", "export", "--clear", "--platform", "web", "--output-dir", BUILD_DIR],
-		{
-			cwd: APP_DIR,
-			env: {
-				...process.env,
-				EXPO_PUBLIC_API_URL: API_URL,
-				CI: "1",
-				EXPO_NO_TELEMETRY: "1",
-			},
-			stdio: "ignore",
-		},
-	);
-});
 
 const visible = (page: Page, name: string | RegExp) =>
 	page
@@ -62,8 +18,8 @@ const startNewUser = async (
 	label: string,
 ) => {
 	const email = `mobile-${label}-${Date.now()}@example.com`;
-	const response = await request.post(`${API_URL}/api/auth/sign-up/email`, {
-		headers: { Origin: WEB_URL },
+	const response = await request.post(`${process.env.E2E_APP_API_URL}/api/auth/sign-up/email`, {
+		headers: { Origin: process.env.E2E_APP_URL! },
 		data: { email, password: PASSWORD, name: label },
 	});
 	expect(response.ok()).toBe(true);

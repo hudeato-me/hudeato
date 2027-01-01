@@ -24,6 +24,9 @@ const createAccount = async (request: APIRequestContext) => {
 		headers,
 	});
 	expect(signUp.ok()).toBeTruthy();
+	// 初回の案内は別のテストで確かめる
+	const onboarded = await request.post(`${api}/api/v1/onboarding/complete`, { headers });
+	expect(onboarded.ok()).toBeTruthy();
 	const set = await request.post(`${api}/api/v1/sets`, {
 		data: { name: "英単語" },
 		headers,

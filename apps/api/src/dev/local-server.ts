@@ -65,6 +65,7 @@ const main = async () => {
 		WORD_COMPLETION_QUEUE: createLocalQueue<WordCompletionMessage>({
 			consume: (batch) => worker.queue(batch, env),
 		}),
+		WEB_ORIGIN: webOrigin,
 		DEV_ALLOWED_ORIGINS: webOrigin,
 	};
 

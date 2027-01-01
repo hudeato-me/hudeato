@@ -8,7 +8,14 @@ export type Bindings = {
 	// better-auth のセッション署名鍵。プレビュー環境では infra が生成して渡す。
 	// ローカル開発では未設定でもよく、その場合 better-auth が環境変数から読む。
 	BETTER_AUTH_SECRET?: string;
+	// 決済(Polar)。下の3つが揃わなければ課金は無効で、プランの上限もかからない。
 	POLAR_ACCESS_TOKEN: string;
+	POLAR_WEBHOOK_SECRET?: string;
+	POLAR_PRO_PRODUCT_ID?: string;
+	// "sandbox" なら Polar のテスト環境につなぐ（既定は本番）
+	POLAR_SERVER?: string;
+	// web のオリジン。決済画面などからの戻り先に使う
+	WEB_ORIGIN?: string;
 	UPSTASH_REDIS_REST_URL: string;
 	UPSTASH_REDIS_REST_TOKEN: string;
 	IMAGES_BUCKET: R2Bucket;

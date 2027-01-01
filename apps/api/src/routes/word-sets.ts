@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { Bindings, WordsRouteVariables } from "../types";
 import { getImageKeysForSet, getWordSets, createWordSet, updateWordSet, removeWordSet } from "../modules/word/service";
 import { deleteImage } from "../modules/upload/service";
+import { assertCanCreateSet } from "../modules/billing/limits";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { WordSetCreateRequestSchema, WordSetUpdateRequestSchema } from "@hudeato/schema";
@@ -22,7 +23,10 @@ const wordSets = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }
 		"/",
 		zValidator("json", WordSetCreateRequestSchema, handleZodError),
 		async (c) => {
-			const result = await createWordSet(c.get("db"), c.get("userId"), c.req.valid("json"));
+			const userId = c.get("userId");
+			const release = await assertCanCreateSet({ env: c.env, db: c.get("db") }, userId);
+			const result = await createWordSet(c.get("db"), userId, c.req.valid("json"))
+				.finally(release);
 			if (!result) {
 				return c.json({ error: "指定されたプリセットが見つかりません" } as const, 404);
 			}

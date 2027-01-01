@@ -6,6 +6,7 @@ import { AuthPaper } from '~/components/auth/AuthPaper'
 import { AuthShell } from '~/components/auth/AuthShell'
 import { GoogleMark } from '~/components/auth/GoogleMark'
 import { PasswordField } from '~/components/auth/PasswordField'
+import { QueryProvider } from '~/components/QueryProvider'
 import { Button } from '~/components/ui/Button'
 import { TextField } from '~/components/ui/TextField'
 import { useOnline } from '~/hooks/use-online'
@@ -89,7 +90,11 @@ export const Route = createFileRoute('/login')({
   },
   head: () => ({ meta: [{ title: 'ログイン | hudeato' }] }),
   pendingComponent: AuthPaper,
-  component: LoginPage,
+  component: () => (
+    <QueryProvider>
+      <LoginPage />
+    </QueryProvider>
+  ),
 })
 
 function LoginPage() {

@@ -1,7 +1,6 @@
 import { animate, type AnimationPlaybackControls } from 'motion/react'
 import { haptic } from '~/lib/haptic'
 import {
-  DURATION,
   prefersReducedMotion,
   SPRING_PAPER,
   SPRING_SURFACE,

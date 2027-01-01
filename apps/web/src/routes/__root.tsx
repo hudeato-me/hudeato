@@ -6,7 +6,6 @@ import {
   createRootRoute,
   useRouterState,
 } from '@tanstack/react-router'
-import { QueryClientProvider } from '@tanstack/react-query'
 import * as React from 'react'
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
 import { NotFound } from '~/components/NotFound'
@@ -14,7 +13,7 @@ import { ToastProvider } from '~/components/ui/toast'
 import appCss from '~/styles/app.css?url'
 import { seo } from '~/utils/seo'
 import { fontLoaderScript, loadFonts } from '~/lib/fonts'
-import { cacheHintScript, createQueryClient, persistUserCache } from '~/lib/query-client'
+import { cacheHintScript } from '~/lib/cache-hint'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -64,13 +63,7 @@ export const Route = createRootRoute({
 })
 
 function RootDocument({ children }: { children: React.ReactNode }) {
-  // SSR環境でのリクエスト間状態汚染を防ぐため、コンポーネント内で初期化する
-  const [queryClient] = React.useState(() => createQueryClient())
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-
-  React.useEffect(() => {
-    persistUserCache(queryClient)
-  }, [queryClient])
 
   React.useEffect(() => {
     loadFonts(pathname)
@@ -83,9 +76,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <QueryClientProvider client={queryClient}>
-          <ToastProvider>{children}</ToastProvider>
-        </QueryClientProvider>
+        <ToastProvider>{children}</ToastProvider>
         <Scripts />
       </body>
     </html>

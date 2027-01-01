@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { claimUserCache, clearCacheHint } from '~/lib/query-client'
+import { clearCacheHint } from '~/lib/cache-hint'
+import { claimUserCache } from '~/lib/query-client'
 
 /**
  * 端末に残ったキャッシュがログイン中の人のものだと確かめられたら true。

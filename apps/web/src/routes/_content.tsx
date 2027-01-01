@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect, useRouterState } from '@tanstack/rea
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { useCallback, useEffect, useState } from 'react'
 import { PasskeyOffer } from '~/components/auth/PasskeyOffer'
+import { QueryProvider } from '~/components/QueryProvider'
 import { LimitDialogProvider } from '~/components/billing/limit-dialog'
 import { ConnectionErrorScreen } from '~/components/ConnectionErrorScreen'
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
@@ -59,7 +60,11 @@ export const Route = createFileRoute('/_content')({
             <DefaultCatchBoundary {...props} />
         ),
     pendingComponent: AppSkeleton,
-    component: OwnedContentLayout,
+    component: () => (
+        <QueryProvider>
+            <OwnedContentLayout />
+        </QueryProvider>
+    ),
 })
 
 function OwnedContentLayout() {

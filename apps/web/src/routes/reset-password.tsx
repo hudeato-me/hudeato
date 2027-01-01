@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AuthShell } from '~/components/auth/AuthShell'
 import { PasswordField } from '~/components/auth/PasswordField'
+import { QueryProvider } from '~/components/QueryProvider'
 import { Button, buttonClassName } from '~/components/ui/Button'
 import { HapticOverlay } from '~/components/ui/haptic'
 import { describeAuthError, NETWORK_MESSAGE } from '~/lib/auth/errors'
@@ -28,7 +29,11 @@ export const Route = createFileRoute('/reset-password')({
       { name: 'referrer', content: 'no-referrer' },
     ],
   }),
-  component: ResetPasswordPage,
+  component: () => (
+    <QueryProvider>
+      <ResetPasswordPage />
+    </QueryProvider>
+  ),
 })
 
 function ResetPasswordPage() {

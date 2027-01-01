@@ -2,17 +2,10 @@ import { defaultShouldDehydrateQuery, QueryClient } from '@tanstack/react-query'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { persistQueryClient, type PersistedClient } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
+import { OWNER_KEY } from '~/lib/cache-hint';
 import { wordKeys, wordSetKeys } from '~/lib/words/keys';
 
 const PERSIST_KEY = 'REACT_QUERY_OFFLINE_CACHE';
-// 端末に残したデータが誰のものか
-const OWNER_KEY = 'hudeato:cache-owner';
-// 端末に控えがある（app.css が、読み込み直しの直後の骨組みを待たせる印）
-const CACHED_MARK = 'data-cached';
-/** 描く前に走らせる。控えがあるときは、骨組みを出さずに中身を待てる */
-export const cacheHintScript = `try{if(localStorage.getItem('${OWNER_KEY}'))document.documentElement.setAttribute('${CACHED_MARK}','')}catch(e){}`;
-/** 控えから画面を描けたら、以降の骨組みはいつもの間合いに戻す */
-export const clearCacheHint = () => document.documentElement.removeAttribute(CACHED_MARK);
 // 画面の内容を手元で書き換えた時刻。端末への保存は少し遅れるので、その前に読み込み直すと分かるように残す
 const WRITTEN_KEY = 'hudeato:cache-written';
 
@@ -24,7 +17,7 @@ const readWrittenAt = () => {
   }
 };
 
-export const createQueryClient = () => new QueryClient({
+const createQueryClient = () => new QueryClient({
   defaultOptions: {
     queries: {
       gcTime: 1000 * 60 * 60 * 24, // 24 hours
@@ -32,6 +25,11 @@ export const createQueryClient = () => new QueryClient({
     },
   },
 });
+
+let browserClient: QueryClient | undefined;
+/** ブラウザでは画面をまたいで1つを持ち回る。サーバーでは、利用者が混ざらないよう毎回作る */
+export const getQueryClient = () =>
+  typeof window === 'undefined' ? createQueryClient() : (browserClient ??= createQueryClient());
 
 // Tanstack Queryが呼び出すメソッドをidb-keyvalのメソッドを使って実装する
 const asyncPersister = createAsyncStoragePersister({
@@ -67,8 +65,12 @@ const restored = new Promise<void>((resolve) => {
   markRestored = resolve;
 });
 
-/** キャッシュを端末から復元し、以降の変化を保存する。 */
+const persisted = new WeakSet<QueryClient>();
+
+/** キャッシュを端末から復元し、以降の変化を保存する。同じものには一度だけ。 */
 export function persistUserCache(queryClient: QueryClient) {
+  if (persisted.has(queryClient)) return;
+  persisted.add(queryClient);
   const startedAt = Date.now();
   queryClient.getQueryCache().subscribe((event) => {
     // 取得した内容ではなく、手元で書き換えたときだけ

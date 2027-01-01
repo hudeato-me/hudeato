@@ -41,3 +41,9 @@ bash.exe.stackdump
 
 # alchemy（ローカルの状態・ビルド成果物）
 .alchemy
+
+# ローカル実行（dev:local）のデータと E2E の生成物
+.local/
+e2e/.data/
+test-results/
+playwright-report/

@@ -1,0 +1,16 @@
+{
+	"name": "e2e",
+	"private": true,
+	"scripts": {
+		"e2e": "playwright test",
+		"typecheck": "tsc --noEmit",
+		"lint": "eslint ."
+	},
+	"devDependencies": {
+		"@hudeato/config": "workspace:*",
+		"@playwright/test": "1.63.0",
+		"@types/node": "^25.2.3",
+		"eslint": "^9.0.0",
+		"typescript": "^5.0.0"
+	}
+}

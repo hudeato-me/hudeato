@@ -6,7 +6,9 @@
     "lint": "pnpm -r lint",
     "test": "pnpm -r --if-present test",
     "typecheck": "turbo run typecheck",
-    "dev": "turbo run dev"
+    "dev": "turbo run dev",
+    "dev:local": "node scripts/dev-local.mjs",
+    "e2e": "pnpm --filter e2e e2e"
   },
   "devDependencies": {
     "eslint": "^9.0.0",

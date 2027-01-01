@@ -19,6 +19,9 @@ import { studySettings, updateStudySettings, useStudySettings } from '~/lib/stud
 
 export const Route = createFileRoute('/_content/cards')({
     ssr: false,
+    // review は「今日の復習」から始めたとき
+    validateSearch: (search: Record<string, unknown>): { review?: boolean } =>
+        search.review === true ? { review: true } : {},
     component: CardsRoute,
 })
 
@@ -71,6 +74,7 @@ function CardRun({ wordSetId }: { wordSetId: string }) {
     const isDesktop = useIsDesktop()
     const isOnline = useOnline()
     const { direction } = useStudySettings().cards
+    const { review: isReview = false } = Route.useSearch()
 
     const [status, setStatus] = useState<Status>('loading')
     const [deck, setDeck] = useState<Deck>({ id: 0, cards: [], wordIds: [], requested: 0, total: 0 })
@@ -98,7 +102,8 @@ function CardRun({ wordSetId }: { wordSetId: string }) {
         try {
             // 直前のめくりが届く前に取ると、覚えた言葉がまた出る
             await recorder.settled()
-            const data = await fetchCardDeck(wordSetId, studySettings().cards.scope)
+            // 覚えた言葉も復習の日が来るので、復習から始めたときは絞らない
+            const data = await fetchCardDeck(wordSetId, isReview ? 'all' : studySettings().cards.scope)
             if (request !== requestRef.current) return
             const requested = Math.min(CARD_PAGE_SIZE, data.wordIds.length)
             if (data.cards.length === 0) {
@@ -118,7 +123,7 @@ function CardRun({ wordSetId }: { wordSetId: string }) {
             console.error('単語帳を読み込めませんでした:', error)
             setStatus('error')
         }
-    }, [wordSetId, recorder])
+    }, [wordSetId, isReview, recorder])
 
     useEffect(() => {
         void load()
@@ -236,7 +241,7 @@ function CardRun({ wordSetId }: { wordSetId: string }) {
     }
 
     if (status === 'empty') {
-        const isNarrowed = studySettings().cards.scope === 'unmastered'
+        const isNarrowed = !isReview && studySettings().cards.scope === 'unmastered'
         return (
             <EmptyState
                 headingLevel="h1"

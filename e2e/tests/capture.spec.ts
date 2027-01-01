@@ -1,0 +1,151 @@
+import type { Page } from "@playwright/test";
+import { SEED_USER } from "../env";
+import {
+	emailInput,
+	expect,
+	passwordInput,
+	test,
+	waitForForm,
+} from "./helpers";
+
+// 集める流れの確認。ほかのテストが見る「英単語」を増やさないよう、言葉は「日本語」セットへ入れる
+
+const signIn = async (page: Page, path: string) => {
+	await page.goto(path);
+	await page.waitForURL(/\/login/);
+	await waitForForm(page);
+	await emailInput(page).fill(SEED_USER.email);
+	await passwordInput(page).fill(SEED_USER.password);
+	await passwordInput(page).press("Enter");
+};
+
+const waitForPersisted = (page: Page, text: string) =>
+	expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					new Promise<string>((resolve) => {
+						const open = indexedDB.open("keyval-store");
+						open.onsuccess = () => {
+							const read = open.result
+								.transaction("keyval")
+								.objectStore("keyval")
+								.get("REACT_QUERY_OFFLINE_CACHE");
+							read.onsuccess = () => {
+								resolve(JSON.stringify(read.result ?? null));
+								open.result.close();
+							};
+						};
+					}),
+			),
+		)
+		.toContain(text);
+
+const wordInput = (page: Page) =>
+	page.getByRole("textbox", { name: "言葉", exact: true });
+const collected = (page: Page) => page.getByRole("region", { name: "集めた言葉" });
+const panel = (page: Page) => page.locator("[data-word-panel]");
+
+test("持ち込んだ言葉を集め、続けて打って、開いた所でそのまま直せる", async ({
+	page,
+}, testInfo) => {
+	const suffix = `${testInfo.project.name}${Date.now()}`;
+	const first = `木漏れ日${suffix}`;
+	const second = `薫風${suffix}`;
+
+	// 共有や拡張機能からの入口。未ログインでも、ログインのあとに内容を持って戻る
+	const params = new URLSearchParams({
+		text: first,
+		title: "初夏の随筆",
+		url: "https://example.com/essay",
+	});
+	await signIn(page, `/capture?${params}`);
+	await expect(wordInput(page)).toHaveValue(first);
+	await expect(page.getByRole("button", { name: /初夏の随筆/ })).toBeVisible();
+
+	// 集める先は、この面の中で切り替えられる
+	await page.locator("[data-capture]").getByRole("button", { name: "英単語" }).click();
+	await page.getByRole("menuitem", { name: "日本語" }).click();
+	await expect(wordInput(page)).toBeFocused();
+
+	// Enter だけで集め終わり、そのまま次を打てる
+	await wordInput(page).press("Enter");
+	await expect(wordInput(page)).toHaveValue("");
+	await expect(wordInput(page)).toBeFocused();
+	await wordInput(page).fill(second);
+	await wordInput(page).press("Enter");
+	await expect(collected(page).getByText(second, { exact: true })).toBeVisible();
+	await expect(collected(page).getByText(`「${first}」`, { exact: false })).toBeVisible();
+
+	// 同じ言葉は二重に集めず、開ける
+	await wordInput(page).fill(first);
+	await expect(page.getByText("すでに集めています").first()).toBeVisible();
+	await wordInput(page).press("Enter");
+
+	// 意味は触った所で直せて、読み込み直しても残る
+	const meaning = `雨上がりの光 ${suffix}`;
+	await panel(page).getByRole("button", { name: "意味を直す" }).click({ force: true });
+	const editor = panel(page).getByRole("textbox", { name: "意味" });
+	await editor.fill(meaning);
+	await editor.press("Enter");
+	await expect(panel(page).getByText("保存しました")).toBeVisible();
+	// 端末への保存は少し遅れるので、書き込まれてから読み込み直す
+	await waitForPersisted(page, meaning);
+	await page.reload();
+	await expect(panel(page).getByText(meaning)).toBeVisible();
+	await expect(panel(page).getByText(/初夏の随筆/)).toBeVisible();
+});
+
+test("⌘K から探し、無い言葉はそのまま集め、削除は取り消せる", async ({
+	page,
+}, testInfo) => {
+	const text = `朧月${testInfo.project.name}${Date.now()}`;
+	await signIn(page, "/list");
+	await expect(page).toHaveURL(/\/list/);
+	await expect(
+		page.getByText("resilient").filter({ visible: true }).first(),
+	).toBeVisible();
+
+	const palette = page.getByRole("combobox", { name: "言葉と操作を検索" });
+	const openPalette = async () => {
+		if (testInfo.project.name === "mobile") {
+			await page.getByRole("button", { name: "検索", exact: true }).click();
+		} else {
+			await page.keyboard.press("ControlOrMeta+k");
+		}
+		await expect(palette).toBeFocused();
+	};
+
+	// セットの切り替え
+	await openPalette();
+	await palette.fill("日本語");
+	await expect(page.getByRole("option", { name: "日本語", exact: true })).toBeVisible();
+	await palette.press("Enter");
+	await expect(palette).toBeHidden();
+
+	// 無い言葉は「集める」へ
+	await openPalette();
+	await palette.fill(text);
+	await page.getByRole("option", { name: `「${text}」を集める` }).click();
+	await expect(wordInput(page)).toHaveValue(text);
+	await wordInput(page).press("Enter");
+	await expect(collected(page).getByText(text, { exact: true })).toBeVisible();
+	await page
+		.locator("[data-capture]")
+		.getByRole("button", { name: "閉じる", exact: true })
+		.click();
+	await expect(wordInput(page)).toBeHidden();
+
+	// 集めた言葉は検索から開ける
+	await openPalette();
+	await palette.fill(text);
+	await page.getByRole("option", { name: new RegExp(`^${text}`) }).click();
+	await expect(panel(page).getByRole("heading", { name: new RegExp(text) })).toBeVisible();
+
+	await panel(page).getByRole("button", { name: "削除" }).click();
+	await expect(panel(page)).toHaveCount(0);
+	await page.getByRole("button", { name: "取り消す" }).click();
+	await expect(
+		page.getByText(text, { exact: true }).filter({ visible: true }).first(),
+	).toBeVisible();
+});

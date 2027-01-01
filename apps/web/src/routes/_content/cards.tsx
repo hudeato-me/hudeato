@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CardConfigScreen } from '~/components/cards/CardConfigScreen'
 import { CardDeckScreen } from '~/components/cards/CardDeckScreen'
 import { CardResultScreen } from '~/components/cards/CardResultScreen'
-import { WordEntryDrawer } from '~/components/WordEntryDrawer'
+import { WordSheet } from '~/components/word/WordSheet'
 import { PageContainer, PageHeader } from '~/components/shell/Page'
 import { Button } from '~/components/ui/Button'
 import { EmptyState } from '~/components/ui/EmptyState'
@@ -361,12 +361,7 @@ function CardsPage() {
                 )}
             </AnimatePresence>
 
-            <WordEntryDrawer
-                isOpen={editingWordId !== null}
-                onClose={handleCloseEdit}
-                wordSetId={selectedWordSetId}
-                existingWordId={editingWordId}
-            />
+            <WordSheet wordSetId={selectedWordSetId} wordId={editingWordId} onClose={handleCloseEdit} />
         </PageContainer>
     )
 }

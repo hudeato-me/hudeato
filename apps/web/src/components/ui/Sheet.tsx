@@ -207,7 +207,8 @@ function SheetPanel({
     let touchStartY: number | null = null
 
     const handleTouchStart = (event: TouchEvent) => {
-      const isTyping = (event.target as Element).closest('input, textarea, select')
+      // 入力欄と、中で別に繰れる領域からは引き下げない
+      const isTyping = (event.target as Element).closest('input, textarea, select, [data-sheet-nodrag]')
       touchStartY = element.scrollTop <= 0 && !isTyping ? event.touches[0].clientY : null
     }
     const handleTouchMove = (event: TouchEvent) => {
@@ -247,6 +248,8 @@ function SheetPanel({
   return (
     <motion.div
       ref={panelRef}
+      // 手前の面の範囲を知る必要がある部品（紙片の着地先選び）が使う
+      data-sheet-panel=""
       style={isDesktop ? { x: offset, opacity } : { y: offset, opacity }}
       className={cn(
         'relative flex max-h-full min-h-0 w-full flex-col bg-paper-raised shadow-overlay',

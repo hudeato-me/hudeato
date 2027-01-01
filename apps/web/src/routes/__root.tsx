@@ -38,6 +38,8 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
+      // ホーム画面に追加すると、共有メニューから言葉を持ち込める
+      { rel: 'manifest', href: '/site.webmanifest' },
       {
         rel: 'preconnect',
         href: 'https://fonts.googleapis.com',

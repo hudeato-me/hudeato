@@ -79,9 +79,10 @@ export function useTtsPlayer() {
         audio.currentTime = 0
     }, [])
 
-    const play = useCallback(async (text: string) => {
+    // 鳴らせたかを返す（押して鳴らす画面が、失敗を知らせられるように）
+    const tryPlay = useCallback(async (text: string): Promise<boolean> => {
         const trimmed = text.trim()
-        if (!trimmed) return
+        if (!trimmed) return false
         const lang = detectTtsLang(trimmed)
 
         try {
@@ -100,11 +101,15 @@ export function useTtsPlayer() {
             audio.src = url
             audio.currentTime = 0
             await audio.play()
+            return true
         } catch (error) {
             // 再生失敗はUXを止めない（次の問題に進む・回答するなどの操作はそのまま続けられる）
             console.error('発音の再生に失敗しました:', error)
+            return false
         }
     }, [])
+
+    const play = useCallback(async (text: string) => void (await tryPlay(text)), [tryPlay])
 
     // unmount時（クイズ終了・「やめる」など）は再生を止め、Blob URLを全てrevokeする
     useEffect(() => {
@@ -116,5 +121,5 @@ export function useTtsPlayer() {
         }
     }, [])
 
-    return { play, stop }
+    return { play, tryPlay, stop }
 }

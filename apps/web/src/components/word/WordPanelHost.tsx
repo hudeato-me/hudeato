@@ -20,7 +20,9 @@ export function WordPanelHost() {
       historyManaged={false}
     >
       {wordId && wordSetId && (
-        <WordPanel key={wordId} wordSetId={wordSetId} wordId={wordId} variant="sheet" onClose={closeWord} />
+        <div className="lg:pt-3">
+          <WordPanel key={wordId} wordSetId={wordSetId} wordId={wordId} variant="sheet" onClose={closeWord} />
+        </div>
       )}
     </Sheet>
   )

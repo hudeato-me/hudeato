@@ -1,3 +1,4 @@
+import type { WordRecompleteRequest } from '@hudeato/schema'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useSyncExternalStore } from 'react'
 import { useLimitDialog } from '~/components/billing/limit-dialog'
@@ -33,9 +34,13 @@ export function useCompletionStream() {
     [queryClient, watch],
   )
 
+  // targets を渡すと、その欄だけを書き直してもらう
   const complete = useCallback(
-    (target: { setId: string; wordId: string; text?: string }, prompt: string | null = null) =>
-      watch(completionStoreFor(queryClient).complete(target, { prompt })),
+    (
+      target: { setId: string; wordId: string; text?: string },
+      prompt: string | null = null,
+      targets?: WordRecompleteRequest['targets'],
+    ) => watch(completionStoreFor(queryClient).complete(target, { prompt, targets })),
     [queryClient, watch],
   )
 

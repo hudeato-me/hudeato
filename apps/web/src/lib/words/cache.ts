@@ -38,13 +38,44 @@ export function findCachedWord(
   }
 }
 
+// ホームの「最近の言葉」の件数（API の summary と揃える）
+const RECENT_LIMIT = 10
+
+type RecentWord = { id: string; text: string; meaning: string | null }
+
+const joinMeanings = (meanings: WordListItem['meanings']) =>
+  meanings.map((m) => m.meaning).join(', ') || null
+
+const updateRecent = (
+  queryClient: QueryClient,
+  wordSetId: string,
+  update: (items: RecentWord[]) => RecentWord[],
+) =>
+  queryClient.setQueryData<{ recentWords?: RecentWord[] }>(wordKeys.dashboard(wordSetId), (data) =>
+    data?.recentWords ? { ...data, recentWords: update(data.recentWords) } : data,
+  )
+
+/** 言葉が増えたり減ったりしたら、登録済みの照合と検索の結果は取り直す */
+const refreshLookups = (queryClient: QueryClient, wordSetId: string) => {
+  for (const kind of ['lookup', 'search']) {
+    void queryClient.invalidateQueries({ queryKey: [...wordKeys.bySet(wordSetId), kind] })
+  }
+}
+
 /** 新しい言葉を、条件に合う一覧の先頭へ足す */
 export function insertWord(queryClient: QueryClient, wordSetId: string, item: WordListItem) {
+  refreshLookups(queryClient, wordSetId)
   for (const [key, data] of listQueries(queryClient, wordSetId)) {
     if (!data) continue
     const params = key[key.length - 1] as WordListParams
     if (matchesList(item, params)) queryClient.setQueryData(key, insertListItem(data, item))
   }
+  updateRecent(queryClient, wordSetId, (items) =>
+    [
+      { id: item.id, text: item.text, meaning: joinMeanings(item.meanings) },
+      ...items.filter((existing) => existing.id !== item.id),
+    ].slice(0, RECENT_LIMIT),
+  )
   updateTexts(queryClient, wordSetId, (items) => [
     { id: item.id, text: item.text, isMastered: item.isMastered },
     ...items.filter((existing) => existing.id !== item.id),
@@ -57,8 +88,21 @@ export function patchWord(
   wordId: string,
   patch: Partial<WordListItem>,
 ) {
+  // 仮の id がサーバーの id に替わった（＝保存された）。送信中に引いた照合と検索を取り直す
+  if (patch.id) refreshLookups(queryClient, wordSetId)
   queryClient.setQueriesData<WordListData>({ queryKey: wordKeys.lists(wordSetId) }, (data) =>
     data ? updateListItem(data, wordId, (item) => ({ ...item, ...patch })) : data,
+  )
+  updateRecent(queryClient, wordSetId, (items) =>
+    items.map((item) =>
+      item.id === wordId
+        ? {
+            id: patch.id ?? item.id,
+            text: patch.text ?? item.text,
+            meaning: patch.meanings ? joinMeanings(patch.meanings) : item.meaning,
+          }
+        : item,
+    ),
   )
   updateTexts(queryClient, wordSetId, (items) =>
     items.map((item) =>
@@ -74,9 +118,11 @@ export function patchWord(
 }
 
 export function removeWordFromCache(queryClient: QueryClient, wordSetId: string, wordId: string) {
+  refreshLookups(queryClient, wordSetId)
   queryClient.setQueriesData<WordListData>({ queryKey: wordKeys.lists(wordSetId) }, (data) =>
     data ? removeListItem(data, wordId) : data,
   )
+  updateRecent(queryClient, wordSetId, (items) => items.filter((item) => item.id !== wordId))
   updateTexts(queryClient, wordSetId, (items) => items.filter((item) => item.id !== wordId))
   queryClient.removeQueries({ queryKey: wordKeys.single(wordId) })
 }

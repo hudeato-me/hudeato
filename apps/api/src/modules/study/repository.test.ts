@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { user, word, wordSet } from "../../db";
+import { reviewState, user, word, wordMeaning, wordSet } from "../../db";
 import { createTestDb } from "../../test/helpers";
 import { createTestContext, type TestContext } from "../../test/setup";
-import { findTargetWordIds } from "./repository";
+import { countDueWords, findTargetWordIds } from "./repository";
 
 // ===========================================================================
 // 出題対象抽出 repository の単体テスト
@@ -100,5 +100,47 @@ describe("findTargetWordIds", () => {
 		// userB は自分のセットのみ見える
 		const idsB = await findTargetWordIds(db, userB, setB, "all");
 		expect(idsB).toEqual([wordIds.b1]);
+	});
+});
+
+describe("countDueWords", () => {
+	const now = new Date("2026-02-01T00:00:00Z");
+	const setC = "set-c";
+
+	beforeAll(async () => {
+		await db.insert(wordSet).values({ id: setC, userId: userA, name: "Set C" });
+		await db.insert(word).values({
+			id: "word-c1",
+			userId: userA,
+			wordSetId: setC,
+			text: "echo",
+		});
+		const targets = [wordIds.a1, "word-c1", wordIds.b1];
+		await db.insert(wordMeaning).values(
+			targets.map((wordId) => ({
+				id: `meaning-${wordId}`,
+				wordId,
+				meaning: "意味",
+				slot: 1,
+			})),
+		);
+		await db.insert(reviewState).values(
+			targets.map((wordId) => ({
+				meaningId: `meaning-${wordId}`,
+				nextReviewAt: new Date(now.getTime() - 1000),
+			})),
+		);
+	});
+
+	it("自分の全セットの期限切れを数える", async () => {
+		expect(await countDueWords(db, userA, now)).toBe(2);
+	});
+
+	it("セットを指定すると、そのセットの分だけを数える", async () => {
+		expect(await countDueWords(db, userA, now, setC)).toBe(1);
+	});
+
+	it("他のユーザーのセットを指定しても数えない", async () => {
+		expect(await countDueWords(db, userA, now, setB)).toBe(0);
 	});
 });

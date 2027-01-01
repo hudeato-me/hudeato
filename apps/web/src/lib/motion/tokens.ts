@@ -81,3 +81,16 @@ export const TRANSITION = {
   fade: { duration: DURATION.fade, ease: EASE_OUT },
   brush: { duration: DURATION.brush, ease: EASE_BRUSH },
 } as const
+
+/** 一覧の行の横スワイプ。距離は px、速さは px/s */
+export const SWIPE = {
+  /** 開いたままにする幅 */
+  reveal: 88,
+  /** これを超えて引くと、離しただけで実行する */
+  commit: 112,
+  /** 左へは行の幅のこの割合まで引くと、そのまま消す */
+  deleteRatio: 0.55,
+  openVelocity: 720,
+  closeVelocity: 320,
+  maxVelocity: 1500,
+} as const

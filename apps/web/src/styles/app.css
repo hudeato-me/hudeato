@@ -272,6 +272,42 @@
   opacity: 0;
 }
 
+/* 言葉を紙に書き入れる。横書きは左から、縦書きは上から、筆の運びで現れる */
+@keyframes write-across {
+  from {
+    clip-path: inset(-20% 100% -20% -20%);
+  }
+  to {
+    clip-path: inset(-20% -20% -20% -20%);
+  }
+}
+@keyframes write-down {
+  from {
+    clip-path: inset(-20% -20% 100% -20%);
+  }
+  to {
+    clip-path: inset(-20% -20% -20% -20%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-write='across'] {
+    animation: write-across var(--motion-brush) var(--ease-brush) both;
+  }
+  [data-write='down'] {
+    animation: write-down var(--motion-brush) var(--ease-brush) both;
+  }
+}
+
+/* 一覧の行が詰まる動き。キーボードの操作と、動きを減らす設定では動かさない */
+:root[data-input='keyboard'] [data-row-shift] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-row-shift] {
+    transition: none;
+  }
+}
+
 /* 紙片が向かっている間、着地先の文字は場所だけを空けて待つ */
 [data-flight-incoming] {
   opacity: 0 !important;

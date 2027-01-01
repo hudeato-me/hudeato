@@ -83,7 +83,8 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
   const queryClient = useQueryClient()
   const toast = useToast()
   const { tryPlay } = useTtsPlayer()
-  const mastered = useMastered(wordSetId, wordId)
+  const mastered = useMastered(wordSetId)
+  const [isMarking, setMarking] = useState(false)
   const [isSpeaking, setSpeaking] = useState(false)
   const [senseIndex, setSenseIndex] = useState(0)
   const [addedId, setAddedId] = useState<string | null>(null)
@@ -186,7 +187,7 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
   })
 
   return (
-    <article data-word-panel={variant} className="pb-2">
+    <article data-word-panel={variant} data-word-id={wordId} className="pb-2">
       <header>
         <div className="flex items-start gap-1">
           <h2 className="min-w-0 flex-1">
@@ -215,10 +216,13 @@ export function WordPanel({ wordSetId, wordId, variant, onClose, onDeleted }: Wo
           <button
             type="button"
             aria-pressed={word.isMastered}
-            disabled={!editable || word.meanings.length === 0 || mastered.isSaving}
+            disabled={!editable || word.meanings.length === 0 || isMarking}
             onClick={() => {
               haptic(word.isMastered ? 'light' : 'success')
-              mastered.toggle(!word.isMastered)
+              setMarking(true)
+              void mastered
+                .toggle({ id: wordId, text: word.text }, !word.isMastered)
+                .finally(() => setMarking(false))
             }}
             className={cn(
               'relative flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-[transform,background-color,border-color,color] before:absolute before:inset-x-0 before:-inset-y-1 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-50',

@@ -1,60 +1,110 @@
 import type { CardSwipeResponse, CardUndoResponse } from '@hudeato/schema'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
 import { useToast } from '~/components/ui/toast'
 import { readJson } from '~/lib/api-error'
 import { client } from '~/lib/api-client'
-import { findCachedWord, invalidateWordCounts, patchWord, patchWordDetail } from '~/lib/words/cache'
+import { invalidateWordCounts, patchWord, patchWordDetail } from '~/lib/words/cache'
 import { wordKeys } from '~/lib/words/keys'
-import type { WordDetailResponse } from '~/types'
+import { isTempWordId } from '~/lib/words/word-keys'
 
 const cards = client.api.v1.cards[':setId']
 
-/** 詳細から「覚えた」を付け外しする。単語帳の判定と同じ記録を残す */
-export function useMastered(wordSetId: string, wordId: string) {
+// 「覚えた」は単語帳で右へ払うのと同じ記録にする（次の復習の日もそこから決まる）
+const swipe = async (setId: string, wordId: string, remembered: boolean) =>
+  readJson<CardSwipeResponse>(
+    await cards.swipe.$post({ param: { setId }, json: { wordId, remembered } }),
+  )
+
+const undoSwipe = async (setId: string, reviewLogIds: string[]) =>
+  readJson<CardUndoResponse>(await cards.undo.$post({ param: { setId }, json: { reviewLogIds } }))
+
+const showMastered = (queryClient: QueryClient, setId: string, wordId: string, isMastered: boolean) => {
+  patchWord(queryClient, setId, wordId, { isMastered })
+  patchWordDetail(queryClient, wordId, { isMastered })
+}
+
+/**
+ * 絞り込んだ一覧や数を、次に見るときに取り直す。
+ * いま見ている一覧は並びを変えない（触った行がその場で消えると、目が迷う）
+ */
+const markStale = (queryClient: QueryClient, setId: string) => {
+  void queryClient.invalidateQueries({ queryKey: wordKeys.lists(setId), refetchType: 'none' })
+  invalidateWordCounts(queryClient, setId)
+}
+
+export interface MasteredTarget {
+  id: string
+  text: string
+}
+
+/** 言葉1つの「覚えた」を切り替える操作と、まとめて使うための素の操作 */
+export function useMastered(setId: string) {
   const queryClient = useQueryClient()
   const toast = useToast()
-  // 付けたばかりなら、外すときは記録ごと取り消して元の状態に戻す
-  const undoRef = useRef<string[] | null>(null)
 
-  const apply = (isMastered: boolean) => {
-    patchWord(queryClient, wordSetId, wordId, { isMastered })
-    patchWordDetail(queryClient, wordId, { isMastered })
-  }
+  /** 記録する。返る ids を undo に渡すと元に戻る。空なら意味がまだ無く、記録できていない */
+  const record = useCallback(
+    async (wordId: string, remembered: boolean) => {
+      const response = await swipe(setId, wordId, remembered)
+      showMastered(queryClient, setId, wordId, response.isMastered)
+      return response.reviewLogIds
+    },
+    [queryClient, setId],
+  )
 
-  const mutation = useMutation({
-    mutationFn: async (next: boolean) => {
-      const reviewLogIds = undoRef.current
-      undoRef.current = null
-      if (!next && reviewLogIds?.length) {
-        const res = await cards.undo.$post({ param: { setId: wordSetId }, json: { reviewLogIds } })
-        // 後から別の学習をしていて取り消せないときは、下の「まだ知らない」にする
-        if (res.status !== 409) return (await readJson<CardUndoResponse>(res)).isMastered
+  const undo = useCallback(
+    async (reviewLogIds: string[]) => {
+      const response = await undoSwipe(setId, reviewLogIds)
+      showMastered(queryClient, setId, response.wordId, response.isMastered)
+    },
+    [queryClient, setId],
+  )
+
+  const settle = useCallback(() => markStale(queryClient, setId), [queryClient, setId])
+
+  /** すぐ画面に反映してから記録し、「取り消す」を出す */
+  const toggle = useCallback(
+    async (word: MasteredTarget, remembered: boolean) => {
+      if (isTempWordId(word.id)) return
+      const toastId = `mastered:${word.id}`
+      // 取りに行っている途中の古い詳細で、上書きさせない
+      await queryClient.cancelQueries({ queryKey: wordKeys.single(word.id) })
+      showMastered(queryClient, setId, word.id, remembered)
+      try {
+        const reviewLogIds = await record(word.id, remembered)
+        settle()
+        if (reviewLogIds.length === 0) {
+          toast.show({ id: toastId, message: '意味がまだ無いので、覚えたにできません' })
+          return
+        }
+        toast.show({
+          id: toastId,
+          message: remembered ? `「${word.text}」を覚えました` : `「${word.text}」を未習得に戻しました`,
+          action: {
+            label: '取り消す',
+            onAction: () => {
+              showMastered(queryClient, setId, word.id, !remembered)
+              void undo(reviewLogIds)
+                .then(settle)
+                .catch(() => {
+                  showMastered(queryClient, setId, word.id, remembered)
+                  toast.show({ tone: 'danger', message: `「${word.text}」を元に戻せませんでした` })
+                })
+            },
+          },
+        })
+      } catch {
+        showMastered(queryClient, setId, word.id, !remembered)
+        toast.show({
+          id: toastId,
+          tone: 'danger',
+          message: `「${word.text}」を記録できませんでした。通信を確認してください`,
+        })
       }
-      const result = await readJson<CardSwipeResponse>(
-        await cards.swipe.$post({ param: { setId: wordSetId }, json: { wordId, remembered: next } }),
-      )
-      if (next) undoRef.current = result.reviewLogIds
-      return result.isMastered
     },
-    onMutate: async (next) => {
-      await queryClient.cancelQueries({ queryKey: wordKeys.single(wordId) })
-      const detail = queryClient.getQueryData<WordDetailResponse>(wordKeys.single(wordId))
-      const before =
-        detail?.data?.isMastered ?? findCachedWord(queryClient, wordSetId, wordId)?.isMastered ?? false
-      apply(next)
-      return { before }
-    },
-    onSuccess: (isMastered) => {
-      apply(isMastered)
-      invalidateWordCounts(queryClient, wordSetId)
-      void queryClient.invalidateQueries({ queryKey: wordKeys.single(wordId) })
-    },
-    onError: (_, __, context) => {
-      if (context) apply(context.before)
-      toast.show({ tone: 'danger', message: '「覚えた」を記録できませんでした' })
-    },
-  })
+    [queryClient, record, setId, settle, toast, undo],
+  )
 
-  return { toggle: mutation.mutate, isSaving: mutation.isPending }
+  return useMemo(() => ({ toggle, record, undo, settle }), [toggle, record, undo, settle])
 }

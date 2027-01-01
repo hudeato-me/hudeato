@@ -86,6 +86,8 @@ export const countDueWords = async (
 	db: Db,
 	userId: string,
 	now: Date = new Date(),
+	// 指定すると、そのセットの言葉だけを数える
+	wordSetId?: string,
 ): Promise<number> => {
 	const [{ dueWords }] = await db
 		.select({ dueWords: countDistinct(word.id) })
@@ -95,6 +97,7 @@ export const countDueWords = async (
 		.where(
 			and(
 				eq(word.userId, userId),
+				wordSetId ? eq(word.wordSetId, wordSetId) : undefined,
 				answerableMeaning,
 				lte(reviewState.nextReviewAt, now),
 			),

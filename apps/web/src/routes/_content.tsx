@@ -5,10 +5,11 @@ import { LimitDialogProvider } from '~/components/billing/limit-dialog'
 import { ConnectionErrorScreen } from '~/components/ConnectionErrorScreen'
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary'
 import { AppSkeleton } from '~/components/shell/AppSkeleton'
+import { SelectionCollect } from '~/components/capture/SelectionCollect'
 import { CaptureProvider, useCapture } from '~/components/shell/capture-context'
+import { CommandPalette } from '~/components/shell/CommandPalette'
 import { Footer } from '~/components/shell/Footer'
 import { Header } from '~/components/shell/Header'
-import { SearchOverlay } from '~/components/shell/SearchOverlay'
 import { Sidebar } from '~/components/shell/Sidebar'
 import { WordSetDialogs, type WordSetDialog } from '~/components/shell/WordSetDialogs'
 import { WordSetList, type WordSetListProps } from '~/components/shell/WordSetList'
@@ -192,11 +193,7 @@ function ContentLayout() {
                         }}
                     />
                 </Sheet>
-                <SearchOverlay
-                    open={isSearchOpen}
-                    onClose={() => setSearchOpen(false)}
-                    wordSetId={selectedWordSetId}
-                />
+                <CommandPalette open={isSearchOpen} onClose={() => setSearchOpen(false)} />
                 <WordSetDialogs
                     dialog={setsDialog}
                     wordSets={wordSets}
@@ -204,6 +201,7 @@ function ContentLayout() {
                     onCreated={selectWordSet}
                 />
                 <WordPanelHost />
+                <SelectionCollect />
                 <FlightLayer />
             </CaptureProvider>
             </LimitDialogProvider>

@@ -11,6 +11,7 @@ import { LoadMore } from '~/components/ui/LoadMore'
 import { SegmentedControl } from '~/components/ui/SegmentedControl'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
 import { TextField } from '~/components/ui/TextField'
+import { WordSlot } from '~/components/word/WordSlot'
 import { useDebouncedValue } from '~/hooks/use-debounced-value'
 import { useCompleteWord, useWords, wordRenderKey } from '~/hooks/use-words'
 import { useContentContext } from '~/lib/content-context'
@@ -141,9 +142,9 @@ function WordsPage() {
                             >
                                 <div className={`flex min-w-0 flex-col gap-1 ${isCompletionFailed ? 'pr-20' : ''}`}>
                                     <div className="flex items-baseline gap-2">
-                                        <span className="truncate font-word text-lg leading-snug">
+                                        <WordSlot wordId={word.id} className="truncate font-word text-lg leading-snug">
                                             {word.text}
-                                        </span>
+                                        </WordSlot>
                                         {partOfSpeech && (
                                             <span className="shrink-0 text-xs text-ink-muted">
                                                 {partOfSpeech}

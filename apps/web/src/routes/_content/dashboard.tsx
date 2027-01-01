@@ -9,7 +9,7 @@ import { Button } from '~/components/ui/Button'
 import { EmptyState } from '~/components/ui/EmptyState'
 import { ErrorState } from '~/components/ui/ErrorState'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
-import { useDashboard } from '~/hooks/use-words'
+import { useDashboard, wordRenderKey } from '~/hooks/use-words'
 import { useContentContext } from '~/lib/content-context'
 
 export const Route = createFileRoute('/_content/dashboard')({
@@ -98,7 +98,8 @@ function DashboardPage() {
                     ) : (
                         recentWords.map((item) => (
                             <RecentWordItem
-                                key={item.id}
+                                key={wordRenderKey(item.id)}
+                                wordId={item.id}
                                 word={item.text}
                                 meaning={item.meaning ?? '意味未登録'}
                                 onClick={() => openWord(item.id)}

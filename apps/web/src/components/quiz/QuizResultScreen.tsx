@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BsCheck, BsX } from 'react-icons/bs'
-import { WordEntryDrawer } from '~/components/WordEntryDrawer'
+import { WordSheet } from '~/components/word/WordSheet'
 import { useInvalidateQuizAfterWordEdit } from '~/hooks/use-quiz'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
@@ -195,12 +195,7 @@ export function QuizResultScreen({ wordSetId, items, footer, direction }: QuizRe
                 onEdit={handleEditFromExplain}
             />
 
-            <WordEntryDrawer
-                isOpen={editingWordId !== null}
-                onClose={handleCloseEdit}
-                wordSetId={wordSetId}
-                existingWordId={editingWordId}
-            />
+            <WordSheet wordSetId={wordSetId} wordId={editingWordId} onClose={handleCloseEdit} />
         </div>
     )
 }

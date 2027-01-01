@@ -19,6 +19,8 @@ export const showWord = (wordId: string) => {
   update(next)
 }
 
+export const isHiddenWord = (wordId: string) => hidden.has(wordId)
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => void listeners.delete(listener)

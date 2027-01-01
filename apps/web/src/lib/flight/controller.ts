@@ -25,10 +25,14 @@ export interface FlightRequest {
   from: Element | DOMRect
   /** 着地先の id。先に書いたものを優先する */
   to: string | string[]
+  /** 手前に重なっている面。この面に隠れる場所へは向かわない */
+  cover?: Element | null
 }
 
 /** 優先の着地先が描かれるのを待つ時間 */
 const TARGET_WAIT_MS = 400
+/** ほかの言葉の場所が見えていれば、この描画回数で待つのをやめる */
+const TARGET_WAIT_FRAMES = 3
 const MAX_FLIGHTS = 4
 /** 軌道をここまで進んだら着地とする */
 const LANDED_AT = 0.99
@@ -40,6 +44,9 @@ interface Source extends Point {
 }
 
 interface Flight {
+  /** 優先の着地先。同じ行き先の紙片を見分ける */
+  key: string
+  /** 空けて待っている着地先。行き先が決まったら、その1つだけになる */
   ids: string[]
   cancel: () => void
 }
@@ -86,12 +93,24 @@ const measureSource = (from: Element | DOMRect): Source => {
   }
 }
 
-const findTarget = (ids: string[]) =>
+const HIDDEN_BOX = { left: 0, top: 0, width: 0, height: 0 }
+
+const boxOf = (element: Element, cover: Element | null) => {
+  const box = element.getBoundingClientRect()
+  if (!cover || cover.contains(element)) return box
+  const over = cover.getBoundingClientRect()
+  const x = box.left + box.width / 2
+  const y = box.top + box.height / 2
+  const isCovered = x >= over.left && x <= over.right && y >= over.top && y <= over.bottom
+  return isCovered ? HIDDEN_BOX : box
+}
+
+const findTarget = (ids: string[], cover: Element | null) =>
   pickTarget(
     ids.map((id) =>
       [...(targets.get(id) ?? [])].map(([element, kind]) => ({
         value: { element: element as HTMLElement, kind },
-        box: element.getBoundingClientRect(),
+        box: boxOf(element, cover),
       })),
     ),
     viewport(),
@@ -142,20 +161,22 @@ const sinkInk = (element: HTMLElement) => {
   )
 }
 
-const land = (element: HTMLElement | null) => {
+const land = (element: HTMLElement | null, cover: Element | null) => {
   if (!element?.isConnected) return
   haptic('light')
+  // 飛んでいる間に手前の面が伸びて隠れた場所には、面の上へ墨が浮かないようにする
+  if (boxOf(element, cover) === HIDDEN_BOX) return
   if (!prefersReducedMotion()) {
     animate(element, { scale: [0.96, 1] }, SPRING_PAPER)
   }
   sinkInk(element)
 }
 
-function launch({ text, from, to }: FlightRequest) {
+function launch({ text, from, to, cover = null }: FlightRequest) {
   const ids = Array.isArray(to) ? to : [to]
   // 同じ行き先へ向かっている紙片は取りやめる
   for (const flight of flights) {
-    if (flight.ids[0] === ids[0]) flight.cancel()
+    if (flight.key === ids[0]) flight.cancel()
   }
   while (flights.size >= MAX_FLIGHTS) flights.values().next().value!.cancel()
   if (!layer || !text) return
@@ -178,9 +199,9 @@ function launch({ text, from, to }: FlightRequest) {
     slip.remove()
     flights.delete(flight)
     reveal(ids)
-    land(landedOn)
+    land(landedOn, cover)
   }
-  const flight: Flight = { ids, cancel: () => finish(null) }
+  const flight: Flight = { key: ids[0], ids, cancel: () => finish(null) }
   flights.add(flight)
   for (const id of ids) {
     for (const [element, kind] of targets.get(id) ?? []) {
@@ -208,9 +229,13 @@ function launch({ text, from, to }: FlightRequest) {
   }
 
   const fly = (origin: Source, originScale: number, textSize: number) => {
-    const found = findTarget(ids)
+    const found = findTarget(ids, cover)
     if (!found) return fadeAway(origin, originScale)
     const { element, kind } = found.value
+    // 向かわない場所は、空けて待たずに見せる
+    const chosen = ids.find((id) => targets.get(id)?.has(element))
+    flight.ids = chosen ? [chosen] : []
+    reveal(ids.filter((id) => id !== chosen))
     const measure = (): Point => {
       if (kind === 'shelf') {
         const rect = element.getBoundingClientRect()
@@ -256,21 +281,24 @@ function launch({ text, from, to }: FlightRequest) {
     })
   }
 
+  let frames = 0
   const waitForTarget = () => {
-    const found = findTarget([ids[0]])
-    const isReady = found?.onScreen
+    frames++
+    const found = findTarget([ids[0]], cover)
+    const fallback = !found?.onScreen && frames >= TARGET_WAIT_FRAMES ? findTarget(ids, cover) : null
+    const isReady = found?.onScreen || (fallback?.onScreen && fallback.value.kind === 'slot')
     if (!isReady && performance.now() - startedAt < TARGET_WAIT_MS) {
       frame = requestAnimationFrame(waitForTarget)
       return
     }
     if (prefersReducedMotion()) {
       // 移動はせず、着地先で墨がしみるだけにする
-      const target = findTarget(ids)
+      const target = findTarget(ids, cover)
       finish(target?.onScreen ? target.value.element : null)
       return
     }
     // 着地先の大きさで文字を描き直すと、着地したときの字がくっきりする
-    const target = findTarget(ids)
+    const target = findTarget(ids, cover)
     const textSize =
       target?.onScreen && target.value.kind === 'slot'
         ? measureText(target.value.element).fontSize

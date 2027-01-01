@@ -19,6 +19,7 @@ import { Route as ContentQuizRouteImport } from './routes/_content/quiz'
 import { Route as ContentListRouteImport } from './routes/_content/list'
 import { Route as ContentDashboardRouteImport } from './routes/_content/dashboard'
 import { Route as ContentCardsRouteImport } from './routes/_content/cards'
+import { Route as ContentCaptureRouteImport } from './routes/_content/capture'
 import { Route as ContentBrowseRouteImport } from './routes/_content/browse'
 
 const LoginRoute = LoginRouteImport.update({
@@ -70,6 +71,11 @@ const ContentCardsRoute = ContentCardsRouteImport.update({
   path: '/cards',
   getParentRoute: () => ContentRoute,
 } as any)
+const ContentCaptureRoute = ContentCaptureRouteImport.update({
+  id: '/capture',
+  path: '/capture',
+  getParentRoute: () => ContentRoute,
+} as any)
 const ContentBrowseRoute = ContentBrowseRouteImport.update({
   id: '/browse',
   path: '/browse',
@@ -80,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/browse': typeof ContentBrowseRoute
+  '/capture': typeof ContentCaptureRoute
   '/cards': typeof ContentCardsRoute
   '/dashboard': typeof ContentDashboardRoute
   '/list': typeof ContentListRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/browse': typeof ContentBrowseRoute
+  '/capture': typeof ContentCaptureRoute
   '/cards': typeof ContentCardsRoute
   '/dashboard': typeof ContentDashboardRoute
   '/list': typeof ContentListRoute
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/_content': typeof ContentRouteWithChildren
   '/login': typeof LoginRoute
   '/_content/browse': typeof ContentBrowseRoute
+  '/_content/capture': typeof ContentCaptureRoute
   '/_content/cards': typeof ContentCardsRoute
   '/_content/dashboard': typeof ContentDashboardRoute
   '/_content/list': typeof ContentListRoute
@@ -120,6 +129,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/browse'
+    | '/capture'
     | '/cards'
     | '/dashboard'
     | '/list'
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/browse'
+    | '/capture'
     | '/cards'
     | '/dashboard'
     | '/list'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/_content'
     | '/login'
     | '/_content/browse'
+    | '/_content/capture'
     | '/_content/cards'
     | '/_content/dashboard'
     | '/_content/list'
@@ -233,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContentCardsRouteImport
       parentRoute: typeof ContentRoute
     }
+    '/_content/capture': {
+      id: '/_content/capture'
+      path: '/capture'
+      fullPath: '/capture'
+      preLoaderRoute: typeof ContentCaptureRouteImport
+      parentRoute: typeof ContentRoute
+    }
     '/_content/browse': {
       id: '/_content/browse'
       path: '/browse'
@@ -245,6 +264,7 @@ declare module '@tanstack/react-router' {
 
 interface ContentRouteChildren {
   ContentBrowseRoute: typeof ContentBrowseRoute
+  ContentCaptureRoute: typeof ContentCaptureRoute
   ContentCardsRoute: typeof ContentCardsRoute
   ContentDashboardRoute: typeof ContentDashboardRoute
   ContentListRoute: typeof ContentListRoute
@@ -255,6 +275,7 @@ interface ContentRouteChildren {
 
 const ContentRouteChildren: ContentRouteChildren = {
   ContentBrowseRoute: ContentBrowseRoute,
+  ContentCaptureRoute: ContentCaptureRoute,
   ContentCardsRoute: ContentCardsRoute,
   ContentDashboardRoute: ContentDashboardRoute,
   ContentListRoute: ContentListRoute,

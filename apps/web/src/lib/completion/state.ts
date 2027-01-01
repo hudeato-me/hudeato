@@ -49,12 +49,18 @@ export function createEntry(
   return { ...init, phase: 'saving', meanings: [], saved: null, error: null, limit: null }
 }
 
+// 保存される文章は前後の空白が落ちる。途中の姿もそろえて、書き終わりに字がずれないようにする
+const trimFields = (meaning: PartialGeneratedMeaning): PartialGeneratedMeaning =>
+  Object.fromEntries(
+    Object.entries(meaning).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value]),
+  )
+
 export function applyEvent(entry: CompletionEntry, event: CompletionStreamEvent): CompletionEntry {
   switch (event.type) {
     case 'created':
       return { ...entry, wordId: event.wordId, phase: 'writing' }
     case 'partial':
-      return { ...entry, phase: 'writing', meanings: event.meanings }
+      return { ...entry, phase: 'writing', meanings: event.meanings.map(trimFields) }
     case 'done':
       return { ...entry, phase: 'done', meanings: event.meanings, saved: event.meanings, error: null }
     case 'error': {

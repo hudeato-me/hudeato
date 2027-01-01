@@ -20,8 +20,8 @@ export interface EditableTextProps {
   className?: string
   /** 現れたときから書ける状態にする */
   startEditing?: boolean
-  /** 書く状態を抜けたとき */
-  onDone?: () => void
+  /** 書く状態を抜けたとき。byKey はキーで抜けて、焦点を元の操作へ戻すべきとき */
+  onDone?: (byKey: boolean) => void
 }
 
 // 読む状態と書く状態で余白を揃え、切り替えても文字が動かないようにする
@@ -70,7 +70,7 @@ export function EditableText({
     if (save) commitDraft()
     else latestRef.current.draft = null
     setDraft(null)
-    onDone?.()
+    onDone?.(returnFocusRef.current)
   }
 
   const start = () => {

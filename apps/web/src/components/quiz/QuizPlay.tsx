@@ -9,6 +9,7 @@ import { Button } from '~/components/ui/Button'
 import { IconButton } from '~/components/ui/IconButton'
 import { Kbd } from '~/components/ui/Kbd'
 import { Skeleton, SkeletonRegion } from '~/components/ui/Skeleton'
+import { FitWord } from '~/components/word/FitWord'
 import { useHotkeys } from '~/hooks/use-hotkeys'
 import { useQuizExplanation } from '~/hooks/use-quiz'
 import { useTtsPlayer, useVoiceEnabled } from '~/hooks/use-tts'
@@ -316,7 +317,7 @@ function QuestionPaper({
             {/* 答える前は言葉が紙の中央。答えると言葉が上へ寄り、空いた下に答えが現れる */}
             <div className="relative min-h-0 flex-1">
                 {/* 箱は縮めず下の余白で寄せる。滑っている途中の言葉が切れないように */}
-                <div className="absolute inset-0 flex overflow-y-auto px-6 pt-2" style={{ paddingBottom: coveredHeight + 8 }}>
+                <div className="@container absolute inset-0 flex overflow-y-auto px-6 pt-2" style={{ paddingBottom: coveredHeight + 8 }}>
                     <motion.p
                         ref={promptRef}
                         style={{ y: promptY }}
@@ -326,7 +327,7 @@ function QuestionPaper({
                             direction === 'wordToMeaning' ? 'font-word' : 'text-phrase',
                         )}
                     >
-                        {question.prompt}
+                        {direction === 'wordToMeaning' ? <FitWord text={question.prompt} /> : question.prompt}
                     </motion.p>
                 </div>
                 <div

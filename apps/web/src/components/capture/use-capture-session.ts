@@ -47,6 +47,8 @@ export interface FlightOrigin {
   from: Element | DOMRect
   /** 手前に重なっている面 */
   cover?: Element | null
+  /** 背面へは飛ばさず、面の中の行に収める（スマホの面） */
+  stay?: boolean
 }
 
 /** 下書き・送った言葉・重複の扱いを持つ。面を閉じても、書きかけの下書きと失敗は残る */
@@ -83,7 +85,11 @@ export function useCaptureSession({
         launch({
           text: sent.text.trim(),
           from: origin.from,
-          to: [wordFlightId(handle.key), captureFlightId(handle.key), SHELF_FLIGHT_ID],
+          to: [
+            ...(origin.stay ? [] : [wordFlightId(handle.key)]),
+            captureFlightId(handle.key),
+            SHELF_FLIGHT_ID,
+          ],
           cover: origin.cover,
         })
       }
@@ -177,7 +183,13 @@ export function useCaptureSession({
     setRows((current) => current.filter(isFailed))
   }, [])
 
-  return { draft, setDraft, rows, submit, collectWord, resend, forgetFinished }
+  /** 取り消した言葉の行を除く */
+  const forget = useCallback((key: string) => {
+    rowsRef.current = rowsRef.current.filter((row) => row.key !== key)
+    setRows((current) => current.filter((row) => row.key !== key))
+  }, [])
+
+  return { draft, setDraft, rows, submit, collectWord, resend, forget, forgetFinished }
 }
 
 export type CaptureSession = ReturnType<typeof useCaptureSession>

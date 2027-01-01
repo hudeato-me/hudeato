@@ -3,6 +3,7 @@ import { LuCheck, LuChevronDown, LuX } from 'react-icons/lu'
 import { IconButton } from '~/components/ui/IconButton'
 import { Menu } from '~/components/ui/Menu'
 import { Sheet } from '~/components/ui/Sheet'
+import { useIsDesktop } from '~/hooks/use-media-query'
 import { useContentContext } from '~/lib/content-context'
 import { CaptureForm } from './CaptureForm'
 import { CollectedList } from './CollectedList'
@@ -30,10 +31,12 @@ export function CaptureSheet({
 }: CaptureSheetProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const { wordSets } = useContentContext()
+  const isDesktop = useIsDesktop()
   const setName = wordSets.find((set) => set.id === setId)?.name ?? ''
 
   return (
-    <Sheet open={open} onClose={onClose} title="言葉を集める" hideTitle>
+    // 広い画面は後ろを暗くしない（集めた紙片が、明るいままの一覧やホームへ移る）
+    <Sheet open={open} onClose={onClose} title="言葉を集める" hideTitle dim={!isDesktop}>
       {/* スマホは集めた言葉を入力欄の上に積み、続けて集めても入力欄が動かないようにする */}
       {setId && (
         <div data-capture className="flex flex-col">

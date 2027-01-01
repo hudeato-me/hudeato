@@ -2,6 +2,7 @@ import { animate, motion, useMotionValue, usePresence, useTransform } from 'moti
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   type PointerEvent,
   type ReactNode,
@@ -35,6 +36,10 @@ export interface SheetProps {
   returnFocusRef?: { current: HTMLElement | null }
   /** URL で開閉するときは false。「戻る」は URL の側が受け持つ */
   historyManaged?: boolean
+  /** false なら背面を暗くしない */
+  dim?: boolean
+  /** スマホで、開ける限りの高さに固定する（中身が書き足されても面の高さを変えない） */
+  tall?: boolean
   children: ReactNode
 }
 
@@ -62,6 +67,7 @@ export function Sheet(props: SheetProps) {
       describedBy={props.description ? descriptionId : undefined}
       returnFocusRef={props.returnFocusRef}
       historyManaged={props.historyManaged}
+      dim={props.dim}
       backdropOpacity={shown}
       className={isDesktop ? 'justify-end' : 'items-end justify-center'}
     >
@@ -91,6 +97,7 @@ function SheetPanel({
   footer,
   width = 'md',
   dismissible = true,
+  tall = false,
   children,
   isDesktop,
   shown,
@@ -111,6 +118,30 @@ function SheetPanel({
   const isPresentRef = useRef(isPresent)
   isPresentRef.current = isPresent
   const canDrag = !isDesktop && dismissible
+
+  // 開いたまま高さを固定するときは、一度だけ滑らかに伸ばす
+  const heightRef = useRef(0)
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    const observer = new ResizeObserver(() => (heightRef.current = panel.offsetHeight))
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    // 大きさの知らせは描画のあとに届くので、ここではまだ伸びる前の高さが読める
+    const previous = heightRef.current
+    if (!panel || !tall || isDesktop || !hasEnteredRef.current || !previous) return
+    const grown = panel.offsetHeight - previous
+    if (grown <= 0 || prefersReducedMotion()) return
+    sizeRef.current = panel.offsetHeight
+    offset.jump(offset.get() + grown)
+    const controls = animate(offset, 0, SPRING_SURFACE)
+    return () => controls.stop()
+    // 高さを固定した瞬間だけ動かす
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tall])
 
   useEffect(
     () =>
@@ -256,6 +287,7 @@ function SheetPanel({
         isDesktop
           ? cn('h-full border-l border-line', width === 'lg' ? 'max-w-[600px]' : 'max-w-[440px]')
           : 'max-h-[calc(100%_-_max(2.5rem,env(safe-area-inset-top)))] max-w-[560px] rounded-t-sheet',
+        !isDesktop && tall && 'h-[calc(100%_-_max(2.5rem,env(safe-area-inset-top)))]',
         // 引き下げと逆に引いても下端にすき間が出ないよう、下へ面を伸ばす
         !isDesktop && 'after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-paper-raised',
       )}

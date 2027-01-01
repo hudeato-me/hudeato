@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Sheet } from '~/components/ui/Sheet'
 import { editStoreFor } from '~/lib/words/edit-client'
 import { WordPanel } from './WordPanel'
+import { useTallWhileWritten } from './WordPanelHost'
 
 /** URL に載せずに詳細を重ねる（学習の途中で直すときなど） */
 export function WordSheet({
@@ -24,6 +25,7 @@ export function WordSheet({
   const shownId = lastIdRef.current
 
   useEffect(() => setClosing(false), [wordId])
+  const tall = useTallWhileWritten(wordSetId, wordId)
 
   const close = () => {
     const id = wordId
@@ -35,7 +37,7 @@ export function WordSheet({
   }
 
   return (
-    <Sheet open={!!wordId && !isClosing} onClose={close} title="言葉の詳細" hideTitle width="lg">
+    <Sheet open={!!wordId && !isClosing} onClose={close} title="言葉の詳細" hideTitle width="lg" tall={tall}>
       {shownId && (
         <div className="lg:pt-3">
           <WordPanel key={shownId} wordSetId={wordSetId} wordId={shownId} variant="sheet" onClose={close} />

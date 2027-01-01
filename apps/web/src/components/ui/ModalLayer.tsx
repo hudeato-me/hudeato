@@ -35,6 +35,8 @@ export interface ModalLayerProps {
   historyManaged?: boolean
   /** 背景の濃さを中身の動き（シートの引き下げ）に合わせるときに渡す */
   backdropOpacity?: MotionValue<number>
+  /** false なら背面を暗くしない（外側を押すと閉じるのは同じ） */
+  dim?: boolean
   children: ReactNode
   ref?: Ref<HTMLDialogElement>
 }
@@ -93,6 +95,7 @@ function ModalSurface({
   className,
   historyManaged = true,
   backdropOpacity,
+  dim = true,
   children,
   ref,
 }: ModalLayerProps) {
@@ -263,7 +266,7 @@ function ModalSurface({
             data-backdrop
             variants={modalFade}
             custom={openedInstantly}
-            className="pointer-events-auto absolute inset-0 bg-scrim"
+            className={cn('pointer-events-auto absolute inset-0', dim && 'bg-scrim')}
           />
         </motion.div>
         {children}

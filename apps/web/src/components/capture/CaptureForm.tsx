@@ -3,6 +3,7 @@ import { BrushStroke } from '~/components/motion/BrushStroke'
 import { Button } from '~/components/ui/Button'
 import { Kbd } from '~/components/ui/Kbd'
 import { useDebouncedValue } from '~/hooks/use-debounced-value'
+import { useIsDesktop } from '~/hooks/use-media-query'
 import { useOnline } from '~/hooks/use-online'
 import { useLookupWord } from '~/hooks/use-words'
 import { nextDraft } from '~/lib/capture/draft'
@@ -30,6 +31,7 @@ export function CaptureForm({
   const text = draft.text.trim()
   const debounced = useDebouncedValue(text, LOOKUP_DEBOUNCE_MS)
   const isOnline = useOnline()
+  const isDesktop = useIsDesktop()
   const lookup = useLookupWord(setId, debounced, isOnline)
   const hidden = useHiddenWords()
   const [isUploading, setUploading] = useState(false)
@@ -60,7 +62,7 @@ export function CaptureForm({
     // 送れないときは、入力をそのまま残す
     if (!isOnline || isUploading) return
     setLeaving(true)
-    submit(setId, { from: input, cover: input.closest('[data-sheet-panel]') })
+    submit(setId, { from: input, cover: input.closest('[data-sheet-panel]'), stay: !isDesktop })
   }
 
   // 日本語入力の確定の Enter で送らない

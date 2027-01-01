@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { LayoutGroup, motion } from 'motion/react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { LuCheck, LuLayers, LuPlus, LuSearch, LuSettings, LuX } from 'react-icons/lu'
+import { WORD_TEXT_MAX_LENGTH } from '@hudeato/schema'
 import { HapticOverlay } from '~/components/ui/haptic'
 import { IconButton } from '~/components/ui/IconButton'
 import { Kbd } from '~/components/ui/Kbd'
@@ -45,7 +46,8 @@ interface Command {
   id: string
   group: string
   content: ReactNode
-  run: () => void
+  /** from は、選んだ行の言葉の場所（紙片の出発点） */
+  run: (from: DOMRect | null) => void
 }
 
 /** 言葉を探す・操作する・セットを切り替える。無い言葉はそのまま集められる */
@@ -69,7 +71,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
   const listId = useId()
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
-  const { openCapture, openWord } = useCapture()
+  const { openCapture, collectNow, openWord } = useCapture()
   const { selectedWordSetId, wordSets, selectWordSet, openCreateSet } = useContentContext()
   const navigate = useNavigate()
   const isDesktop = useIsDesktop()
@@ -161,24 +163,34 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
 
   // 同じ言葉を集めていれば、集め直す選択肢は出さない
   const hasExactMatch = words.some((item) => normalizeWordText(item.text) === normalizeWordText(trimmed))
-  const collectCommand: Command[] =
-    trimmed && !hasExactMatch
-      ? [
-          {
-            id: 'collect',
-            group: '集める',
-            run: () => openCapture({ text: trimmed }),
-            content: (
-              <>
-                <LuPlus aria-hidden className="shrink-0 text-lg text-accent" />
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  「<span className="font-word text-base">{trimmed}</span>」を集める
-                </span>
-              </>
-            ),
+  const canCollect = !!trimmed && !hasExactMatch
+  const collectCommand: Command[] = canCollect
+    ? [
+        {
+          id: 'collect',
+          group: '集める',
+          // そのまま集める。長すぎる文章は、入力欄で言葉を選び直してもらう
+          run: (from) => {
+            if (from && trimmed.length <= WORD_TEXT_MAX_LENGTH) {
+              collectNow({ text: trimmed }, { from }, { undoable: true })
+            } else openCapture({ text: trimmed })
           },
-        ]
-      : []
+          content: (
+            <>
+              <LuPlus aria-hidden className="shrink-0 text-lg text-accent" />
+              <span className="min-w-0 flex-1 truncate text-sm">
+                「<span data-collect-word="" className="font-word text-base">{trimmed}</span>」を集める
+              </span>
+              <span className="hidden shrink-0 items-center gap-1 text-xs text-ink-muted lg:flex">
+                <Kbd>Shift</Kbd>
+                <Kbd>Enter</Kbd>
+                で書き足す
+              </span>
+            </>
+          ),
+        },
+      ]
+    : []
 
   // 操作やセットの名前を打っていれば、そのまま Enter で実行できるよう「集める」より上に置く
   const commands: Command[] = trimmed
@@ -198,9 +210,12 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
   const choose = (index: number) => {
     const command = commands[index]
     if (!command) return
-    haptic('medium')
+    // 閉じる前に、紙片の出発点を測る
+    const from = document.getElementById(optionId(index))?.querySelector('[data-collect-word]')?.getBoundingClientRect()
+    // 集めるときの触覚は、集める側が鳴らす
+    if (command.id !== 'collect') haptic('medium')
     onClose()
-    command.run()
+    command.run(from ?? null)
   }
 
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -212,7 +227,10 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
       setActiveIndex((currentIndex + step + commands.length) % commands.length)
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      choose(currentIndex)
+      if (event.shiftKey && canCollect) {
+        onClose()
+        openCapture({ text: trimmed })
+      } else choose(currentIndex)
     } else if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault()
       onClose()

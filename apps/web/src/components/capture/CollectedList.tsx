@@ -3,6 +3,7 @@ import { InkText } from '~/components/motion/InkText'
 import { useFlightTarget } from '~/components/motion/flight'
 import { Button } from '~/components/ui/Button'
 import { InkWaiting } from '~/components/ui/InkWaiting'
+import { cn } from '~/lib/cn'
 import { isWriting, useCompletion, useCompletionStream } from '~/hooks/use-completion-stream'
 import { useWord } from '~/hooks/use-words'
 import { captureFlightId, type CaptureRow, type CaptureSession } from './use-capture-session'
@@ -53,7 +54,8 @@ function CollectedRow({
 
   const writing = row.state === 'checking' || isWriting(entry)
   const meanings: PartialGeneratedMeaning[] = needsDetail
-    ? (detail?.meanings ?? [])
+    ? // 詳細が届くまでは、書いた分を消さずに見せ続ける
+      (detail?.meanings.length ? detail.meanings : (entry?.meanings ?? []))
     : entry?.meanings.length
       ? entry.meanings
       : row.draft.meaning
@@ -71,7 +73,11 @@ function CollectedRow({
         className="block w-full rounded-control text-left enabled:active:bg-wash"
       >
         <span className="flex items-baseline gap-2">
-          <span ref={slotRef} className="inline-block min-w-0 truncate font-word text-xl leading-snug">
+          <span
+            ref={slotRef}
+            // 集め済みかを確かめている間は空けておく（出てから紙片が飛んでくると、一度消えて見える）
+            className={cn('inline-block min-w-0 truncate font-word text-xl leading-snug', row.state === 'checking' && 'opacity-0')}
+          >
             {text}
           </span>
           {first?.partOfSpeech && <span className="shrink-0 text-xs text-ink-muted">{first.partOfSpeech}</span>}

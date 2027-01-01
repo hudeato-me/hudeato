@@ -8,6 +8,7 @@ import type { CaptureDraft } from '~/lib/capture/draft'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
 import { IMAGE_ACCEPT, pickImage } from '~/lib/image-pick'
+import { summarizeSource } from '~/lib/words/source'
 
 type FieldKey = 'locationLabel' | 'source' | 'prompt' | 'meaning'
 
@@ -119,7 +120,9 @@ export function CaptureExtras({
             className={cn(CHIP, draft[key] || openKey === key ? CHIP_FILLED : CHIP_IDLE)}
           >
             <Icon aria-hidden className="shrink-0" />
-            <span className="max-w-40 truncate">{openKey !== key && draft[key] ? draft[key] : label}</span>
+            <span className="max-w-40 truncate">
+              {openKey !== key && draft[key] ? (key === 'source' ? summarizeSource(draft.source) : draft[key]) : label}
+            </span>
           </button>
         ))}
       </div>

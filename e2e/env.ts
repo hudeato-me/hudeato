@@ -12,10 +12,7 @@ export const API_ENV = {
 	LOCAL_DATA_DIR: path.resolve(__dirname, ".data", String(API_PORT)),
 	WEB_ORIGIN: WEB_URL,
 	FAKE_AI_DELAY_MS: "300",
-};
-
-// seed:local が作るユーザー
-export const SEED_USER = {
-	email: "test@example.com",
-	password: "password1234",
+	// 手元の NODE_ENV が development / test だと、better-auth が全員を同じ IP とみなして
+	// 登録の回数制限をかけるので、どちらでもない値にする
+	NODE_ENV: "e2e",
 };

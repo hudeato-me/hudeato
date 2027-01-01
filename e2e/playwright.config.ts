@@ -13,12 +13,12 @@ export default defineConfig({
 	testDir: "./tests",
 	// アプリの画面は playwright.app.config.ts で確かめる
 	testIgnore: "mobile-*.spec.ts",
-	outputDir: "./test-results",
+	outputDir: "./test-results/web",
 	globalSetup: "./global-setup.ts",
 	fullyParallel: true,
 	workers: 2,
 	forbidOnly: !!process.env.CI,
-	reporter: "list",
+	reporter: process.env.CI ? [["list"], ["github"]] : "list",
 	// web は vite dev なので、初回の表示は変換のぶん時間がかかる
 	timeout: 60_000,
 	expect: { timeout: 15_000 },

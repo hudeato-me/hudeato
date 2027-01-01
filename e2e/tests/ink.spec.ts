@@ -1,12 +1,5 @@
 import type { Page } from "@playwright/test";
-import { SEED_USER } from "../env";
-import {
-	emailInput,
-	expect,
-	passwordInput,
-	test,
-	waitForForm,
-} from "./helpers";
+import { createUser, expect, signInOnForm, test } from "./helpers";
 
 // AI が書いている表示と書き終えた表示は、同じ字のまま移る。
 // 一度濃くした字が、薄くなったり消えたりしないことを、字ごとの状態を毎フレーム読んで確かめる
@@ -114,16 +107,13 @@ const watchInk = (page: Page) =>
 		requestAnimationFrame(sample);
 	});
 
-test("AI が書き終えても、濃くなった字は薄く戻らない", async ({ page }, testInfo) => {
-	// ほかのテストが見る「英単語」を増やさないよう、「日本語」セットへ集める
+test("AI が書き終えても、濃くなった字は薄く戻らない", async ({ page, request }, testInfo) => {
+	const { email } = await createUser(request);
 	const word = `字送り${testInfo.project.name}${Date.now()}`;
 	await slowDownCompletion(page);
 	await page.goto(`/capture?${new URLSearchParams({ text: word })}`);
 	await page.waitForURL(/\/login/);
-	await waitForForm(page);
-	await emailInput(page).fill(SEED_USER.email);
-	await passwordInput(page).fill(SEED_USER.password);
-	await passwordInput(page).press("Enter");
+	await signInOnForm(page, email);
 
 	const input = page.getByRole("textbox", { name: "言葉", exact: true });
 	await expect(input).toHaveValue(word);

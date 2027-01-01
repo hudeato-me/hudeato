@@ -19,11 +19,11 @@ const executablePath =
 export default defineConfig({
 	testDir: "./tests",
 	testMatch: "mobile-*.spec.ts",
-	outputDir: "./test-results",
+	outputDir: "./test-results/app",
 	fullyParallel: true,
 	workers: 2,
 	forbidOnly: !!process.env.CI,
-	reporter: "list",
+	reporter: process.env.CI ? [["list"], ["github"]] : "list",
 	timeout: 60_000,
 	expect: { timeout: 15_000 },
 	use: {
@@ -31,6 +31,7 @@ export default defineConfig({
 		viewport: { width: 390, height: 844 },
 		launchOptions: { executablePath },
 		screenshot: "only-on-failure",
+		trace: "off",
 	},
 	webServer: [
 		{

@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 import { LP_DISPLAY_TEXT } from "../../apps/web/src/lib/fonts";
-import { SEED_USER } from "../env";
-import { emailInput, expect, passwordInput, test, waitForForm } from "./helpers";
+import { createUser, expect, signInOnForm, test, waitForForm } from "./helpers";
 
 // サーバー描画された画面なので、React が動き出してから操作する
 const openTop = async (page: Page) => {
@@ -77,12 +76,10 @@ test("キーボードだけで、言葉を選んで集められる", async ({ pa
 	await expect(word).toBeFocused();
 });
 
-test("ログインしていれば、アプリを開ける", async ({ page }) => {
+test("ログインしていれば、アプリを開ける", async ({ page, request }) => {
+	const { email } = await createUser(request, { sets: [] });
 	await page.goto("/login");
-	await waitForForm(page);
-	await emailInput(page).fill(SEED_USER.email);
-	await passwordInput(page).fill(SEED_USER.password);
-	await passwordInput(page).press("Enter");
+	await signInOnForm(page, email);
 	await page.waitForURL(/dashboard/);
 
 	await page.goto("/");

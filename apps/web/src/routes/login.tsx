@@ -286,7 +286,7 @@ function LoginPage() {
             メールを確かめてください
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-            <span className="break-all">{emailRef.current?.value}</span>
+            <span className="[overflow-wrap:anywhere]">{emailRef.current?.value}</span>
             の登録があれば、再設定のリンクを送りました。リンクは1時間使えます。
           </p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-muted">

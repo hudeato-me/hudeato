@@ -77,7 +77,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   }, [pathname])
 
   return (
-    <html lang="ja">
+    // 端末に控えがある印（data-cached）は、描画の前に head の中で html に付く
+    <html lang="ja" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

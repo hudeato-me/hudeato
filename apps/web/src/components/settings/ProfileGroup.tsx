@@ -78,7 +78,7 @@ export function ProfileGroup({ name, email }: { name: string; email: string }) {
                     {error}
                 </p>
             </form>
-            <SettingsRow label="メールアドレス" description={<span className="break-all">{email}</span>} />
+            <SettingsRow label="メールアドレス" description={<span className="[overflow-wrap:anywhere]">{email}</span>} />
         </SettingsGroup>
     )
 }

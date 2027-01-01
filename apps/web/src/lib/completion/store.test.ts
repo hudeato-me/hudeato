@@ -1,4 +1,4 @@
-import type { CompletionStreamEvent, WordListItem } from '@hudeato/schema'
+import type { CompletionStreamEvent, WordListItem, WordTextsResponse } from '@hudeato/schema'
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { wordKeys } from '~/lib/words/keys'
@@ -65,6 +65,20 @@ describe('createCompletionStore', () => {
     expect(wordRenderKey('w1')).toBe(handle.key)
     expect(list()).toMatchObject([
       { id: 'w1', completionStatus: 'done', meanings: [{ meaning: '穏やかな' }] },
+    ])
+  })
+
+  it('一覧を開いていなくても、眺める面の言葉は id を差し替えて1つのまま', async () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData<WordTextsResponse>(wordKeys.texts(SET_ID), { items: [] })
+    const store = createCompletionStore(queryClient, {
+      postWord: async () => sse([created, done]),
+      postComplete: async () => sse([done], 200),
+      lookup: async () => ({ existing: null }),
+    })
+    await store.collect({ setId: SET_ID, text: 'serene' }).finished
+    expect(queryClient.getQueryData<WordTextsResponse>(wordKeys.texts(SET_ID))?.items).toEqual([
+      { id: 'w1', text: 'serene', isMastered: false },
     ])
   })
 

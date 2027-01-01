@@ -319,6 +319,8 @@
 [data-flight-incoming] {
   opacity: 0 !important;
   transition: none !important;
+  /* 紙に書き入れる言葉は、着いてから書き始める */
+  animation-play-state: paused !important;
 }
 
 /* 紙のざらつき。ごく薄くし、文字の読みやすさを変えない */

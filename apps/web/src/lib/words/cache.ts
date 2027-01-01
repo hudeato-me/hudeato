@@ -45,7 +45,7 @@ const RECENT_LIMIT = 10
 type RecentWord = { id: string; text: string; meaning: string | null }
 
 const joinMeanings = (meanings: WordListItem['meanings']) =>
-  meanings.map((m) => m.meaning).join(', ') || null
+  meanings.map((m) => m.meaning).join('、') || null
 
 const updateRecent = (
   queryClient: QueryClient,

@@ -168,10 +168,10 @@ export function createCompletionStore(queryClient: QueryClient, api: CompletionA
     // 仮の id をサーバーの id に差し替える
     const adopt = (wordId: string) => {
       rememberRenderKey(wordId, key)
-      if (findCachedWord(queryClient, setId, key)) {
-        patchWord(queryClient, setId, key, { id: wordId })
-      } else {
-        // 取り直しが先に済んで消えていた場合
+      // 一覧を開いていない画面（ホームの「眺める」と最近の言葉）にも、仮の言葉はある
+      patchWord(queryClient, setId, key, { id: wordId })
+      // 一覧を開いていないか、取り直しが先に済んで仮の言葉が消えていた場合。同じ id は重ならない
+      if (!findCachedWord(queryClient, setId, wordId)) {
         insertWord(queryClient, setId, { ...optimistic, id: wordId })
       }
       invalidateWordCounts(queryClient, setId)

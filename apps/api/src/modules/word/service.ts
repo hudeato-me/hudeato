@@ -133,7 +133,7 @@ export const getDashboard = async (
 			createdAt: item.createdAt,
 			updatedAt: item.updatedAt,
 			// 複数の意味を,で結合して返す
-			meaning: item.meanings.length > 0 ? item.meanings.map(m => m.meaning).join(", ") : null,
+			meaning: item.meanings.length > 0 ? item.meanings.map(m => m.meaning).join("、") : null,
 		})),
 	};
 	return summary;

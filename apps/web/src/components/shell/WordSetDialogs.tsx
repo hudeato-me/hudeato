@@ -3,7 +3,7 @@ import { Button } from '~/components/ui/Button'
 import { ConfirmDialog, Dialog } from '~/components/ui/Dialog'
 import { TextField } from '~/components/ui/TextField'
 import { useToast } from '~/components/ui/toast'
-import { WordSetSettingsModal } from '~/components/wordset/WordSetSettingsModal'
+import { WordSetSettingsSheet } from '~/components/wordset/WordSetSettingsSheet'
 import { useCreateWordSet, useDeleteWordSet } from '~/hooks/use-words'
 import { limitOf } from '~/lib/api-error'
 import { haptic } from '~/lib/haptic'
@@ -67,13 +67,7 @@ export function WordSetDialogs({
         description="このセットに集めた言葉もすべて削除されます。元には戻せません。"
         confirmLabel="削除する"
       />
-      <WordSetSettingsModal
-        open={dialog?.type === 'settings'}
-        wordSetId={targetId ?? ''}
-        wordSetName={target?.name ?? ''}
-        currentSettings={target?.settings ?? null}
-        onClose={onClose}
-      />
+      <WordSetSettingsSheet open={dialog?.type === 'settings'} wordSet={target} onClose={onClose} />
     </>
   )
 }

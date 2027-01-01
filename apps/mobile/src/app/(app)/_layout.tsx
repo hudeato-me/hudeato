@@ -1,6 +1,7 @@
 import { Redirect, Stack, useGlobalSearchParams, usePathname, useSegments } from 'expo-router'
 import { useEffect } from 'react'
 import { useNeedsOnboarding } from '~/features/onboarding/completion'
+import { StudyRecordsProvider } from '~/features/study/StudyRecordsProvider'
 import { WordSetProvider } from '~/features/word-sets/WordSetProvider'
 import { WordsProvider } from '~/features/words/WordsProvider'
 import { forgetDestination, rememberDestination } from '~/lib/pending-destination'
@@ -52,37 +53,39 @@ export default function AppLayout() {
 
   return (
     <UserDataProvider key={state.user.id} userId={state.user.id}>
-      <WordSetProvider userId={state.user.id}>
-        <WordsProvider>
-          <Stack
-            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}
-          >
-            {/* 案内が済むまでは、案内の画面だけを開ける */}
-            <Stack.Protected guard={!needsOnboarding}>
-              <Stack.Screen name="(tabs)" />
-              {/* 出入りは画面の側で描く（閉じるときに紙片を下の画面へ運ぶ） */}
+      <StudyRecordsProvider userId={state.user.id}>
+        <WordSetProvider userId={state.user.id}>
+          <WordsProvider userId={state.user.id}>
+            <Stack
+              screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}
+            >
+              {/* 案内が済むまでは、案内の画面だけを開ける */}
+              <Stack.Protected guard={!needsOnboarding}>
+                <Stack.Screen name="(tabs)" />
+                {/* 出入りは画面の側で描く（閉じるときに紙片を下の画面へ運ぶ） */}
+                <Stack.Screen
+                  name="capture"
+                  options={{
+                    presentation: 'transparentModal',
+                    animation: 'none',
+                    gestureEnabled: false,
+                    contentStyle: { backgroundColor: 'transparent' },
+                  }}
+                />
+                <Stack.Screen name="word/[id]" />
+                {/* 出題中は誤って戻らないよう、画面端のスワイプで閉じさせない */}
+                <Stack.Screen name="quiz" options={{ gestureEnabled: false }} />
+                <Stack.Screen name="cards" options={{ gestureEnabled: false }} />
+                <Stack.Screen name="browse" />
+              </Stack.Protected>
               <Stack.Screen
-                name="capture"
-                options={{
-                  presentation: 'transparentModal',
-                  animation: 'none',
-                  gestureEnabled: false,
-                  contentStyle: { backgroundColor: 'transparent' },
-                }}
+                name="onboarding"
+                options={{ gestureEnabled: false, animation: 'fade' }}
               />
-              <Stack.Screen name="word/[id]" />
-              {/* 出題中は誤って戻らないよう、画面端のスワイプで閉じさせない */}
-              <Stack.Screen name="quiz" options={{ gestureEnabled: false }} />
-              <Stack.Screen name="cards" options={{ gestureEnabled: false }} />
-              <Stack.Screen name="browse" />
-            </Stack.Protected>
-            <Stack.Screen
-              name="onboarding"
-              options={{ gestureEnabled: false, animation: 'fade' }}
-            />
-          </Stack>
-        </WordsProvider>
-      </WordSetProvider>
+            </Stack>
+          </WordsProvider>
+        </WordSetProvider>
+      </StudyRecordsProvider>
     </UserDataProvider>
   )
 }

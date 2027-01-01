@@ -1,14 +1,13 @@
 // 単語帳の束。順番・中身・何枚目かと、記録の送信を持つ。
 import { CARD_PAGE_SIZE, type Card, type StudyScope } from '@hudeato/schema'
-import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useStudySession } from '~/features/study/StudyRecordsProvider'
+import { meaningText } from '~/features/words/meaning-text'
 import { client, errorStatus, parseResponse } from '~/lib/api-client'
-import { useToast } from '~/ui/Toast'
 
 const FIRST_PAGE = 30
 // 残りがこれを切ったら、続きを先に取っておく
 const PREFETCH_REMAINING = 20
-const RATE_LIMIT_DELAYS = [1000, 2000, 4000, 8000]
 
 type Deck =
   | { status: 'loading' }
@@ -24,18 +23,22 @@ type Deck =
 export type Swipe = {
   wordId: string
   remembered: boolean
-  /** 取り消しに使う記録の ID。送れなかったら null */
-  logIds: Promise<string[] | null>
+  /** 取り消すときに指す記録 */
+  recordId: string
 }
 
-const byId = (cards: Card[]) => Object.fromEntries(cards.map((card) => [card.wordId, card]))
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+// 意味が空の札はめくらない
+const byId = (cards: Card[]) =>
+  Object.fromEntries(
+    cards.flatMap((card) => {
+      const meanings = card.meanings.filter((meaning) => meaningText(meaning.meaning))
+      return meanings.length ? [[card.wordId, { ...card, meanings }]] : []
+    }),
+  )
 
 /** replay を渡すと、取り直さずにその札だけで束を作る。 */
 export function useDeck(setId: string, scope: StudyScope, replay: Card[] | null) {
-  const toast = useToast()
-  const queryClient = useQueryClient()
+  const records = useStudySession()
   const [deck, setDeck] = useState<Deck>(() =>
     replay
       ? {
@@ -50,10 +53,6 @@ export function useDeck(setId: string, scope: StudyScope, replay: Card[] | null)
   const [history, setHistory] = useState<Swipe[]>([])
   const [attempt, setAttempt] = useState(0)
   const [pageError, setPageError] = useState(false)
-  // 記録と取り消しは、指で操作した順に1件ずつ送る
-  const queue = useRef<Promise<unknown>>(Promise.resolve())
-  const hasRecorded = useRef(false)
-
   useEffect(() => {
     if (replay) return
     let isStale = false
@@ -117,44 +116,14 @@ export function useDeck(setId: string, scope: StudyScope, replay: Card[] | null)
       })
   }, [needsPage, pageError, deck, setId])
 
-  const record = useCallback(
-    async (wordId: string, remembered: boolean): Promise<string[] | null> => {
-      for (let retry = 0; ; retry++) {
-        try {
-          const result = await parseResponse(
-            client.api.v1.cards[':setId'].swipe.$post({
-              param: { setId },
-              json: { wordId, remembered },
-            }),
-          )
-          hasRecorded.current = true
-          return result.reviewLogIds
-        } catch (error) {
-          const delay = RATE_LIMIT_DELAYS[retry]
-          if (errorStatus(error) !== 429 || delay === undefined) {
-            toast.show({
-              id: 'swipe',
-              tone: 'danger',
-              message: '記録できませんでした。通信環境を確認してください',
-            })
-            return null
-          }
-          await wait(delay)
-        }
-      }
-    },
-    [setId, toast],
-  )
-
-  /** 今の札を「覚えた / まだ」にして次へ進む。 */
+  /** 今の札を「覚えた / まだ」にして次へ進む。記録は裏で、指で操作した順に送る。 */
   const swipe = useCallback(
     (wordId: string, remembered: boolean) => {
-      const logIds = queue.current.then(() => record(wordId, remembered))
-      queue.current = logIds
-      setHistory((current) => [...current, { wordId, remembered, logIds }])
+      const recordId = records.swipe(setId, { wordId, remembered })
+      setHistory((current) => [...current, { wordId, remembered, recordId }])
       setIndex((current) => current + 1)
     },
-    [record],
+    [records, setId],
   )
 
   /** 直前の1枚を戻す。戻した記録を返す。 */
@@ -163,26 +132,9 @@ export function useDeck(setId: string, scope: StudyScope, replay: Card[] | null)
     if (!last) return null
     setHistory(history.slice(0, -1))
     setIndex((current) => current - 1)
-    queue.current = queue.current.then(async () => {
-      const reviewLogIds = await last.logIds
-      if (!reviewLogIds?.length) return
-      try {
-        await parseResponse(
-          client.api.v1.cards[':setId'].undo.$post({ param: { setId }, json: { reviewLogIds } }),
-        )
-      } catch (error) {
-        toast.show({
-          id: 'undo',
-          tone: 'danger',
-          message:
-            errorStatus(error) === 409
-              ? 'ほかで学習した記録があるため、取り消せませんでした'
-              : '取り消しを記録できませんでした',
-        })
-      }
-    })
+    records.undo(setId, last.recordId)
     return last
-  }, [history, setId, toast])
+  }, [history, records, setId])
 
   /** 編集して戻ったときに、その札だけ取り直す。 */
   const refreshCard = useCallback(
@@ -194,7 +146,7 @@ export function useDeck(setId: string, scope: StudyScope, replay: Card[] | null)
             json: { wordIds: [wordId] },
           }),
         )
-        const [card] = response.cards
+        const card = byId(response.cards)[wordId]
         if (!card) return
         setDeck((current) =>
           current.status === 'ready'
@@ -206,16 +158,6 @@ export function useDeck(setId: string, scope: StudyScope, replay: Card[] | null)
       }
     },
     [setId],
-  )
-
-  // 閉じるときに、覚え具合が変わった画面を取り直させる
-  useEffect(
-    () => () => {
-      void queue.current.then(() => {
-        if (hasRecorded.current) void queryClient.invalidateQueries()
-      })
-    },
-    [queryClient],
   )
 
   return {

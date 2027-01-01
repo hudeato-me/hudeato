@@ -1,11 +1,7 @@
-import type {
-  QuizAnswerRequest,
-  QuizDirection,
-  QuizScope,
-  QuizSessionCreateRequest,
-} from '@hudeato/schema'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { QuizDirection, QuizQuestion, QuizScope } from '@hudeato/schema'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import type { InferResponseType } from 'hono/client'
+import { meaningText } from '~/features/words/meaning-text'
 import { client, parseResponse } from '~/lib/api-client'
 import { FAIL_FAST } from '~/lib/fail-fast'
 
@@ -18,6 +14,26 @@ export const quizKeys = {
 
 const sessionsRoute = client.api.v1.quiz[':setId'].sessions
 export type QuizSessionSummary = InferResponseType<typeof sessionsRoute.$get, 200>[number]
+
+// 意味が空の言葉は問わず、誤りの選択肢に混ざった分はほかの問題の答えに差し替える
+function withoutEmptyMeanings(questions: QuizQuestion[]) {
+  const isEmpty = (text: string) => !meaningText(text)
+  const usable = questions.filter(
+    (question) => !isEmpty(question.prompt) && !isEmpty(question.choices[question.correctIndex]!),
+  )
+  return usable.map((question) => {
+    const choices = [...question.choices]
+    const choiceOrigins = [...question.choiceOrigins]
+    choices.forEach((choice, index) => {
+      if (!isEmpty(choice)) return
+      const other = usable.find((item) => !choices.includes(item.choices[item.correctIndex]!))
+      if (!other) return
+      choices[index] = other.choices[other.correctIndex]!
+      choiceOrigins[index] = other.choiceOrigins[other.correctIndex]!
+    })
+    return { ...question, choices, choiceOrigins }
+  })
+}
 
 export function useGenerateQuiz() {
   return useMutation({
@@ -38,25 +54,8 @@ export function useGenerateQuiz() {
           param: { setId },
           query: { scope, direction, count },
         }),
-      ),
+      ).then((quiz) => ({ ...quiz, questions: withoutEmptyMeanings(quiz.questions) })),
   })
-}
-
-const ANSWER_RETRIES = 3
-
-// 回答の記録。画面は待たせず、通信が不安定でも少し間を空けて送り直す
-export async function sendAnswer(setId: string, answer: QuizAnswerRequest) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await parseResponse(
-        client.api.v1.quiz[':setId'].answer.$post({ param: { setId }, json: answer }),
-      )
-      return
-    } catch (error) {
-      if (attempt >= ANSWER_RETRIES) throw error
-      await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt))
-    }
-  }
 }
 
 export function useQuizSessions(setId: string) {
@@ -85,14 +84,5 @@ export function useQuizSession(setId: string, sessionId: string | null) {
     enabled: sessionId !== null,
     // 終わったクイズの中身は変わらない
     staleTime: Infinity,
-  })
-}
-
-export function useSaveQuizSession(setId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (json: QuizSessionCreateRequest) =>
-      parseResponse(sessionsRoute.$post({ param: { setId }, json })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: quizKeys.sessions(setId) }),
   })
 }

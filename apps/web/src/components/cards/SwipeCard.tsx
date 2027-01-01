@@ -14,6 +14,8 @@ const UNDER_SCALE = 0.05
 const UNDER_OFFSET = 26
 // これより動いたら、めくる(タップ)ではなく引いている
 const DRAG_SLOP = 6
+// 上の紙をこの割合まで引いたら、下の紙の文字は出きる
+const UNDER_CONTENT_SHOWN_AT = 0.3
 // 飛んでいく紙。画面の外では小さな揺れを待たない
 const FLING = { ...SPRING_SURFACE, restDelta: 2, restSpeed: 40 }
 
@@ -66,6 +68,8 @@ export function SwipeCard({
     const rotate = useTransform(x, (value) => (prefersReducedMotion() ? 0 : tiltFor(value, gripRef.current)))
     const scale = useTransform(rise, (value) => 1 - UNDER_SCALE * (1 - value))
     const translateY = useTransform(() => y.get() + UNDER_OFFSET * (1 - rise.get()))
+    // 下の紙は白いまま待つ。裏返している上の紙の脇から、次の言葉が読めないように
+    const contentOpacity = useTransform(rise, [0, UNDER_CONTENT_SHOWN_AT], [0, 1])
     // 戻ってきた紙はばねで少し行き過ぎる。そのとき反対側の判子が押されないようにする
     const mutedSideRef = useRef<Side | null>(returnFrom ? (returnFrom === 1 ? -1 : 1) : null)
     const stampOpacity = (side: Side, value: number) =>
@@ -203,7 +207,9 @@ export function SwipeCard({
                 className="h-full grid-rows-[minmax(0,1fr)]"
                 faceClassName="h-full min-h-0 overflow-hidden"
             >
-                {front}
+                <motion.div style={{ opacity: contentOpacity }} className="h-full min-h-0">
+                    {front}
+                </motion.div>
             </PaperCard>
             <Stamp opacity={knownOpacity} className="left-5 -rotate-6 border-success text-success">
                 <LuCheck aria-hidden className="size-6" />

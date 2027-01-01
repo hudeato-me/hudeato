@@ -12,11 +12,13 @@ import { wordKeys } from '~/lib/words/keys'
 import { studyKeys } from './keys'
 import { createOutbox, type Outbox, type OutboxEntry } from './outbox'
 import { dropQuizDecks } from './quiz-deck'
+import { createEntryStore } from './outbox-store'
 
 export type StudyRecord =
     | { kind: 'answer'; setId: string; body: QuizAnswerRequest }
-    | { kind: 'swipe'; setId: string; body: CardSwipeRequest }
-    | { kind: 'undo'; setId: string; swipeEntryId: string }
+    // clientReviewId は送るときに記録の id を付ける
+    | { kind: 'swipe'; setId: string; body: Omit<CardSwipeRequest, 'clientReviewId'> }
+    | { kind: 'undo'; setId: string; swipe: Omit<CardSwipeRequest, 'clientReviewId'>; swipeEntryId: string }
     | { kind: 'session'; setId: string; body: QuizSessionCreateRequest }
 
 /** 記録を戻せなかった・捨てたときの知らせ */
@@ -28,8 +30,14 @@ const storageKey = (userId: string) => `hudeato:study-outbox:${userId}`
 const isRetryable = (error: unknown) =>
     !(error instanceof ApiError) || error.status === 401 || error.status === 429 || error.status >= 500
 
+const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
+
+// 同じ clientReviewId は何度送っても1回だけ記録され、最初の結果が返る
+const postSwipe = async (setId: string, json: CardSwipeRequest) =>
+    readJson<CardSwipeResponse>(await client.api.v1.cards[':setId'].swipe.$post({ param: { setId }, json }))
+
 const send = async (
-    { payload }: OutboxEntry<StudyRecord>,
+    { id, payload }: OutboxEntry<StudyRecord>,
     result: (id: string) => unknown,
 ): Promise<unknown> => {
     const param = { setId: payload.setId }
@@ -37,19 +45,32 @@ const send = async (
         case 'answer':
             return readJson(await client.api.v1.quiz[':setId'].answer.$post({ param, json: payload.body }))
         case 'swipe':
-            return readJson(await client.api.v1.cards[':setId'].swipe.$post({ param, json: payload.body }))
+            return postSwipe(payload.setId, { ...payload.body, clientReviewId: id })
         case 'session':
             return readJson(await client.api.v1.quiz[':setId'].sessions.$post({ param, json: payload.body }))
         case 'undo': {
-            const swiped = result(payload.swipeEntryId) as CardSwipeResponse | undefined
-            // 元のスワイプが届かなかったなら、戻すものも無い
+            let swiped = result(payload.swipeEntryId) as CardSwipeResponse | null | undefined
+            // 前に開いたときや別のタブで送った記録は、結果が手元に無い。同じ ID で送り直して受け取る
+            if (swiped === undefined) {
+                swiped = await postSwipe(payload.setId, {
+                    ...payload.swipe,
+                    clientReviewId: payload.swipeEntryId,
+                })
+            }
+            // 元のスワイプを捨てたなら、戻すものも無い
             if (!swiped || swiped.reviewLogIds.length === 0) return null
-            return readJson(
-                await client.api.v1.cards[':setId'].undo.$post({
-                    param,
-                    json: { reviewLogIds: swiped.reviewLogIds },
-                }),
-            )
+            try {
+                return await readJson(
+                    await client.api.v1.cards[':setId'].undo.$post({
+                        param,
+                        json: { reviewLogIds: swiped.reviewLogIds },
+                    }),
+                )
+            } catch (error) {
+                // 前に届いていた取り消し（返事だけ失われた）や、消した言葉
+                if (isNotFound(error)) return null
+                throw error
+            }
         }
     }
 }
@@ -63,6 +84,12 @@ export const onStudyRecordFailure = (listener: StudyRecordFailure) => {
         failureListeners.delete(listener)
     }
 }
+
+// タブをまたいで順番に送る
+const exclusiveAcrossTabs = (name: string) =>
+    'locks' in navigator
+        ? <T>(task: () => Promise<T>) => navigator.locks.request(name, task) as Promise<T>
+        : undefined
 
 /** ログイン中の人の送信箱。前に届かなかった記録があれば、作った時点で送り始める */
 export function studyOutbox(userId: string, queryClient: QueryClient): Outbox<StudyRecord> {
@@ -87,33 +114,33 @@ export function studyOutbox(userId: string, queryClient: QueryClient): Outbox<St
             }
             touchedSets.clear()
         },
-        load: () => {
-            try {
-                return JSON.parse(window.localStorage.getItem(storageKey(userId)) ?? '[]')
-            } catch {
-                return []
-            }
-        },
-        save: (entries) => {
-            try {
-                window.localStorage.setItem(storageKey(userId), JSON.stringify(entries))
-            } catch {
-                // 保存できない環境では、開いている間だけ持っておく
-            }
+        ...createEntryStore<StudyRecord>(storageKey(userId), () => window.localStorage),
+        exclusive: exclusiveAcrossTabs(storageKey(userId)),
+        // クイズの回答と結果は送るたびに増えるので、他のタブの分は送らない
+        isShareable: (record) => record.kind === 'swipe' || record.kind === 'undo',
+        // 別の言葉のめくりは順番が入れ替わってもよいので、たまった分を早く届ける
+        laneOf: (record) => {
+            if (record.kind === 'swipe') return record.body.wordId
+            if (record.kind === 'undo') return record.swipe.wordId
+            return null
         },
         isOffline: () => navigator.onLine === false,
     })
     window.addEventListener('online', () => outbox.resume())
+    // 裏にいる間は online が届かないことがあるので、戻ってきたときにも送る
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') outbox.resume()
+    })
     instance = { userId, outbox }
     outbox.resume()
     return outbox
 }
 
-/** 記録を1件積む。返した id で取り下げ・取り消しができる */
-export function recordStudy(outbox: Outbox<StudyRecord>, record: StudyRecord): string {
-    const id = crypto.randomUUID()
+/** 記録を積む。返した id（records と同じ並び）で取り下げ・取り消し・行き先の確認ができる */
+export function recordStudy(outbox: Outbox<StudyRecord>, records: StudyRecord[]): string[] {
+    const entries = records.map((payload) => ({ id: crypto.randomUUID(), payload }))
     // 出題の順番が変わるので、先読みしておいた問題は捨てる
     dropQuizDecks()
-    outbox.push({ id, payload: record })
-    return id
+    outbox.push(...entries)
+    return entries.map((entry) => entry.id)
 }

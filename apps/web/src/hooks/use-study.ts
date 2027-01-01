@@ -32,31 +32,41 @@ export const useStudySummary = (wordSetId: string) =>
 export function useStudyRecorder() {
     const { session } = useRouteContext({ from: '/_content' })
     const queryClient = useQueryClient()
-    const { show } = useToast()
-
-    // 送り直しても届かない記録は、黙って捨てずに知らせる（同じ id なので重ならない）
-    useEffect(
-        () =>
-            onStudyRecordFailure((record) => {
-                show({
-                    id: 'study-record',
-                    tone: 'danger',
-                    message:
-                        record.kind === 'undo'
-                            ? '戻した1枚の記録を取り消せませんでした。次にめくると上書きされます'
-                            : '学習の記録を一部保存できませんでした',
-                })
-            }),
-        [show],
-    )
 
     return useMemo(() => {
         const outbox = studyOutbox(session.user.id, queryClient)
         return {
-            record: (record: StudyRecord) => recordStudy(outbox, record),
+            record: (record: StudyRecord) => recordStudy(outbox, [record])[0],
+            recordAll: (records: StudyRecord[]) => recordStudy(outbox, records),
             cancel: (id: string) => outbox.cancel(id),
+            delivery: (id: string, timeoutMs: number) => outbox.delivery(id, timeoutMs),
             /** ここまでの記録が届くまで待つ（次の問題を作る前に呼ぶ） */
             settled: () => outbox.idle(ANSWERS_WAIT_MS),
         }
     }, [session.user.id, queryClient])
+}
+
+/**
+ * ログイン後の画面すべてで呼ぶ。前に届かなかった記録を、学習の画面を開かなくても送り、
+ * 送り直しても届かない記録は黙って捨てずに知らせる
+ */
+export function useStudySync(userId: string) {
+    const queryClient = useQueryClient()
+    const { show } = useToast()
+
+    useEffect(() => {
+        const unsubscribe = onStudyRecordFailure((record) => {
+            show({
+                // 同じ id なので、続けて失敗しても重ならない
+                id: 'study-record',
+                tone: 'danger',
+                message:
+                    record.kind === 'undo'
+                        ? '戻した1枚の記録を取り消せませんでした。次にめくると上書きされます'
+                        : '学習の記録を一部保存できませんでした',
+            })
+        })
+        studyOutbox(userId, queryClient)
+        return unsubscribe
+    }, [userId, queryClient, show])
 }

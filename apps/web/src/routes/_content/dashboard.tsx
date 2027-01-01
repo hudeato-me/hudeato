@@ -88,6 +88,7 @@ function DashboardPage() {
                     <TodayCard
                         setName={selectedSet?.name ?? ''}
                         due={dueInSet}
+                        fresh={data.newWordsInSet ?? 0}
                         dueElsewhere={Math.max(0, (data.dueWords ?? 0) - dueInSet)}
                         wordCount={selectedSet?.wordCount ?? recentWords.length}
                         streak={data.streak ?? 0}

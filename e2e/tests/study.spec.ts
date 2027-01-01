@@ -37,7 +37,7 @@ const startReview = async (page: Page) => {
 	await page.goto("/study");
 	// その日のぶんが済んでいるかで、始めるボタンの文言が変わる
 	await page
-		.getByRole("button", { name: /復習を始める|先の言葉も解いておく/ })
+		.getByRole("button", { name: /復習を始める|解きはじめる|先の言葉も解いておく/ })
 		.click();
 	await expect(page).toHaveURL(/\/quiz/);
 	await expect(choice(page, 0)).toBeVisible();

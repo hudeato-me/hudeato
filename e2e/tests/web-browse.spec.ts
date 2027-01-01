@@ -152,7 +152,9 @@ test("ホームの紙に言葉が置かれ、選ぶと詳しく見られる", as
 	await page.goto("/dashboard");
 
 	const today = page.getByRole("region", { name: "今日やること" });
-	await expect(today.getByRole("button", { name: "言葉を集める" })).toBeVisible();
+	// 集めたばかりの言葉は、はじめて解く言葉として出る
+	await expect(today.getByText(`${WORDS.length}語あります`)).toBeVisible();
+	await expect(today.getByRole("link", { name: "単語帳でめくる" })).toBeVisible();
 
 	const paper = page.getByRole("group", { name: "集めた言葉" });
 	await expect(paper.getByRole("button")).toHaveCount(WORDS.length);

@@ -17,14 +17,16 @@ import { useStudyRecorder } from '~/hooks/use-study'
 import { useContentContext } from '~/lib/content-context'
 import { prepareQuizDeck, takeQuizDeck } from '~/lib/study/quiz-deck'
 import { applyEditToQuestions, questionsToRetry } from '~/lib/study/quiz-session'
-import { studySettings, updateStudySettings, type QuizSettings } from '~/lib/study/settings'
+import { reviewQuizSettings, studySettings, updateStudySettings, type QuizSettings } from '~/lib/study/settings'
 import type { QuizQuestion, QuizSessionItem } from '~/types'
 
 export const Route = createFileRoute('/_content/quiz')({
     ssr: false,
-    // session があれば、その回の結果を見る。無ければすぐ出題する
-    validateSearch: (search: Record<string, unknown>): { session?: string } =>
-        typeof search.session === 'string' ? { session: search.session } : {},
+    // session があれば、その回の結果を見る。無ければすぐ出題する。review は「今日の復習」から始めたとき
+    validateSearch: (search: Record<string, unknown>): { session?: string; review?: boolean } => ({
+        ...(typeof search.session === 'string' && { session: search.session }),
+        ...(search.review === true && { review: true }),
+    }),
     component: QuizRoute,
 })
 
@@ -68,7 +70,11 @@ interface Run {
     isRetry: boolean
 }
 
+const runSettings = (isReview: boolean) =>
+    isReview ? reviewQuizSettings(studySettings().quiz) : studySettings().quiz
+
 function QuizRun({ wordSetId }: { wordSetId: string }) {
+    const { review: isReview = false } = Route.useSearch()
     const { setImmersive } = useContentContext()
     const navigate = useNavigate()
     const recorder = useStudyRecorder()
@@ -80,7 +86,7 @@ function QuizRun({ wordSetId }: { wordSetId: string }) {
 
     const load = useCallback(async () => {
         const request = ++requestRef.current
-        const settings = studySettings().quiz
+        const settings = runSettings(isReview)
         setPhase({ name: 'loading' })
         try {
             const deck = await takeQuizDeck(wordSetId, settings, recorder.settled)
@@ -99,7 +105,7 @@ function QuizRun({ wordSetId }: { wordSetId: string }) {
             console.error('クイズの問題を作れませんでした:', error)
             setPhase({ name: 'error' })
         }
-    }, [wordSetId, recorder])
+    }, [wordSetId, isReview, recorder])
 
     useEffect(() => {
         void load()
@@ -201,7 +207,7 @@ function QuizRun({ wordSetId }: { wordSetId: string }) {
         }
         setPhase({ name: 'result', run, items: [...answered] })
         // 次の回は、押した瞬間に出せるように作っておく
-        prepareQuizDeck(wordSetId, studySettings().quiz, recorder.settled).catch(() => {})
+        prepareQuizDeck(wordSetId, runSettings(isReview), recorder.settled).catch(() => {})
     }
 
     if (phase.name === 'playing') {

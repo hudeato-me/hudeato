@@ -344,9 +344,10 @@ describe("GET /api/v1/study/:setId/summary", () => {
 			unmasteredWords: 2,
 			dueWords: 1,
 			newWords: 1,
+			// 期限が来た言葉が、未回答より先
 			nextWords: [
-				{ id: "sum-new", text: "new" },
 				{ id: "sum-due", text: "due" },
+				{ id: "sum-new", text: "new" },
 				{ id: "sum-later", text: "later" },
 			],
 		});

@@ -19,6 +19,9 @@ import { studySettings, updateStudySettings, useStudySettings } from '~/lib/stud
 
 export const Route = createFileRoute('/_content/cards')({
     ssr: false,
+    // review は「今日の復習」から始めたとき
+    validateSearch: (search: Record<string, unknown>): { review?: boolean } =>
+        search.review === true ? { review: true } : {},
     component: CardsRoute,
 })
 
@@ -71,6 +74,7 @@ function CardRun({ wordSetId }: { wordSetId: string }) {
     const isDesktop = useIsDesktop()
     const isOnline = useOnline()
     const { direction } = useStudySettings().cards
+    const { review: isReview = false } = Route.useSearch()
 
     const [status, setStatus] = useState<Status>('loading')
     const [deck, setDeck] = useState<Deck>({ id: 0, cards: [], wordIds: [], requested: 0, total: 0 })
@@ -98,7 +102,8 @@ function CardRun({ wordSetId }: { wordSetId: string }) {
         try {
             // 直前のめくりが届く前に取ると、覚えた言葉がまた出る
             await recorder.settled()
-            const data = await fetchCardDeck(wordSetId, studySettings().cards.scope)
+            // 覚えた言葉も復習の日が来るので、復習から始めたときは絞らない
+            const data = await fetchCardDeck(wordSetId, isReview ? 'all' : studySettings().cards.scope)
             if (request !== requestRef.current) return
             const requested = Math.min(CARD_PAGE_SIZE, data.wordIds.length)
             if (data.cards.length === 0) {
@@ -118,7 +123,7 @@ function CardRun({ wordSetId }: { wordSetId: string }) {
             console.error('単語帳を読み込めませんでした:', error)
             setStatus('error')
         }
-    }, [wordSetId, recorder])
+    }, [wordSetId, isReview, recorder])
 
     useEffect(() => {
         void load()
@@ -188,7 +193,12 @@ function CardRun({ wordSetId }: { wordSetId: string }) {
         if (!last) return null
         // まだ送っていなければ取り下げるだけ。送っていれば、取り消しを続けて送る
         if (!recorder.cancel(last.entryId)) {
-            recorder.record({ kind: 'undo', setId: wordSetId, swipeEntryId: last.entryId })
+            recorder.record({
+                kind: 'undo',
+                setId: wordSetId,
+                swipe: { wordId: last.wordId, remembered: last.remembered },
+                swipeEntryId: last.entryId,
+            })
         }
         swipesRef.current = swipesRef.current.slice(0, -1)
         setSwipes(swipesRef.current)
@@ -236,7 +246,7 @@ function CardRun({ wordSetId }: { wordSetId: string }) {
     }
 
     if (status === 'empty') {
-        const isNarrowed = studySettings().cards.scope === 'unmastered'
+        const isNarrowed = !isReview && studySettings().cards.scope === 'unmastered'
         return (
             <EmptyState
                 headingLevel="h1"
@@ -328,10 +338,12 @@ function DeckSkeleton() {
             className="flex h-[calc(100dvh_-_var(--immersive-pad-top)_-_var(--immersive-pad-bottom))] flex-col gap-4"
         >
             <Skeleton className="mx-auto h-11 w-full shrink-0 lg:max-w-[46rem]" />
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-                <Skeleton className="h-full max-h-[34rem] w-full rounded-card lg:max-h-[28rem] lg:max-w-[34rem]" />
+            <div className="flex min-h-0 flex-1 flex-col gap-4 lg:justify-center lg:gap-10">
+                <div className="flex min-h-0 flex-1 items-center justify-center lg:flex-[0_1_28rem]">
+                    <Skeleton className="h-full max-h-[34rem] w-full rounded-card lg:max-h-[28rem] lg:max-w-[34rem]" />
+                </div>
+                <Skeleton className="mx-auto h-13 w-full shrink-0 rounded-full lg:max-w-[34rem]" />
             </div>
-            <Skeleton className="mx-auto h-13 w-full shrink-0 rounded-full lg:max-w-[34rem]" />
         </SkeletonRegion>
     )
 }

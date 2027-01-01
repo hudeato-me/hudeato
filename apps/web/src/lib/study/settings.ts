@@ -20,6 +20,15 @@ export interface StudySettings {
     cards: CardSettings
 }
 
+/** 4択を作るのに必要な言葉の数 */
+export const QUIZ_MIN_WORDS = 4
+
+/**
+ * 「今日の復習」から始めるときの出題範囲。復習の日が来た言葉は答えたことのある言葉なので、
+ * 設定で範囲を絞っていても、すべてから出す（復習の日が来た順に先頭へ並ぶ）
+ */
+export const reviewQuizSettings = (quiz: QuizSettings): QuizSettings => ({ ...quiz, scope: 'all' })
+
 const STORAGE_KEY = 'hudeato:study-settings'
 
 export const DEFAULT_STUDY_SETTINGS: StudySettings = {

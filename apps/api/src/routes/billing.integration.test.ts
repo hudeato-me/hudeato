@@ -452,6 +452,15 @@ describe("GET /api/v1/billing/plans", () => {
 		expect(polar.products.get).toHaveBeenCalledWith({ id: PRO_PRODUCT_ID });
 	});
 
+	it("ログインしていなくても価格を返し、ほかの課金 API は閉じたままにする", async () => {
+		polar.products.get.mockResolvedValue(product);
+
+		const res = await request("/api/v1/billing/plans", {}, env);
+		expect(res.status).toBe(200);
+		expect(((await res.json()) as Json).pro.priceAmount).toBe(500);
+		expect((await request("/api/v1/billing/me", {}, env)).status).toBe(401);
+	});
+
 	it("取得に失敗したら null を返し、失敗はキャッシュしない", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		polar.products.get.mockRejectedValueOnce(new Error("down"));

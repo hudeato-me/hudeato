@@ -15,7 +15,8 @@ import {
 } from "./repository";
 import { countDueWords } from "../study/repository";
 
-import type { CompletionStatus } from "@hudeato/schema";
+import { toFieldSettings, type CompletionStatus } from "@hudeato/schema";
+import { getPublishedPreset } from "../preset/service";
 import { Db } from "../../types/words-route-type";
 
 // サービス関数を定義
@@ -160,9 +161,26 @@ export const getImageKeysForSet = async (db: Db, userId: string, wordSetId: stri
 };
 
 // WordSetの作成
-export const createWordSet = async (db: Db, userId: string, name: string) => {
+// プリセットを指定したときは、その項目の設定をコピーする。
+// 指定したプリセットが無い（または非公開の）ときは、作らずに null を返す。
+export const createWordSet = async (
+	db: Db,
+	userId: string,
+	{ name, presetId }: { name: string; presetId?: string },
+) => {
 	const id = crypto.randomUUID();
-	await insertWordSet(db, userId, id, name);
+	if (presetId === undefined) {
+		await insertWordSet(db, userId, id, { name });
+		return { id, name };
+	}
+
+	const preset = await getPublishedPreset(db, presetId);
+	if (!preset) return null;
+	await insertWordSet(db, userId, id, {
+		name,
+		presetId,
+		settings: JSON.stringify(toFieldSettings(preset.visibleFields)),
+	});
 	return { id, name };
 };
 

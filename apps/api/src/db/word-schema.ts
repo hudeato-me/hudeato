@@ -4,11 +4,13 @@ import {
   customType,
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import type { WordFieldKey } from "@hudeato/schema";
 import { user } from "./auth-schema";
 
 // 単語埋め込みの次元数（Gemini text-embedding 系の標準次元）。
@@ -26,6 +28,74 @@ const float32Blob = customType<{ data: number[]; driverData: string }>({
   },
 });
 
+// 言葉のセットのひな形（プリセット）。全ユーザー共通で、運営が SQL で編集する。
+// セットを作るときに項目の設定をコピーするため、あとで直しても既存のセットは変わらない。
+export const wordSetPreset = sqliteTable(
+  "word_set_preset",
+  {
+    // SQL で指定しやすいよう、読める文字列にする（例: english）
+    id: text("id").primaryKey(),
+    // カードの上に小さく出す記号（例: Aa）
+    symbol: text("symbol").notNull(),
+    name: text("name").notNull(),
+    description: text("description").default("").notNull(),
+    // 表示する項目のキーを、並び順どおりに入れた JSON 配列。先頭は必ず meaning
+    visibleFields: text("visible_fields", { mode: "json" })
+      .$type<WordFieldKey[]>()
+      .notNull(),
+    // false の間は一覧に出さず、新しいセットにも使えない
+    isPublished: integer("is_published", { mode: "boolean" })
+      .default(false)
+      .notNull(),
+    // 小さい順に並べる
+    sortOrder: integer("sort_order").default(0).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    check(
+      "word_set_preset_visible_fields_json_check",
+      sql`json_valid(${table.visibleFields})`,
+    ),
+  ],
+);
+
+// プリセットの例の言葉（1つのプリセットに3つ）と、その中身。
+export const wordSetPresetExample = sqliteTable(
+  "word_set_preset_example",
+  {
+    presetId: text("preset_id")
+      .notNull()
+      .references(() => wordSetPreset.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    // 並び順（1〜3）
+    position: integer("position").notNull(),
+    text: text("text").notNull(),
+    meaning: text("meaning").notNull(),
+    partOfSpeech: text("part_of_speech"),
+    phonetic: text("phonetic"),
+    example: text("example"),
+    collocation: text("collocation"),
+    synonym: text("synonym"),
+    etymology: text("etymology"),
+    source: text("source"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.presetId, table.position] }),
+    check(
+      "word_set_preset_example_position_check",
+      sql`${table.position} BETWEEN 1 AND 3`,
+    ),
+  ],
+);
+
 export const wordSet = sqliteTable(
   "word_set",
   {
@@ -36,6 +106,11 @@ export const wordSet = sqliteTable(
     name: text("name").notNull(),
     // フィールド設定をJSON文字列で保存 (表示/非表示、並び順)
     settings: text("settings"),
+    // どのプリセットから作ったか。プリセットを消してもセットは残す
+    presetId: text("preset_id").references(() => wordSetPreset.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
@@ -249,6 +324,20 @@ export const userWordSetRelations = relations(user, ({ many }) => ({
   words: many(word),
   quizSessions: many(quizSession),
 }));
+
+export const wordSetPresetRelations = relations(wordSetPreset, ({ many }) => ({
+  examples: many(wordSetPresetExample),
+}));
+
+export const wordSetPresetExampleRelations = relations(
+  wordSetPresetExample,
+  ({ one }) => ({
+    preset: one(wordSetPreset, {
+      fields: [wordSetPresetExample.presetId],
+      references: [wordSetPreset.id],
+    }),
+  }),
+);
 
 export const wordSetRelations = relations(wordSet, ({ one, many }) => ({
   user: one(user, {

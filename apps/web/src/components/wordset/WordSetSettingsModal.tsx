@@ -2,19 +2,14 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { Reorder, useDragControls } from 'motion/react'
 import { useUpdateWordSet } from '~/hooks/use-words'
 import { haptic } from '~/lib/haptic'
-import type { FieldSetting } from '~/types'
-
-// デフォルトのフィールド設定
-const DEFAULT_FIELDS: FieldSetting[] = [
-    { key: 'meaning', label: 'Meaning', type: 'textarea', visible: true, order: 1 },
-    { key: 'partOfSpeech', label: 'Part of Speech', type: 'text', visible: true, order: 2 },
-    { key: 'phonetic', label: 'Pronunciation', type: 'text', visible: true, order: 3 },
-    { key: 'example', label: 'Example sentence', type: 'textarea', visible: true, order: 4 },
-    { key: 'collocation', label: 'Collocation', type: 'text', visible: true, order: 5 },
-    { key: 'synonym', label: 'Synonyms', type: 'text', visible: true, order: 6 },
-    { key: 'etymology', label: 'Etymology', type: 'text', visible: true, order: 7 },
-    { key: 'source', label: 'Source / Where you learned it', type: 'textarea', visible: true, order: 8 },
-]
+import {
+    DEFAULT_FIELD_SETTINGS,
+    parseFieldSettings,
+    WORD_FIELDS,
+    WordFieldKeySchema,
+    type FieldSetting,
+    type WordFieldKey,
+} from '@hudeato/schema'
 
 // アイコンコンポーネント
 function CloseIcon() {
@@ -64,18 +59,6 @@ function PlusIcon() {
     )
 }
 
-// 追加可能なフィールドの選択肢
-const ALL_FIELD_OPTIONS: Array<{ key: string; label: string; type: 'text' | 'textarea' }> = [
-    { key: 'meaning', label: 'Meaning', type: 'textarea' },
-    { key: 'partOfSpeech', label: 'Part of Speech', type: 'text' },
-    { key: 'phonetic', label: 'Pronunciation', type: 'text' },
-    { key: 'example', label: 'Example sentence', type: 'textarea' },
-    { key: 'collocation', label: 'Collocation', type: 'text' },
-    { key: 'synonym', label: 'Synonyms', type: 'text' },
-    { key: 'etymology', label: 'Etymology', type: 'text' },
-    { key: 'source', label: 'Source / Where you learned it', type: 'textarea' },
-]
-
 // --- ドラッグ可能なフィールド行コンポーネント ---
 function DraggableFieldRow({
     field,
@@ -115,8 +98,8 @@ function DraggableFieldRow({
 
             {/* ラベル＋タイプ */}
             <div className="flex-1 min-w-0">
-                <p className="text-sm text-black/90 leading-5">{field.label}</p>
-                <p className="text-xs text-black/40 leading-4">{field.type}</p>
+                <p className="text-sm text-black/90 leading-5">{WORD_FIELDS[field.key].label}</p>
+                <p className="text-xs text-black/40 leading-4">{WORD_FIELDS[field.key].type}</p>
             </div>
 
             {/* 表示/非表示トグル */}
@@ -149,8 +132,8 @@ function FixedFieldRow({
 
             {/* ラベル＋タイプ */}
             <div className="flex-1 min-w-0">
-                <p className="text-sm text-black/90 leading-5">{field.label}</p>
-                <p className="text-xs text-black/40 leading-4">{field.type}</p>
+                <p className="text-sm text-black/90 leading-5">{WORD_FIELDS[field.key].label}</p>
+                <p className="text-xs text-black/40 leading-4">{WORD_FIELDS[field.key].type}</p>
             </div>
 
             {/* 表示/非表示トグル */}
@@ -222,7 +205,7 @@ export function WordSetSettingsModal({
     onClose,
 }: WordSetSettingsModalProps) {
     // meaningフィールド（常に先頭固定）
-    const [meaningField, setMeaningField] = useState<FieldSetting>(DEFAULT_FIELDS[0])
+    const [meaningField, setMeaningField] = useState<FieldSetting>(DEFAULT_FIELD_SETTINGS[0])
     // meaning以外のフィールド（並べ替え可能）
     const [draggableFields, setDraggableFields] = useState<FieldSetting[]>([])
     const [name, setName] = useState('')
@@ -246,19 +229,10 @@ export function WordSetSettingsModal({
             setName(wordSetName)
             initialNameRef.current = wordSetName
 
-            let allFields: FieldSetting[]
-            if (currentSettings) {
-                try {
-                    allFields = JSON.parse(currentSettings) as FieldSetting[]
-                } catch {
-                    allFields = [...DEFAULT_FIELDS]
-                }
-            } else {
-                allFields = [...DEFAULT_FIELDS]
-            }
+            const allFields = parseFieldSettings(currentSettings)
 
             // meaningを分離
-            const meaning = allFields.find(f => f.key === 'meaning') ?? DEFAULT_FIELDS[0]
+            const meaning = allFields.find(f => f.key === 'meaning') ?? DEFAULT_FIELD_SETTINGS[0]
             const rest = allFields.filter(f => f.key !== 'meaning')
 
             setMeaningField(meaning)
@@ -288,12 +262,10 @@ export function WordSetSettingsModal({
     }, [])
 
     // フィールドを追加
-    const addField = useCallback((key: string) => {
-        const option = ALL_FIELD_OPTIONS.find(o => o.key === key)
-        if (!option) return
+    const addField = useCallback((key: WordFieldKey) => {
         haptic('light')
         setDraggableFields(prev => {
-            const newFields = [...prev, { ...option, visible: true, order: prev.length + 2 }]
+            const newFields = [...prev, { key, visible: true, order: prev.length + 2 }]
             return newFields.map((f, i) => ({ ...f, order: i + 2 }))
         })
         setShowAddPicker(false)
@@ -354,8 +326,8 @@ export function WordSetSettingsModal({
     }, [hasChanges, onClose])
 
     // 追加可能なフィールド（まだリストにないもの）
-    const allCurrentKeys = new Set([meaningField.key, ...draggableFields.map(f => f.key)])
-    const availableFields = ALL_FIELD_OPTIONS.filter(opt => !allCurrentKeys.has(opt.key))
+    const allCurrentKeys = new Set<WordFieldKey>([meaningField.key, ...draggableFields.map(f => f.key)])
+    const availableFields = WordFieldKeySchema.options.filter(key => !allCurrentKeys.has(key))
 
     const isSaving = updateWordSet.isPending
 
@@ -436,14 +408,14 @@ export function WordSetSettingsModal({
                                         <div className="mt-4 border border-dashed border-black/20 rounded-[14px] p-3">
                                             <p className="text-xs text-black/50 mb-2">追加するフィールドを選択</p>
                                             <div className="flex flex-col gap-1">
-                                                {availableFields.map(opt => (
+                                                {availableFields.map(key => (
                                                     <button
-                                                        key={opt.key}
+                                                        key={key}
                                                         type="button"
                                                         className="w-full text-left px-3 py-2.5 text-sm text-black/70 rounded-lg hover:bg-black/5 active:scale-[0.98] transition-all"
-                                                        onClick={() => addField(opt.key)}
+                                                        onClick={() => addField(key)}
                                                     >
-                                                        {opt.label}
+                                                        {WORD_FIELDS[key].label}
                                                     </button>
                                                 ))}
                                             </div>

@@ -6,6 +6,8 @@ import { forwardRefreshedSessionCookie } from "../lib/auth/forward-refreshed-ses
 import study from "../routes/study";
 import quiz from "../routes/quiz";
 import cards from "../routes/cards";
+import presets from "../routes/presets";
+import wordSets from "../routes/word-sets";
 import type { WordsRouteVariables } from "../types";
 import type { TestContext } from "./setup";
 
@@ -18,7 +20,7 @@ export function createTestDb(ctx: TestContext) {
 }
 
 /**
- * 学習系ルート（study + quiz + cards）を本番同様の認可ミドルウェア付きでマウントしたテストapp。
+ * プリセット・セット・学習系ルート（study + quiz + cards）を本番同様の認可ミドルウェア付きでマウントしたテストapp。
  * 本番 index.ts と同じく、セッション検証 → db / userId を注入する。
  */
 export function createStudyTestApp(ctx: TestContext) {
@@ -47,6 +49,8 @@ export function createStudyTestApp(ctx: TestContext) {
 
 	const api = new Hono<{ Variables: WordsRouteVariables }>()
 		.use("*", protectedMiddleware)
+		.route("/v1/presets", presets)
+		.route("/v1/sets", wordSets)
 		.route("/v1/study", study)
 		.route("/v1/quiz", quiz)
 		.route("/v1/cards", cards);

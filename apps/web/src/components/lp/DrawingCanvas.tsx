@@ -167,5 +167,13 @@ export function DrawingCanvas() {
     }
   }, [])
 
-  return <canvas ref={canvasRef} className="absolute inset-0 h-full w-full z-0 touch-none" />
+  // カードやイラストの上にも筆あとが残るよう前面に重ねる。
+  // 入力は window で拾っているので、canvas 自体はクリック・タップ・スクロールを素通しする
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden
+      className="pointer-events-none absolute inset-0 z-20 h-full w-full mix-blend-multiply"
+    />
+  )
 }

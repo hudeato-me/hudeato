@@ -6,7 +6,8 @@ import { useSwipeToClose } from '~/hooks/word-entry/useSwipeToClose';
 import { usePullToDelete } from '~/hooks/word-entry/usePullToDelete';
 import { haptic } from '~/lib/haptic';
 import { ImagePicker } from '~/components/ImagePicker';
-import type { FieldSetting, WordSet } from '~/types';
+import type { FieldSetting } from '@hudeato/schema';
+import type { WordSet } from '~/types';
 
 interface WordEntryDrawerProps {
     isOpen: boolean;

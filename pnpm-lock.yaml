@@ -118,6 +118,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@hudeato/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
       '@tanstack/query-async-storage-persister':
         specifier: ^5.90.22
         version: 5.90.22

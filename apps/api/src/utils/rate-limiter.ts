@@ -26,11 +26,21 @@ const CARD_SWIPE_BUCKET: RateLimitBucket = {
 
 const CARD_SWIPE_PATH_PATTERN = /\/v1\/cards\/[^/]+\/swipe$/;
 
+// 言葉の入力中の確認（重複と候補）の枠。
+// 打つ手が止まるたびに呼ばれるので、共通の枠を使い切らないように分ける。
+const WORD_LOOKUP_BUCKET: RateLimitBucket = {
+    prefix: "ratelimit:word-lookup",
+    requestsPerMinute: 300,
+};
+
+const WORD_LOOKUP_PATH_PATTERN = /\/v1\/sets\/[^/]+\/words\/lookup$/;
+
 // リクエストがどの枠で数えられるかを決める。
-export const rateLimitBucketFor = (method: string, path: string): RateLimitBucket =>
-    method === "POST" && CARD_SWIPE_PATH_PATTERN.test(path)
-        ? CARD_SWIPE_BUCKET
-        : DEFAULT_BUCKET;
+export const rateLimitBucketFor = (method: string, path: string): RateLimitBucket => {
+    if (method === "POST" && CARD_SWIPE_PATH_PATTERN.test(path)) return CARD_SWIPE_BUCKET;
+    if (method === "GET" && WORD_LOOKUP_PATH_PATTERN.test(path)) return WORD_LOOKUP_BUCKET;
+    return DEFAULT_BUCKET;
+};
 
 export const rateLimiter = createMiddleware<{
     Bindings: Bindings;

@@ -1,4 +1,6 @@
-import { and, asc, count, desc, eq, inArray, like, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import type { WordListFilter } from "@hudeato/schema";
 import { wordMeaning, wordSet } from "../../db";
 import { word } from "../../db";
 
@@ -7,36 +9,158 @@ import { recalcMasteredInTx } from "../study/repository";
 
 // SQLクエリの関数を定義
 
-// セット内の単語を取得（Recent Wordsと一覧リスト用・ページネーション未実装）
+// LIKE のワイルドカードを文字として扱う部分一致
+const containsPattern = (value: string): string =>
+	`%${value.replace(/[\\%_]/g, "\\$&")}%`;
+
+const containsText = (column: SQLiteColumn | SQL, value: string): SQL =>
+	sql`${column} LIKE ${containsPattern(value)} ESCAPE '\\'`;
+
+// 端末によって結合文字の表し方が違うので、両方の形で探す
+const normalizationForms = (value: string): string[] => [
+	...new Set([value.normalize("NFC"), value.normalize("NFD")]),
+];
+
+// 一覧の表示に使う列
+const LIST_COLUMNS = {
+	id: true,
+	text: true,
+	isMastered: true,
+	completionStatus: true,
+	createdAt: true,
+	updatedAt: true,
+} as const;
+
+const LIST_MEANINGS = {
+	meanings: {
+		orderBy: [asc(wordMeaning.slot)],
+		columns: {
+			meaning: true as const,
+			partOfSpeech: true as const,
+		},
+	},
+};
+
+// 新しい順。同じ時刻に作られた言葉は id で順序を固定する
+const NEWEST_FIRST = [desc(word.createdAt), desc(word.id)];
+
+// セット内の最近の言葉（ダッシュボード用）
 export const findWordsBySet = async (
 	db: Db,
 	userId: string,
 	wordSetId: string,
-	options?: { limit?: number; offset?: number },
+	limit: number,
 ) => {
 	return db.query.word.findMany({
 		where: and(eq(word.userId, userId), eq(word.wordSetId, wordSetId)),
-		orderBy: [desc(word.createdAt)],
-		...(options?.limit ? { limit: options.limit } : {}),
-		...(options?.offset ? { offset: options.offset } : {}),
-		columns: {
-			id: true,
-			text: true,
-			isMastered: true,
-			completionStatus: true,
-			createdAt: true,
-			updatedAt: true,
-		},
-		with: {
-			meanings: {
-				orderBy: [asc(wordMeaning.slot)],
-				columns: {
-					meaning: true,
-					partOfSpeech: true,
-				},
-			},
-		},
+		orderBy: NEWEST_FIRST,
+		limit,
+		columns: LIST_COLUMNS,
+		with: LIST_MEANINGS,
 	});
+};
+
+// ページの最後の言葉。次のページはこれより後ろから始まる
+export interface WordListPosition {
+	createdAtMs: number;
+	id: string;
+}
+
+// セット内の一覧の1ページ。q は言葉と意味の部分一致。
+export const findWordPage = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+	{
+		after,
+		limit,
+		q,
+		filter,
+	}: {
+		after: WordListPosition | null;
+		limit: number;
+		q?: string;
+		filter: WordListFilter;
+	},
+) => {
+	const query = q?.trim();
+	return db.query.word.findMany({
+		where: and(
+			eq(word.userId, userId),
+			eq(word.wordSetId, wordSetId),
+			after
+				? sql`(${word.createdAt}, ${word.id}) < (${after.createdAtMs}, ${after.id})`
+				: undefined,
+			filter === "all"
+				? undefined
+				: eq(word.isMastered, filter === "mastered"),
+			query
+				? or(
+						...normalizationForms(query).flatMap((form) => [
+							containsText(word.text, form),
+							// relational query は条件内の列をすべて word の列に読み替えるため、
+							// 意味のテーブルは列名を直接書く
+							sql`EXISTS (SELECT 1 FROM word_meaning WHERE word_meaning.word_id = ${word.id} AND ${containsText(sql.raw("word_meaning.meaning"), form)})`,
+						]),
+					)
+				: undefined,
+		),
+		orderBy: NEWEST_FIRST,
+		limit,
+		columns: LIST_COLUMNS,
+		with: LIST_MEANINGS,
+	});
+};
+
+// 言葉そのものだけの軽い一覧
+export const findWordTexts = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+	limit: number,
+) => {
+	return db
+		.select({ id: word.id, text: word.text, isMastered: word.isMastered })
+		.from(word)
+		.where(and(eq(word.userId, userId), eq(word.wordSetId, wordSetId)))
+		.orderBy(...NEWEST_FIRST)
+		.limit(limit);
+};
+
+// SQLite の lower() が変えるのは ASCII だけなので、比べる側もそろえる
+const lowerAscii = (value: string): string =>
+	value.replace(/[A-Z]/g, (char) => char.toLowerCase());
+
+// セット内の同じ言葉を探す。前後の空白・Unicode の正規化形・大文字小文字は区別しない。
+export const findSameWord = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+	text: string,
+) => {
+	const forms = normalizationForms(text.trim()).flatMap((form) => [
+		form,
+		form.toLowerCase(),
+		form.toUpperCase(),
+		form.charAt(0).toUpperCase() + form.slice(1).toLowerCase(),
+	]);
+	const [found] = await db
+		.select({ id: word.id, text: word.text })
+		.from(word)
+		.where(
+			and(
+				eq(word.userId, userId),
+				eq(word.wordSetId, wordSetId),
+				// trim() の既定は半角空白だけなので、改行や全角空白も指定する
+				inArray(
+					sql`lower(trim(${word.text}, ' ' || char(9, 10, 13, 160, 12288)))`,
+					[...new Set(forms.map(lowerAscii))],
+				),
+			),
+		)
+		.orderBy(...NEWEST_FIRST)
+		.limit(1);
+	return found ?? null;
 };
 
 // ダッシュボード用に全セットのWordsとMasteredをSQLで集計
@@ -134,13 +258,11 @@ export const searchWords = async (
 	query: string,
 	limit: number = 10,
 ) => {
-	const searchQuery = `%${query}%`;
-
 	return db.query.word.findMany({
 		where: and(
 			eq(word.userId, userId),
 			eq(word.wordSetId, wordSetId),
-			like(word.text, searchQuery),
+			containsText(word.text, query),
 		),
 		orderBy: [desc(word.createdAt)],
 		limit: limit,

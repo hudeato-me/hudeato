@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { WordListResponse } from "@hudeato/schema";
 import { client } from "~/lib/api-client";
 import { Word, CreateWordReq, UpdateWordReq, CompleteWordReq, CreateWordSetReq, UpdateWordSetReq } from "~/types";
 
@@ -19,7 +20,7 @@ export const wordSetKeys = {
 };
 
 
-// 単語セット内の全単語取得
+// 単語セット内の単語取得（新しい順の1ページ目）
 export const useWords = (wordSetId: string, enabled = true) =>
 	useQuery({
 		queryKey: wordKeys.bySet(wordSetId),
@@ -27,13 +28,14 @@ export const useWords = (wordSetId: string, enabled = true) =>
 
 			const res = await client.api.v1.sets[":setId"].words.$get({
 				param: { setId: wordSetId },
-				query: {}, // limit/offsetは省略可能だが型上オブジェクトは必要
+				query: {}, // 省略可能だが型上オブジェクトは必要
 			});
 			if (!res.ok) {
 				const err = await res.json() as { error?: string };
 				throw new Error(err.error ?? `API Error: ${res.status}`);
 			}
-			return res.json();
+			const page = await res.json() as WordListResponse;
+			return page.items;
 		},
 		enabled: enabled && !!wordSetId,
 		staleTime: CACHE_STALE_TIME,

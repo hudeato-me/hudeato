@@ -18,6 +18,12 @@ export interface MeaningCacheStore {
 	): Promise<unknown>;
 }
 
+// Workers KV のキーの上限（バイト）。超える言葉はキャッシュしない。
+const MAX_KEY_BYTES = 512;
+
+const isCacheableKey = (key: string): boolean =>
+	new TextEncoder().encode(key).length <= MAX_KEY_BYTES;
+
 // 共有キャッシュのTTL（30日）。
 export const MEANING_CACHE_TTL_SECONDS = 60 * 60 * 24 * 30;
 
@@ -38,7 +44,9 @@ export const readMeaningCache = async (
 	lang: string,
 ): Promise<GeneratedMeaning[] | null> => {
 	try {
-		const raw = await cache.get(meaningCacheKey(word, lang), "json");
+		const key = meaningCacheKey(word, lang);
+		if (!isCacheableKey(key)) return null;
+		const raw = await cache.get(key, "json");
 		if (raw == null) return null;
 		const parsed = CachedMeaningsSchema.safeParse(raw);
 		return parsed.success && parsed.data.length > 0 ? parsed.data : null;
@@ -56,9 +64,10 @@ export const writeMeaningCache = async (
 	lang: string,
 	meanings: GeneratedMeaning[],
 ): Promise<void> => {
-	if (meanings.length === 0) return;
+	const key = meaningCacheKey(word, lang);
+	if (meanings.length === 0 || !isCacheableKey(key)) return;
 	try {
-		await cache.put(meaningCacheKey(word, lang), JSON.stringify(meanings), {
+		await cache.put(key, JSON.stringify(meanings), {
 			expirationTtl: MEANING_CACHE_TTL_SECONDS,
 		});
 	} catch (error) {

@@ -13,6 +13,8 @@ const COMMON_KEYS: Record<string, string> = {
   arrowdown: '↓',
   arrowleft: '←',
   arrowright: '→',
+  space: 'Space',
+  delete: 'Del',
 }
 
 export interface KbdProps {

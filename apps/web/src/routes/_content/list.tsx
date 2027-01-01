@@ -25,6 +25,7 @@ import { useLinkedWord } from '~/hooks/use-linked-word'
 import { useDeleteWordWithUndo, useWords } from '~/hooks/use-words'
 import { useContentContext } from '~/lib/content-context'
 import { haptic } from '~/lib/haptic'
+import { LIST_SHORTCUTS } from '~/lib/shortcuts'
 import { useHiddenWords } from '~/lib/words/hidden'
 import type { Word } from '~/types'
 
@@ -499,13 +500,11 @@ function PanePlaceholder() {
         <div className="flex min-h-[20rem] flex-col items-center justify-center gap-6 text-center">
             <p className="text-sm text-ink-muted">言葉を選ぶと、ここに詳しく出ます</p>
             <dl className="grid grid-cols-[auto_auto] items-center gap-x-4 gap-y-2.5 text-[13px] text-ink-muted">
-                {SHORTCUTS.map(([keys, label]) => (
+                {LIST_SHORTCUTS.map(({ combos, label }) => (
                     <div key={label} className="contents">
                         <dt className="flex justify-end gap-1">
-                            {keys.map((key) => (
-                                <Kbd key={key} combo={key === 'delete' ? undefined : key}>
-                                    {key === 'delete' ? 'Del' : undefined}
-                                </Kbd>
+                            {combos.map((combo) => (
+                                <Kbd key={combo} combo={combo} />
                             ))}
                         </dt>
                         <dd className="text-left">{label}</dd>
@@ -515,13 +514,3 @@ function PanePlaceholder() {
         </div>
     )
 }
-
-const SHORTCUTS: Array<[string[], string]> = [
-    [['j', 'k'], '移動'],
-    [['enter'], '開く'],
-    [['m'], '覚えた'],
-    [['x'], '選ぶ'],
-    [['e'], '編集'],
-    [['delete'], '削除'],
-    [['/'], '絞り込む'],
-]

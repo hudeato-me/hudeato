@@ -1,6 +1,6 @@
 // 束の1枚。指で 1:1 に動き、掴んだ点を支点に傾き、離した速さのまま飛ぶ。
 import type { Card, QuizDirection } from '@hudeato/schema'
-import { useEffect, useImperativeHandle, useState } from 'react'
+import { useEffect, useId, useImperativeHandle, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
@@ -12,6 +12,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { scheduleOnRN } from 'react-native-worklets'
 import { haptics } from '~/lib/haptics'
 import { DURATION, EASE_OUT, SPRING_PAPER, SPRING_UI } from '~/lib/motion'
@@ -31,6 +32,8 @@ const TILT_PER_PX = 0.06
 const MAX_TILT = 16
 // 縦は抵抗をかけて、仕分けの向きを迷わせない
 const MAX_LIFT_Y = 90
+// めくる途中の陰りの、いちばん濃いところ
+const SHADE_OPACITY = 0.08
 // 下の紙が1枚ごとに縮む割合と、下にのぞく幅
 const STACK_SCALE = 0.045
 const STACK_PEEK = 10
@@ -265,9 +268,9 @@ export function SwipeCard({
       transform: [{ perspective: 1200 }, { rotateY: `${flip.value * 180 - 180}deg` }],
     }
   })
-  // 立ち上がった紙は光を受けにくくなる。厚みのかわりの陰り
+  // 立ち上がった紙は、光の届かない側から薄く陰る
   const shadeStyle = useAnimatedStyle(() => ({
-    opacity: reduceMotion ? 0 : Math.max(0, Math.sin(Math.PI * clamp(flip.value, 0, 1))) * 0.16,
+    opacity: reduceMotion ? 0 : Math.max(0, Math.sin(Math.PI * clamp(flip.value, 0, 1))),
   }))
 
   // 下の紙は白紙で、持ち上がるのに合わせて中身が現れる（裏返す間に次の言葉が覗かない）
@@ -326,11 +329,16 @@ export function SwipeCard({
           <Animated.View style={[styles.content, contentStyle]}>
             <CardFront card={card} direction={direction} showHint={showHint} />
           </Animated.View>
-          <Animated.View style={[styles.shade, shadeStyle]} />
+          <Animated.View style={[styles.shade, shadeStyle]}>
+            <Shade color={colors.ink} />
+          </Animated.View>
         </Animated.View>
         <Animated.View style={[styles.side, styles.back, backStyle]}>
           <CardBack card={card} direction={direction} />
-          <Animated.View style={[styles.shade, styles.shadeBack, shadeStyle]} />
+          {/* 墨の面は暗くできないので、光の当たる側を明るくする */}
+          <Animated.View style={[styles.shade, shadeStyle]}>
+            <Shade color={colors.paper} />
+          </Animated.View>
         </Animated.View>
 
         <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampKnown, knownStyle]}>
@@ -352,6 +360,22 @@ export function SwipeCard({
   )
 }
 
+// 左上から光が当たる紙の、右へ向かって深くなる陰り
+function Shade({ color }: { color: string }) {
+  const id = useId()
+  return (
+    <Svg width="100%" height="100%">
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0.25">
+          <Stop offset="0" stopColor={color} stopOpacity={0} />
+          <Stop offset="1" stopColor={color} stopOpacity={SHADE_OPACITY} />
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill={`url(#${id})`} />
+    </Svg>
+  )
+}
+
 const CARD_RADIUS = radius.card + 6
 
 const styles = StyleSheet.create({
@@ -366,8 +390,7 @@ const styles = StyleSheet.create({
   front: { backgroundColor: colors.paperRaised, borderWidth: 1, borderColor: colors.line },
   content: { flex: 1 },
   back: { backgroundColor: colors.ink },
-  shade: { ...StyleSheet.absoluteFillObject, backgroundColor: '#000000', pointerEvents: 'none' },
-  shadeBack: { backgroundColor: '#fcfbf8' },
+  shade: { ...StyleSheet.absoluteFillObject, pointerEvents: 'none' },
   stamp: { position: 'absolute', top: space(5) },
   stampKnown: { left: space(5) },
   stampUnknown: { right: space(5) },

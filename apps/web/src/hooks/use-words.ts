@@ -11,7 +11,7 @@ import type { InferResponseType } from 'hono/client'
 import { useCallback, useMemo } from 'react'
 import { useLimitDialog } from '~/components/billing/limit-dialog'
 import { useToast } from '~/components/ui/toast'
-import { readJson } from '~/lib/api-error'
+import { ApiError, readJson } from '~/lib/api-error'
 import { client } from '~/lib/api-client'
 import {
 	applyWordDetail,
@@ -76,6 +76,8 @@ export function useWords(wordSetId: string, { filter = 'all', q = '', enabled = 
 		words: items,
 		isError: query.isError,
 		isFetching: query.isFetching,
+		/** 通信できず、取りに行けていない */
+		isPaused: query.fetchStatus === 'paused',
 		/** 前の条件の結果を見せている */
 		isPlaceholderData: query.isPlaceholderData,
 		refetch: query.refetch,
@@ -121,6 +123,8 @@ export const useWord = (wordSetId: string, wordId: string, enabled = true) => {
 		queryFn: () => getWord(wordSetId, wordId),
 		enabled: enabled && !!wordId && !!wordSetId && !isTempWordId(wordId),
 		staleTime: CACHE_STALE_TIME,
+		// 無い言葉は何度聞いても無い。すぐに知らせる
+		retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 3,
 		// AI補完中(pending)の間だけ2秒間隔でポーリングし、開いたままの画面に完了を反映する
 		refetchInterval: (query) =>
 			query.state.data?.data?.completionStatus === 'pending' ? 2000 : false,

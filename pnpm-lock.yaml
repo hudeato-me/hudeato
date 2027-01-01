@@ -27,9 +27,12 @@ importers:
 
   apps/api:
     dependencies:
+      '@anthropic-ai/sdk':
+        specifier: ^1.25.0
+        version: 1.25.0(zod@3.25.76)
       '@better-auth/passkey':
         specifier: 1.4.18
-        version: 1.4.18(@better-auth/core@1.4.18(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-call@1.1.8(zod@4.3.6))(jose@6.1.3)(kysely@0.28.11)(nanostores@1.1.0))(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-auth@1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(better-call@1.1.8(zod@4.3.6))(nanostores@1.1.0)
+        version: 1.4.18(@better-auth/core@1.4.18(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-call@1.1.8(zod@4.3.6))(jose@6.1.3)(kysely@0.28.11)(nanostores@1.1.0))(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-auth@1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(better-call@1.1.8(zod@4.3.6))(nanostores@1.1.0)
       '@hono/zod-validator':
         specifier: ^0.7.6
         version: 0.7.6(hono@4.11.9)(zod@3.25.76)
@@ -53,10 +56,10 @@ importers:
         version: 1.36.2
       better-auth:
         specifier: ^1.4.18
-        version: 1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
+        version: 1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
       drizzle-orm:
         specifier: ^0.45.1
-        version: 0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11)
+        version: 0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11)
       hono:
         specifier: ^4.0.0
         version: 4.11.9
@@ -78,7 +81,7 @@ importers:
         version: 25.2.3
       '@vitest/coverage-v8':
         specifier: 4.0.18
-        version: 4.0.18(vitest@4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
+        version: 4.0.18(vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
       dotenv:
         specifier: ^17.3.1
         version: 17.3.1
@@ -90,7 +93,7 @@ importers:
         version: 4.21.0
       vitest:
         specifier: ^4.0.18
-        version: 4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
+        version: 4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
       wrangler:
         specifier: ^3.0.0
         version: 3.114.17(@cloudflare/workers-types@4.20260218.0)
@@ -147,7 +150,7 @@ importers:
         version: link:../api
       better-auth:
         specifier: ^1.4.18
-        version: 1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
+        version: 1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
       hono:
         specifier: ^4.0.0
         version: 4.11.9
@@ -223,22 +226,22 @@ importers:
     dependencies:
       '@alchemy.run/cloudflare':
         specifier: 2.0.0-beta.88
-        version: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@cloudflare/workers-types@5.20261217.1)(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
+        version: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@cloudflare/workers-types@5.20261217.1)(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
       '@alchemy.run/frontend-frameworks':
         specifier: 2.0.0-beta.88
-        version: 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
+        version: 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
       '@alchemy.run/github':
         specifier: 2.0.0-beta.88
-        version: 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
+        version: 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
       '@alchemy.run/turso':
         specifier: 2.0.0-beta.88
-        version: 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
+        version: 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
       '@effect/platform-node':
         specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0))
       alchemy:
         specifier: 2.0.0-beta.88
-        version: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
+        version: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -279,7 +282,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^4.0.18
-        version: 4.0.18(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
+        version: 4.0.18(@opentelemetry/api@1.10.0)(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
 
   packages/shared:
     devDependencies:
@@ -291,7 +294,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^4.0.18
-        version: 4.0.18(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
+        version: 4.0.18(@opentelemetry/api@1.10.0)(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
 
 packages:
 
@@ -461,6 +464,15 @@ packages:
     peerDependencies:
       alchemy: 2.0.0-beta.88
       effect: ~4.2.0
+
+  '@anthropic-ai/sdk@1.25.0':
+    resolution: {integrity: sha512-+PBRxK7amKUKyBpP32pyTOZlStogmvBf36RBeBK5osjWmpCupq9Z6FrdN+UiIR6+KdwbCR6196UWH9YOJAiuQQ==}
+    hasBin: true
+    peerDependencies:
+      zod: ^3.25.0 || ^4.0.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
 
   '@babel/code-frame@7.10.4':
     resolution: {integrity: sha512-vG6SvB6oYEhvgisZNFRmRCUkLz11c7rp+tbNTynGqc6mS1d5ATd/sGyV6W0KZZnXRKMTzZDRgQT3Ou9jhpAfUg==}
@@ -2717,6 +2729,10 @@ packages:
   '@oozcitak/util@10.0.0':
     resolution: {integrity: sha512-hAX0pT/73190NLqBPPWSdBVGtbY6VOhWYK3qqHqtXQ1gK7kS2yz4+ivsN07hpJ6I3aeMtKP6J6npsEKOAzuTLA==}
     engines: {node: '>=20.0'}
+
+  '@opentelemetry/api@1.10.0':
+    resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
+    engines: {node: '>=8.0.0'}
 
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
@@ -5108,6 +5124,10 @@ packages:
   json-parse-better-errors@1.0.2:
     resolution: {integrity: sha512-mrqyZKfX5EhL7hvqcV6WG1yYjnjeuYDzDhhcAAUrq8Po85NBQBJP+ZDUT75qZQ98IkUoBqdkExkukOU7Ts2wrw==}
 
+  json-schema-to-ts@3.1.1:
+    resolution: {integrity: sha512-+DWg8jCJG2TEnpy7kOm/7/AxaYoaRbjVB4LFZLySZlWn8exGs3A4OLJR966cVvU26N7X9TWxl+Jsw7dzAqKT6g==}
+    engines: {node: '>=16'}
+
   json-schema-traverse@0.4.1:
     resolution: {integrity: sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg==}
 
@@ -6462,6 +6482,9 @@ packages:
   tr46@0.0.3:
     resolution: {integrity: sha512-N3WMsuqV66lT30CrXNbEjx4GEwlow3v6rr4mCcv6prnfwhS01rkgyFdjPNBYd9br7LpXV1+Emh01fHnq2Gdgrw==}
 
+  ts-algebra@2.0.0:
+    resolution: {integrity: sha512-FPAhNPFMrkwz76P7cdjdmiShwMynZYN6SgOujD1urY4oNm80Ou9oMdmbR45LotcKOXoy7wSmHkRFE6Mxbrhefw==}
+
   ts-api-utils@2.5.0:
     resolution: {integrity: sha512-OJ/ibxhPlqrMM0UiNHJ/0CKQkoKF243/AEmplt3qpRgkW8VG7IfOS41h7V8TjITqdByHzrjcS/2si+y4lIh8NA==}
     engines: {node: '>=18.12'}
@@ -6977,13 +7000,13 @@ snapshots:
 
   '@0no-co/graphql.web@1.2.0': {}
 
-  '@alchemy.run/acme@2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)':
+  '@alchemy.run/acme@2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)':
     dependencies:
       '@distilled.cloud/acme': 1.0.0-rc.23(effect@4.2.1)
-      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
+      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
       effect: 4.2.1
 
-  '@alchemy.run/cloudflare-runtime@2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(effect@4.2.1)(rolldown@1.2.16)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))':
+  '@alchemy.run/cloudflare-runtime@2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(effect@4.2.1)(rolldown@1.2.16)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))':
     dependencies:
       '@alchemy.run/node-utils': 2.0.0-beta.88(effect@4.2.1)
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261117.1)
@@ -6998,7 +7021,7 @@ snapshots:
       workerd: 1.20261117.1
       yauzl: 3.4.0
     optionalDependencies:
-      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0))
       rolldown: 1.2.16
       vite: 7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
     transitivePeerDependencies:
@@ -7006,12 +7029,12 @@ snapshots:
       - proxy-agent
       - typescript
 
-  ? '@alchemy.run/cloudflare@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@cloudflare/workers-types@5.20261217.1)(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))'
+  ? '@alchemy.run/cloudflare@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@cloudflare/workers-types@5.20261217.1)(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))'
   : dependencies:
-      '@alchemy.run/acme': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
-      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(effect@4.2.1)(rolldown@1.2.16)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
-      '@alchemy.run/docker': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
-      '@alchemy.run/sql': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
+      '@alchemy.run/acme': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
+      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(effect@4.2.1)(rolldown@1.2.16)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
+      '@alchemy.run/docker': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
+      '@alchemy.run/sql': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
       '@cloudflare/workers-types': 5.20261217.1
       '@distilled.cloud/aws': 1.0.0-rc.23(effect@4.2.1)
       '@distilled.cloud/aws4signer': 1.0.0-rc.23(effect@4.2.1)
@@ -7019,15 +7042,15 @@ snapshots:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
       '@distilled.cloud/iceberg': 1.0.0-rc.23(effect@4.2.1)
       '@effect/sql-d1': 4.2.1(effect@4.2.1)
-      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
+      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
       effect: 4.2.1
       pathe: 2.0.3
       picomatch: 4.0.7
       rolldown: 1.2.16
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@alchemy.run/frontend-frameworks': 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
-      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@alchemy.run/frontend-frameworks': 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
+      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0))
       vite: 7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@effect/sql-libsql'
@@ -7040,15 +7063,15 @@ snapshots:
       - proxy-agent
       - typescript
 
-  '@alchemy.run/docker@2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)':
+  '@alchemy.run/docker@2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)':
     dependencies:
-      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
+      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
       effect: 4.2.1
       rolldown: 1.2.16
 
-  '@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))':
+  '@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))':
     dependencies:
-      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(effect@4.2.1)(rolldown@1.2.16)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
+      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(effect@4.2.1)(rolldown@1.2.16)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
       '@alchemy.run/node-utils': 2.0.0-beta.88(effect@4.2.1)
       '@alchemy.run/redis': 2.0.0-beta.88(effect@4.2.1)
       '@distilled.cloud/aws': 1.0.0-rc.23(effect@4.2.1)
@@ -7059,7 +7082,7 @@ snapshots:
       srvx: 1.0.7
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0))
       '@vitejs/plugin-react': 4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
       hono: 4.11.9
       vite: 7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
@@ -7068,11 +7091,11 @@ snapshots:
       - proxy-agent
       - typescript
 
-  '@alchemy.run/github@2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)':
+  '@alchemy.run/github@2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)':
     dependencies:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
       '@distilled.cloud/github': 1.0.0-rc.23(effect@4.2.1)
-      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
+      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
       effect: 4.2.1
       libsodium-wrappers: 0.8.4
 
@@ -7091,17 +7114,17 @@ snapshots:
       '@types/react': 19.2.14
       react-devtools-core: 5.3.2
 
-  '@alchemy.run/sql@2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)':
+  '@alchemy.run/sql@2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)':
     dependencies:
-      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
+      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
       effect: 4.2.1
 
-  '@alchemy.run/turso@2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)':
+  '@alchemy.run/turso@2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)':
     dependencies:
-      '@alchemy.run/sql': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
+      '@alchemy.run/sql': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4))(effect@4.2.1)
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
       '@distilled.cloud/turso': 1.0.0-rc.23(effect@4.2.1)
-      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
+      alchemy: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4)
       effect: 4.2.1
     transitivePeerDependencies:
       - '@effect/sql-libsql'
@@ -7110,6 +7133,14 @@ snapshots:
       - '@types/pg'
       - mysql2
       - pg
+
+  '@anthropic-ai/sdk@1.25.0(zod@3.25.76)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      json-schema-to-ts: 3.1.1
+      standardwebhooks: 1.0.0
+    optionalDependencies:
+      zod: 3.25.76
 
   '@babel/code-frame@7.10.4':
     dependencies:
@@ -8039,14 +8070,14 @@ snapshots:
       nanostores: 1.1.0
       zod: 4.3.6
 
-  '@better-auth/passkey@1.4.18(@better-auth/core@1.4.18(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-call@1.1.8(zod@4.3.6))(jose@6.1.3)(kysely@0.28.11)(nanostores@1.1.0))(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-auth@1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(better-call@1.1.8(zod@4.3.6))(nanostores@1.1.0)':
+  '@better-auth/passkey@1.4.18(@better-auth/core@1.4.18(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-call@1.1.8(zod@4.3.6))(jose@6.1.3)(kysely@0.28.11)(nanostores@1.1.0))(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-auth@1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(better-call@1.1.8(zod@4.3.6))(nanostores@1.1.0)':
     dependencies:
       '@better-auth/core': 1.4.18(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-call@1.1.8(zod@4.3.6))(jose@6.1.3)(kysely@0.28.11)(nanostores@1.1.0)
       '@better-auth/utils': 0.3.0
       '@better-fetch/fetch': 1.1.21
       '@simplewebauthn/browser': 13.3.0
       '@simplewebauthn/server': 13.3.3
-      better-auth: 1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
+      better-auth: 1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
       better-call: 1.1.8(zod@3.25.76)
       nanostores: 1.1.0
       zod: 4.3.6
@@ -8173,11 +8204,11 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0)':
+  '@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0))':
     dependencies:
       '@effect/platform-node-shared': 4.2.1(effect@4.2.1)
       effect: 4.2.1
-      redis: 6.4.0
+      redis: 6.4.0(@opentelemetry/api@1.10.0)
       undici: 8.14.1
     transitivePeerDependencies:
       - bufferutil
@@ -9308,6 +9339,8 @@ snapshots:
 
   '@oozcitak/util@10.0.0': {}
 
+  '@opentelemetry/api@1.10.0': {}
+
   '@oxc-project/types@0.156.0': {}
 
   '@peculiar/asn1-android@2.11.1':
@@ -9657,23 +9690,25 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.2.14
 
-  '@redis/bloom@6.4.0(@redis/client@6.4.0)':
+  '@redis/bloom@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))':
     dependencies:
-      '@redis/client': 6.4.0
+      '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
 
-  '@redis/client@6.4.0': {}
+  '@redis/client@6.4.0(@opentelemetry/api@1.10.0)':
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
 
-  '@redis/json@6.4.0(@redis/client@6.4.0)':
+  '@redis/json@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))':
     dependencies:
-      '@redis/client': 6.4.0
+      '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
 
-  '@redis/search@6.4.0(@redis/client@6.4.0)':
+  '@redis/search@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))':
     dependencies:
-      '@redis/client': 6.4.0
+      '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
 
-  '@redis/time-series@6.4.0(@redis/client@6.4.0)':
+  '@redis/time-series@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))':
     dependencies:
-      '@redis/client': 6.4.0
+      '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
 
   '@rolldown/binding-android-arm-eabi@1.2.16':
     optional: true
@@ -10409,7 +10444,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@vitest/coverage-v8@4.0.18(vitest@4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))':
+  '@vitest/coverage-v8@4.0.18(vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))':
     dependencies:
       '@bcoe/v8-coverage': 1.0.2
       '@vitest/utils': 4.0.18
@@ -10421,7 +10456,7 @@ snapshots:
       obug: 2.1.1
       std-env: 3.10.0
       tinyrainbow: 3.1.0
-      vitest: 4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
+      vitest: 4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
 
   '@vitest/expect@4.0.18':
     dependencies:
@@ -10500,7 +10535,7 @@ snapshots:
       json-schema-traverse: 0.4.1
       uri-js: 4.4.1
 
-  alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4):
+  alchemy@2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/react@19.2.14)(effect@4.2.1)(react-devtools-core@5.3.2)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))(ws@8.23.4):
     dependencies:
       '@alchemy.run/node-utils': 2.0.0-beta.88(effect@4.2.1)
       '@alchemy.run/sigil': 0.1.0-alpha.5(@types/react@19.2.14)(react-devtools-core@5.3.2)
@@ -10513,8 +10548,8 @@ snapshots:
       tinyglobby: 0.2.17
       yaml: 2.9.1
     optionalDependencies:
-      '@alchemy.run/frontend-frameworks': 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
-      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@alchemy.run/frontend-frameworks': 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@22.19.11)(@vitejs/plugin-react@4.7.0(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(effect@4.2.1)(hono@4.11.9)(typescript@5.9.3)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
+      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0))
       vite: 7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
       ws: 8.23.4
     transitivePeerDependencies:
@@ -10758,7 +10793,7 @@ snapshots:
 
   baseline-browser-mapping@2.9.19: {}
 
-  better-auth@1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)):
+  better-auth@1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)):
     dependencies:
       '@better-auth/core': 1.4.18(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-call@1.1.8(zod@4.3.6))(jose@6.1.3)(kysely@0.28.11)(nanostores@1.1.0)
       '@better-auth/telemetry': 1.4.18(@better-auth/core@1.4.18(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-call@1.1.8(zod@4.3.6))(jose@6.1.3)(kysely@0.28.11)(nanostores@1.1.0))
@@ -10775,12 +10810,12 @@ snapshots:
     optionalDependencies:
       '@tanstack/react-start': 1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
       drizzle-kit: 0.31.9
-      drizzle-orm: 0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11)
+      drizzle-orm: 0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11)
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
-      vitest: 4.0.18(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
+      vitest: 4.0.18(@opentelemetry/api@1.10.0)(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
 
-  better-auth@1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)):
+  better-auth@1.4.18(@tanstack/react-start@1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)))(drizzle-kit@0.31.9)(drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)):
     dependencies:
       '@better-auth/core': 1.4.18(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-call@1.1.8(zod@4.3.6))(jose@6.1.3)(kysely@0.28.11)(nanostores@1.1.0)
       '@better-auth/telemetry': 1.4.18(@better-auth/core@1.4.18(@better-auth/utils@0.3.0)(@better-fetch/fetch@1.1.21)(better-call@1.1.8(zod@4.3.6))(jose@6.1.3)(kysely@0.28.11)(nanostores@1.1.0))
@@ -10797,10 +10832,10 @@ snapshots:
     optionalDependencies:
       '@tanstack/react-start': 1.161.0(crossws@0.4.4(srvx@1.0.7))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
       drizzle-kit: 0.31.9
-      drizzle-orm: 0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11)
+      drizzle-orm: 0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11)
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
-      vitest: 4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
+      vitest: 4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
 
   better-call@1.1.8(zod@3.25.76):
     dependencies:
@@ -11191,10 +11226,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@upstash/redis@1.36.2)(kysely@0.28.11):
+  drizzle-orm@0.45.1(@cloudflare/workers-types@4.20260218.0)(@libsql/client@0.17.0)(@opentelemetry/api@1.10.0)(@upstash/redis@1.36.2)(kysely@0.28.11):
     optionalDependencies:
       '@cloudflare/workers-types': 4.20260218.0
       '@libsql/client': 0.17.0
+      '@opentelemetry/api': 1.10.0
       '@upstash/redis': 1.36.2
       kysely: 0.28.11
 
@@ -12066,6 +12102,11 @@ snapshots:
   json-buffer@3.0.1: {}
 
   json-parse-better-errors@1.0.2: {}
+
+  json-schema-to-ts@3.1.1:
+    dependencies:
+      '@babel/runtime': 7.28.6
+      ts-algebra: 2.0.0
 
   json-schema-traverse@0.4.1: {}
 
@@ -13129,13 +13170,13 @@ snapshots:
       tiny-invariant: 1.3.3
       tslib: 2.8.1
 
-  redis@6.4.0:
+  redis@6.4.0(@opentelemetry/api@1.10.0):
     dependencies:
-      '@redis/bloom': 6.4.0(@redis/client@6.4.0)
-      '@redis/client': 6.4.0
-      '@redis/json': 6.4.0(@redis/client@6.4.0)
-      '@redis/search': 6.4.0(@redis/client@6.4.0)
-      '@redis/time-series': 6.4.0(@redis/client@6.4.0)
+      '@redis/bloom': 6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))
+      '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
+      '@redis/json': 6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))
+      '@redis/search': 6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))
+      '@redis/time-series': 6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))
     transitivePeerDependencies:
       - '@node-rs/xxhash'
       - '@opentelemetry/api'
@@ -13638,6 +13679,8 @@ snapshots:
 
   tr46@0.0.3: {}
 
+  ts-algebra@2.0.0: {}
+
   ts-api-utils@2.5.0(typescript@5.9.3):
     dependencies:
       typescript: 5.9.3
@@ -13843,7 +13886,7 @@ snapshots:
       vite: 7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
     optional: true
 
-  vitest@4.0.18(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1):
+  vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1):
     dependencies:
       '@vitest/expect': 4.0.18
       '@vitest/mocker': 4.0.18(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
@@ -13866,6 +13909,7 @@ snapshots:
       vite: 7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
+      '@opentelemetry/api': 1.10.0
       '@types/node': 22.19.11
     transitivePeerDependencies:
       - jiti
@@ -13880,7 +13924,7 @@ snapshots:
       - tsx
       - yaml
 
-  vitest@4.0.18(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1):
+  vitest@4.0.18(@opentelemetry/api@1.10.0)(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1):
     dependencies:
       '@vitest/expect': 4.0.18
       '@vitest/mocker': 4.0.18(vite@7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1))
@@ -13903,6 +13947,7 @@ snapshots:
       vite: 7.3.1(@types/node@25.2.3)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
+      '@opentelemetry/api': 1.10.0
       '@types/node': 25.2.3
     transitivePeerDependencies:
       - jiti

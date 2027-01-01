@@ -21,10 +21,13 @@ export const WordCompletionResultSchema = z.object({
 });
 export type WordCompletionResult = z.infer<typeof WordCompletionResultSchema>;
 
+// 補完に添える指示の長さの上限
+export const COMPLETION_PROMPT_MAX_LENGTH = 500;
+
 // POST /sets/:setId/words/:wordId/complete のリクエスト（チャット文脈つき再補完）。
 // targets を明示指定した欄だけ上書き再生成する。省略時は空欄のみ補完。
 export const WordRecompleteRequestSchema = z.object({
-	prompt: z.string().nullish(),
+	prompt: z.string().max(COMPLETION_PROMPT_MAX_LENGTH).nullish(),
 	targets: z
 		.array(
 			z.object({

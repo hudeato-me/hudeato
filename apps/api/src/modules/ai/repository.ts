@@ -1,5 +1,10 @@
-import { and, asc, eq, ne } from "drizzle-orm";
-import { COMPLETABLE_FIELDS, type CompletableField } from "@hudeato/schema";
+import { and, asc, eq, lt, ne, or } from "drizzle-orm";
+import {
+	COMPLETABLE_FIELDS,
+	type CompletableField,
+	type CompletionStatus,
+	type WordMeaningDetail,
+} from "@hudeato/schema";
 import { word, wordMeaning } from "../../db";
 import type { Db } from "../../types/words-route-type";
 import type { MeaningPatch, MergeResult } from "./completion";
@@ -23,6 +28,7 @@ export interface CompletionMeaningRow {
 export interface WordForCompletion {
 	id: string;
 	text: string;
+	completionStatus: CompletionStatus;
 	meanings: CompletionMeaningRow[];
 }
 
@@ -39,7 +45,7 @@ export const findWordForCompletion = async (
 			eq(word.wordSetId, wordSetId),
 			eq(word.id, wordId),
 		),
-		columns: { id: true, text: true },
+		columns: { id: true, text: true, completionStatus: true },
 		with: {
 			meanings: {
 				orderBy: [asc(wordMeaning.slot)],
@@ -58,6 +64,42 @@ export const findWordForCompletion = async (
 		},
 	});
 	return row ?? null;
+};
+
+// 補完の完了を知らせるときに返す、保存後の意味一式。言葉が無ければ null。
+export const findWordMeaningDetails = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+	wordId: string,
+): Promise<WordMeaningDetail[] | null> => {
+	const row = await db.query.word.findFirst({
+		where: and(
+			eq(word.userId, userId),
+			eq(word.wordSetId, wordSetId),
+			eq(word.id, wordId),
+		),
+		columns: { id: true },
+		with: {
+			meanings: {
+				orderBy: [asc(wordMeaning.slot)],
+				columns: {
+					id: true,
+					slot: true,
+					meaning: true,
+					partOfSpeech: true,
+					phonetic: true,
+					example: true,
+					collocation: true,
+					synonym: true,
+					etymology: true,
+					source: true,
+					isRemembered: true,
+				},
+			},
+		},
+	});
+	return row?.meanings ?? null;
 };
 
 const isBlank = (v: string | null | undefined): boolean =>
@@ -137,8 +179,12 @@ export const markWordCompletionFailed = async (
 		.where(and(eq(word.id, wordId), eq(word.completionStatus, "pending")));
 };
 
+// この時間より長く補完中のままの言葉は、生成が途中で落ちたとみなして再実行できる。
+export const STALE_PENDING_MS = 2 * 60 * 1000;
+
 // 再補完の開始時に補完中(pending)へ戻す（P1-6）。所有スコープで絞る。
-// すでに pending の場合は遷移せず false を返す（多重エンキューの防止）。
+// すでに pending の場合は遷移せず false を返す（多重実行の防止）。
+// 取り直した時点で updatedAt が進むので、止まった言葉を引き取れるのは1回だけ。
 export const markWordCompletionPending = async (
 	db: Db,
 	userId: string,
@@ -153,7 +199,10 @@ export const markWordCompletionPending = async (
 				eq(word.id, wordId),
 				eq(word.userId, userId),
 				eq(word.wordSetId, wordSetId),
-				ne(word.completionStatus, "pending"),
+				or(
+					ne(word.completionStatus, "pending"),
+					lt(word.updatedAt, new Date(Date.now() - STALE_PENDING_MS)),
+				),
 			),
 		);
 	return result.rowsAffected > 0;

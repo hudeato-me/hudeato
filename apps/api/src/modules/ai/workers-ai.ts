@@ -1,12 +1,16 @@
-import {
-	WordCompletionResultSchema,
-	type WordCompletionResult,
-} from "@hudeato/schema";
+import { parseSSE } from "@hudeato/shared";
 import { EMBEDDING_DIM } from "../../db/word-schema";
+import {
+	MEANING_INSTRUCTIONS,
+	MEANING_JSON_SCHEMA,
+	buildMeaningPrompt,
+	type MeaningGenerator,
+} from "./generator";
+import { withRetry, type RetryOptions } from "./retry";
 
 // ===========================================================================
 // Workers AI 連携モジュール
-// 単語の意味を構造化出力(JSON)で生成し、埋め込みベクトルを生成する。
+// 単語の意味を構造化出力(JSON)でストリーミング生成し、埋め込みベクトルを生成する。
 // 依存(AIバインディング)は引数で受け取り、シングルトンを作らない。
 // テストでは AiClient を差し替える（バインディング注入なので vi.mock 不要）。
 // ===========================================================================
@@ -21,91 +25,6 @@ export const WORKERS_AI_EMBEDDING_MODEL = "@cf/google/embeddinggemma-300m";
 export interface AiClient {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
 }
-
-// リトライ設定。一時的な失敗(5xx/レート制限)や不正な構造化出力に対し指数バックオフする。
-export interface RetryOptions {
-	attempts?: number;
-	baseDelayMs?: number;
-}
-const DEFAULT_RETRY: Required<RetryOptions> = { attempts: 3, baseDelayMs: 300 };
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function withRetry<T>(
-	fn: () => Promise<T>,
-	options?: RetryOptions,
-): Promise<T> {
-	const { attempts, baseDelayMs } = { ...DEFAULT_RETRY, ...options };
-	let lastError: unknown;
-	for (let i = 0; i < attempts; i++) {
-		try {
-			return await fn();
-		} catch (error) {
-			lastError = error;
-			if (i < attempts - 1 && baseDelayMs > 0) {
-				await sleep(baseDelayMs * 2 ** i);
-			}
-		}
-	}
-	throw lastError;
-}
-
-// 構造化出力のレスポンススキーマ（word_meaning の各slotに対応）。
-// gpt-oss は Responses API の strict json_schema を使うため、全プロパティを
-// required に列挙し additionalProperties を禁止する（null 許容は型で表す）。
-const MEANING_JSON_SCHEMA = {
-	type: "object",
-	properties: {
-		meanings: {
-			type: "array",
-			items: {
-				type: "object",
-				properties: {
-					meaning: { type: "string" },
-					partOfSpeech: { type: ["string", "null"] },
-					phonetic: { type: ["string", "null"] },
-					example: { type: ["string", "null"] },
-					collocation: { type: ["string", "null"] },
-					synonym: { type: ["string", "null"] },
-					etymology: { type: ["string", "null"] },
-				},
-				required: [
-					"meaning",
-					"partOfSpeech",
-					"phonetic",
-					"example",
-					"collocation",
-					"synonym",
-					"etymology",
-				],
-				additionalProperties: false,
-			},
-		},
-	},
-	required: ["meanings"],
-	additionalProperties: false,
-} as const;
-
-// 意味生成プロンプトを組み立てる。lang は出力言語（当面 'ja' 固定運用）。
-// userPrompt は AIチャット欄の入力（補完のコンテキスト）。
-const buildMeaningPrompt = (
-	word: string,
-	lang: string,
-	userPrompt?: string | null,
-): string => {
-	const lines = [
-		`次の言葉「${word}」の語義を、辞書のように${lang === "ja" ? "日本語" : lang}で説明してください。`,
-		"複数の語義がある場合はよく使われる順に列挙してください。",
-		"各語義について meaning(意味), partOfSpeech(品詞), phonetic(発音記号/IPA), example(例文), collocation(よく使う組み合わせ), synonym(類義語), etymology(語源) を可能な範囲で埋めてください。",
-		"確証が持てない項目は推測せず null にしてください。",
-		// 構造化出力が効かない場合の保険として、出力形をプロンプトでも固定する。
-		'出力は次の形のJSONのみ: {"meanings":[{"meaning":"...","partOfSpeech":null,"phonetic":null,"example":null,"collocation":null,"synonym":null,"etymology":null}]}',
-	];
-	if (userPrompt && userPrompt.trim()) {
-		lines.push(`補足の文脈: ${userPrompt.trim()}`);
-	}
-	return lines.join("\n");
-};
 
 // Workers AI のレスポンスから生成テキストを取り出す。
 // モデル/入力形式によって { response: string } / { response: object } /
@@ -140,31 +59,54 @@ const extractResponseText = (result: unknown): string => {
 	throw new Error("unexpected Workers AI response shape");
 };
 
-export interface GenerateWordCompletionParams {
-	ai: AiClient;
-	word: string;
-	// 出力言語。省略時は 'ja'。
-	lang?: string;
-	// AIチャット欄などの補完コンテキスト。
-	prompt?: string | null;
-	retry?: RetryOptions;
-}
+// ストリームの1イベントから本文の差分を取り出す。本文でないイベントは空文字。
+// gpt-oss の SSE の中身は公式に定義が無いため、Workers AI が返しうる
+// Responses API / { response } / Chat Completions の形を受け付ける。
+const extractTextDelta = (value: unknown): string => {
+	if (value == null || typeof value !== "object") return "";
+	const event = value as {
+		type?: unknown;
+		delta?: unknown;
+		response?: unknown;
+		choices?: Array<{
+			delta?: { content?: unknown };
+			finish_reason?: unknown;
+		}>;
+	};
 
-// 単語の意味を構造化出力で生成する。パース + Zod 検証まで含めてリトライする
-// （不正な出力は再試行の対象）。
-export async function generateWordCompletion(
-	params: GenerateWordCompletionParams,
-): Promise<WordCompletionResult> {
-	const { ai, word, lang = "ja", prompt, retry } = params;
-	const promptText = buildMeaningPrompt(word, lang, prompt);
+	if (typeof event.type === "string") {
+		if (
+			event.type === "error" ||
+			event.type === "response.failed" ||
+			event.type === "response.incomplete"
+		) {
+			throw new Error(`Workers AI stream ended with ${event.type}`);
+		}
+		// reasoning の差分など、本文以外の delta は混ぜない
+		return event.type === "response.output_text.delta" &&
+			typeof event.delta === "string"
+			? event.delta
+			: "";
+	}
+	if (typeof event.response === "string") return event.response;
 
-	return withRetry(async () => {
+	const choice = event.choices?.[0];
+	if (choice?.finish_reason === "length") {
+		throw new Error("Workers AI output was truncated");
+	}
+	return typeof choice?.delta?.content === "string" ? choice.delta.content : "";
+};
+
+export const createWorkersAiGenerator = (ai: AiClient): MeaningGenerator => ({
+	maxAttempts: 3,
+	async *stream(input, options) {
 		// gpt-oss は Responses API 形式。構造化出力は text.format で指定する
 		// （Chat Completions の response_format はこのモデルには渡らない）。
-		const result = await ai.run(WORKERS_AI_COMPLETION_MODEL, {
-			instructions:
-				"あなたは辞書編集者です。指定されたJSONスキーマに従い、JSONのみを出力してください。",
-			input: promptText,
+		const inputs = {
+			instructions: MEANING_INSTRUCTIONS,
+			input: buildMeaningPrompt(input),
+			// 辞書の項目に深い推論は要らない。最初の文字が出るまでを短くする
+			reasoning: { effort: "low" },
 			text: {
 				format: {
 					type: "json_schema",
@@ -173,12 +115,41 @@ export async function generateWordCompletion(
 					strict: true,
 				},
 			},
+		};
+
+		const result = await ai.run(WORKERS_AI_COMPLETION_MODEL, {
+			...inputs,
+			stream: true,
 		});
-		const text = extractResponseText(result);
-		const json = JSON.parse(text);
-		return WordCompletionResultSchema.parse(json);
-	}, retry);
-}
+		// stream の指定が効かないと、一括の応答がそのまま返る
+		if (!(result instanceof ReadableStream)) {
+			yield extractResponseText(result);
+			return;
+		}
+
+		let hasText = false;
+		try {
+			for await (const event of parseSSE(result)) {
+				options?.signal?.throwIfAborted();
+				const delta = extractTextDelta(event);
+				if (!delta) continue;
+				hasText = true;
+				yield delta;
+			}
+		} catch (error) {
+			// 本文が出たあとの失敗は、書きかけを捨てて失敗にする
+			if (hasText || options?.signal?.aborted) throw error;
+			console.error("failed to read Workers AI stream", error);
+		}
+		if (hasText) return;
+
+		// ストリームから本文を読めない形なら、一括の応答で取り直す
+		console.warn("no text in Workers AI stream, falling back to non-streaming");
+		yield extractResponseText(
+			await ai.run(WORKERS_AI_COMPLETION_MODEL, inputs),
+		);
+	},
+});
 
 export interface GenerateEmbeddingParams {
 	ai: AiClient;

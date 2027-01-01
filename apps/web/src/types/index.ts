@@ -1,12 +1,13 @@
 import { authClient } from '~/lib/auth-client'
 import { InferResponseType, InferRequestType } from "hono/client"
 import { client } from "~/lib/api-client"
+import type { WordListItem } from '@hudeato/schema'
 
 export type Session = typeof authClient.$Infer.Session
 
 export type WordSet = InferResponseType<typeof client.api.v1.sets.$get, 200>[number]
 
-export type Word = InferResponseType<typeof client.api.v1.sets[":setId"]["words"]["$get"], 200>[number]
+export type Word = WordListItem
 
 // 単語詳細の型 (GET /api/v1/sets/:setId/words/:wordId)
 export type WordWithDetails = InferResponseType<typeof client.api.v1.sets[":setId"]["words"][":wordId"]["$get"], 200>["data"]

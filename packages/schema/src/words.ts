@@ -1,11 +1,17 @@
 import { z } from "zod";
-import { CompletionStatusSchema } from "./completion";
+import {
+	COMPLETION_PROMPT_MAX_LENGTH,
+	CompletionStatusSchema,
+} from "./completion";
 import { GeneratedMeaningSchema } from "./meaning";
 
 // ---------------------------------------------------------------------------
 // 言葉の登録・更新・一覧の共有スキーマ
 // api / web / mobile / 拡張機能はこのZodを単一の正とする。
 // ---------------------------------------------------------------------------
+
+// 言葉そのものと検索語の長さの上限。AI への入力と共有キャッシュのキーになるため抑える。
+export const WORD_TEXT_MAX_LENGTH = 200;
 
 // 登録・更新で送る意味1件。
 // AI補完ON時は空欄を許容するため meaning は空文字も可（既定は空文字）。
@@ -30,12 +36,16 @@ export type WordMeaningInput = z.input<typeof WordMeaningInputSchema>;
 // autoComplete=false（既定, PUT編集など）では意味を必須にする。
 export const WordMutationRequestSchema = z
 	.object({
-		text: z.string().min(1),
+		text: z.string().min(1).max(WORD_TEXT_MAX_LENGTH),
 		locationLabel: z.string().nullable().optional(),
 		imageKey: z.string().nullable().optional(),
 		meanings: z.array(WordMeaningInputSchema),
 		autoComplete: z.boolean().optional().default(false),
-		completionPrompt: z.string().nullable().optional(),
+		completionPrompt: z
+			.string()
+			.max(COMPLETION_PROMPT_MAX_LENGTH)
+			.nullable()
+			.optional(),
 	})
 	.superRefine((val, ctx) => {
 		const ids = val.meanings.flatMap((m) => (m.id ? [m.id] : []));
@@ -73,7 +83,7 @@ export type WordMutationRequest = z.input<typeof WordMutationRequestSchema>;
 
 // GET /sets/:setId/words/lookup のクエリ（入力中の重複確認と候補の先読み）
 export const WordLookupQuerySchema = z.object({
-	text: z.string().min(1),
+	text: z.string().min(1).max(WORD_TEXT_MAX_LENGTH),
 });
 export type WordLookupQuery = z.infer<typeof WordLookupQuerySchema>;
 
@@ -101,7 +111,7 @@ export const WordListQuerySchema = z.object({
 		.min(1)
 		.max(WORD_LIST_MAX_PAGE_SIZE)
 		.default(WORD_LIST_PAGE_SIZE),
-	q: z.string().optional(),
+	q: z.string().max(WORD_TEXT_MAX_LENGTH).optional(),
 	filter: WordListFilterSchema.default("all"),
 });
 export type WordListQuery = z.infer<typeof WordListQuerySchema>;

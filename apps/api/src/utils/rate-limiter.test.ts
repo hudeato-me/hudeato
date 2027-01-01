@@ -16,4 +16,11 @@ describe("rateLimitBucketFor", () => {
         // メソッドが違えばスワイプ記録として扱わない
         expect(rateLimitBucketFor("GET", "/api/v1/cards/set-1/swipe")).toBe(defaultBucket);
     });
+
+    it("入力中の言葉の確認は専用の枠で数える", () => {
+        const bucket = rateLimitBucketFor("GET", "/api/v1/sets/set-1/words/lookup");
+        expect(bucket.requestsPerMinute).toBe(300);
+        expect(bucket.prefix).not.toBe(rateLimitBucketFor("GET", "/api/v1/sets/set-1/words").prefix);
+        expect(rateLimitBucketFor("GET", "/api/v1/sets/set-1/words/lookup-x").requestsPerMinute).toBe(100);
+    });
 });

@@ -34,58 +34,59 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant App as Mobile App
+    participant App as App (Web / Mobile)
     participant API as API (Hono)
     participant KV as Workers KV<br/>(Global Cache)
     participant DB as Turso (Main DB)
+    participant AI as 生成AI<br/>(Workers AI / Claude API)
     participant Q as Queue
     participant W as Worker
-    participant AI as Workers AI<br/>(gpt-oss-120b)
 
-    Note over App, AI: 2. 単語登録（共有キャッシュ活用）
+    Note over App, AI: 2. 単語登録（応答を返した Worker でそのまま補完する）
 
-    App->>API: POST /words (text="ephemeral", is_public=true)
+    App->>API: GET /words/lookup?text=ephemeral（入力中）
+    API->>KV: GET global:meaning:ephemeral:ja
+    API-->>App: 登録済みかどうか・生成済みの候補（AIは呼ばない）
 
-    Note right of API: まず共有キャッシュを確認
+    App->>API: POST /words（Accept: text/event-stream）
+    API->>DB: INSERT (status="pending")
+    API-->>App: event created
     API->>KV: GET global:meaning:ephemeral:ja
 
     alt キャッシュヒット (誰かが既に生成済み)
         KV-->>API: [{ meaning: "短命な...", example: "..." }]
-        Note right of API: AIを呼ばずに完了とする
-        API->>DB: INSERT (status="done", 意味データ含む)
-        DB-->>API: New ID
-        API-->>App: 201 Created (完了状態)
-
     else キャッシュミス (未知の単語)
-        KV-->>API: null
-        Note right of API: とりあえず枠だけ作る
-        API->>DB: INSERT (status="pending")
-        API->>Q: Enqueue (word="ephemeral", is_public=true)
-        API-->>App: 201 Created (補完中)
-
-        Note right of Q: ここから非同期 (裏側)
-        Q->>W: ジョブ取得
-        W->>AI: 生成リクエスト
-        AI-->>W: 生成結果
-
-        par DB更新・ベクトル化・キャッシュ共有
-            W->>DB: UPDATE (status="done", result)
-            W->>AI: 埋め込み生成 (embeddinggemma-300m)
-            W->>DB: (Vector Upsert...)
-
-            alt カスタムprompt無し（文脈非依存の生成）
-                W->>KV: PUT global:meaning:ephemeral:ja (result, TTL 30日)
-                Note right of W: 次のユーザーのために保存
-            end
+        API->>AI: 生成リクエスト（ストリーム）
+        loop 約60msごと
+            AI-->>API: 差分
+            API-->>App: event partial（そこまでの語義の全体）
         end
+        API->>KV: PUT global:meaning:ephemeral:ja (TTL 30日、カスタムprompt無しのみ)
+    end
+
+    alt 成功
+        API->>DB: UPDATE (status="done", 意味データ)
+        API-->>App: event done
+        API->>AI: 埋め込み生成 (Workers AI)
+        API->>DB: Vector Upsert
+    else 失敗・切断後の時間切れ
+        API->>Q: Enqueue（保険）
+        API-->>App: event error (retrying=true)
+        Q->>W: ジョブ取得（status="pending" の言葉だけ処理）
+        W->>AI: 生成リクエスト
+        W->>DB: UPDATE (status="done" / 再試行を使い切ったら "failed")
     end
 ```
 
 補足:
 
-- AI（意味生成・埋め込み）は Workers AI バインディング経由（意味生成 `@cf/openai/gpt-oss-120b`、埋め込み `@cf/google/embeddinggemma-300m`・768次元）。外部APIキー不要。
-- AI出力の共有キャッシュは Workers KV（`global:meaning:{word}:{lang}`）。Upstash Redis はレート制限・認証セッション用に残る。
+- `Accept: text/event-stream` を付けない `POST /words`・`/complete` は JSON を返し、同じ補完を `waitUntil` で即時に実行する（共有キャッシュにある言葉は応答前に反映して `done` で返す）。
+- SSE は切断されても生成と保存を続ける。応答後・切断後に Worker が生きられるのは約30秒なので、25秒で打ち切ってキューに引き継ぐ。
+- 補完中（pending）の言葉は重ねて実行しない。Worker が落ちて2分以上 pending のままの言葉は、`/complete` で再実行できる。
+- 意味生成は `ANTHROPIC_API_KEY` があれば Claude API、なければ Workers AI（gpt-oss）。埋め込みは常に Workers AI（768次元）。
+- AI出力の共有キャッシュは Workers KV（`global:meaning:{word}:{lang}`）。長さ・件数を検証した結果だけを書く。Upstash Redis はレート制限・認証セッション用に残る。
 - カスタムprompt付き・上書き指定（targets）付きの生成は文脈依存のため、共有キャッシュを読まない・書かない。
+- 言葉や意味を手で編集したときは、埋め込みを `waitUntil` で作り直す。
 
 ### 4択クイズ生成
 

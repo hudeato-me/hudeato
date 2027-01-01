@@ -15,6 +15,10 @@ export type Bindings = {
 	// Workers AI（意味生成 + 埋め込み）。workers-types の Ai はモデルIDの型マップに
 	// 縛られるため、run を緩く受ける AiClient で持つ。
 	AI: AiClient;
+	// 設定した環境では意味の生成に Claude API を使う（未設定・空なら Workers AI）。
+	ANTHROPIC_API_KEY?: string;
+	// Claude API で使うモデル。未設定なら既定のモデル。
+	ANTHROPIC_COMPLETION_MODEL?: string;
 	// AI生成の意味の共有キャッシュ（Workers KV）。
 	MEANING_CACHE: KVNamespace;
 	// AI補完ジョブのキュー（producer）。consumer は index.ts の queue ハンドラ。

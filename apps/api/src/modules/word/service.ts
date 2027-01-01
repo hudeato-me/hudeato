@@ -3,6 +3,9 @@ import {
 	findWordById,
 	findImageKeysBySet,
 	findWordSets,
+	findWordPage,
+	findWordTexts,
+	findSameWord,
 	findWordsBySet,
 	getActivityTimestamps,
 	searchWords,
@@ -12,24 +15,81 @@ import {
 	insertWord,
 	updateWordData,
 	deleteWordById,
+	type WordListPosition,
 } from "./repository";
 import { countDueWords } from "../study/repository";
 
-import { toFieldSettings, type CompletionStatus } from "@hudeato/schema";
+import {
+	WORD_TEXTS_MAX,
+	toFieldSettings,
+	type CompletionStatus,
+	type WordListQuery,
+	type WordListResponse,
+} from "@hudeato/schema";
 import { getPublishedPreset } from "../preset/service";
 import { Db } from "../../types/words-route-type";
 
 // サービス関数を定義
 
-// 単語一覧を取得
-export const getWords = async (
+// カーソルはページの最後の言葉の位置。クライアントには中身を見せない。
+const encodeCursor = ({ createdAtMs, id }: WordListPosition): string =>
+	btoa(`${createdAtMs}:${id}`)
+		.replace(/\+/g, "-")
+		.replace(/\//g, "_")
+		.replace(/=+$/, "");
+
+// 読めないカーソルは null
+export const decodeCursor = (cursor: string): WordListPosition | null => {
+	try {
+		const decoded = atob(cursor.replace(/-/g, "+").replace(/_/g, "/"));
+		const match = /^(\d+):(.+)$/.exec(decoded);
+		return match ? { createdAtMs: Number(match[1]), id: match[2] } : null;
+	} catch {
+		return null;
+	}
+};
+
+// 単語一覧を1ページ取得
+export const getWordList = async (
 	db: Db,
 	userId: string,
-	options: { wordSetId: string; limit?: number; offset?: number },
-) => {
-	const words = await findWordsBySet(db, userId, options.wordSetId, options);
-	return words;
+	wordSetId: string,
+	{ limit, q, filter }: Omit<WordListQuery, "cursor">,
+	after: WordListPosition | null,
+): Promise<WordListResponse> => {
+	// 続きがあるかを知るために1件多く読む
+	const rows = await findWordPage(db, userId, wordSetId, {
+		after,
+		limit: limit + 1,
+		q,
+		filter,
+	});
+	const page = rows.slice(0, limit);
+	const last = page.at(-1);
+	return {
+		items: page.map((row) => ({
+			...row,
+			createdAt: row.createdAt.toISOString(),
+			updatedAt: row.updatedAt.toISOString(),
+		})),
+		nextCursor:
+			rows.length > limit && last
+				? encodeCursor({ createdAtMs: last.createdAt.getTime(), id: last.id })
+				: null,
+	};
 };
+
+// 言葉そのものだけの一覧を取得
+export const getWordTexts = async (db: Db, userId: string, wordSetId: string) =>
+	findWordTexts(db, userId, wordSetId, WORD_TEXTS_MAX);
+
+// セット内の同じ言葉を取得
+export const getSameWord = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+	text: string,
+) => findSameWord(db, userId, wordSetId, text);
 
 // 単語詳細情報を取得
 export const getWordById = async (
@@ -53,7 +113,7 @@ export const getDashboard = async (
 	const [counts, dueWords, recentWords, activityTimestamps] = await Promise.all([
 		countData(db, userId),
 		countDueWords(db, userId),
-		findWordsBySet(db, userId, wordSetId, { limit: 10 }),
+		findWordsBySet(db, userId, wordSetId, 10),
 		getActivityTimestamps(db, userId),
 	]);
 

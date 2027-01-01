@@ -74,6 +74,11 @@ export default Alchemy.Stack(
 				UPSTASH_REDIS_REST_TOKEN: yield* Config.Redacted("PREVIEW_UPSTASH_REDIS_REST_TOKEN"),
 				// 未設定なら空文字で渡し、発音(TTS)・決済はプレビューでは無効のまま動かす
 				GOOGLE_TTS_API_KEY: yield* optionalSecret("PREVIEW_GOOGLE_TTS_API_KEY"),
+				// 鍵があれば意味の生成に Claude API を使い、未設定なら Workers AI を使う
+				ANTHROPIC_API_KEY: yield* optionalSecret("PREVIEW_ANTHROPIC_API_KEY"),
+				ANTHROPIC_COMPLETION_MODEL: yield* Config.String("PREVIEW_ANTHROPIC_COMPLETION_MODEL").pipe(
+					Config.withDefault(""),
+				),
 				POLAR_ACCESS_TOKEN: yield* optionalSecret("PREVIEW_POLAR_ACCESS_TOKEN"),
 				IMAGES_BUCKET: imagesBucket,
 				MEANING_CACHE: meaningCache,

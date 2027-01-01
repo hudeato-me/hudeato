@@ -1,14 +1,15 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// workers-ai モジュールをモックして、生成結果を差し替えられるようにする。
+// 生成と埋め込みのモジュールをモックして、結果を差し替えられるようにする。
 const { generateWordCompletion, generateEmbedding } = vi.hoisted(() => ({
 	generateWordCompletion: vi.fn(),
 	generateEmbedding: vi.fn(),
 }));
+vi.mock("./generate", () => ({ generateWordCompletion }));
 vi.mock("./workers-ai", () => ({
-	generateWordCompletion,
 	generateEmbedding,
+	createWorkersAiGenerator: vi.fn(),
 	WORKERS_AI_EMBEDDING_MODEL: "@cf/google/embeddinggemma-300m",
 }));
 
@@ -42,8 +43,9 @@ const makeFakeKv = () => {
 	};
 };
 
-// 生成関数はモジュールごとモックするため、AIバインディングはダミーでよい。
+// 生成関数はモジュールごとモックするため、AIバインディングと生成元はダミーでよい。
 const fakeAi = { run: vi.fn() };
+const fakeGenerator = { maxAttempts: 1, stream: vi.fn() };
 
 // ---------------------------------------------------------------------------
 // 純粋関数（DB不要）
@@ -182,6 +184,23 @@ describe("mergeTargetedFields", () => {
 		expect(updates).toHaveLength(0);
 	});
 
+	it("語義を文脈として渡した対象は、渡した順の生成結果で上書きする", () => {
+		const existing = [
+			row({ id: "m1", slot: 1, meaning: "一" }),
+			row({ id: "m2", slot: 2, meaning: "二" }),
+			row({ id: "m3", slot: 3, meaning: "三" }),
+		];
+		// 3番目だけを頼むと、生成結果は1件目が3番目の語義になる
+		const { updates } = mergeTargetedFields(
+			existing,
+			[{ meaning: "三の作り直し" }],
+			[{ slot: 3, fields: ["meaning"] }],
+		);
+		expect(updates).toEqual([
+			{ id: "m3", patch: { meaning: "三の作り直し" } },
+		]);
+	});
+
 	it("新規語義の追加は行わない", () => {
 		const existing = [row({ id: "m1", slot: 1, meaning: "意味" })];
 		const generated = [{ meaning: "a" }, { meaning: "b" }, { meaning: "c" }];
@@ -262,7 +281,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, ai: fakeAi, cache },
+			{ db, generator: fakeGenerator, cache },
 			{ wordId: "w1", userId: "u1", wordSetId: "s1", lang: "ja", prompt: null },
 		);
 
@@ -290,7 +309,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, ai: fakeAi, cache },
+			{ db, generator: fakeGenerator, cache },
 			{ wordId: "w2", userId: "u1", wordSetId: "s1", lang: "ja", prompt: null },
 		);
 
@@ -316,7 +335,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, ai: fakeAi, cache },
+			{ db, generator: fakeGenerator, cache },
 			{
 				wordId: "w3",
 				userId: "u1",
@@ -335,7 +354,7 @@ describe("completeWord", () => {
 		generateWordCompletion.mockResolvedValue({ meanings: [{ meaning: "x" }] });
 		await expect(
 			completeWord(
-				{ db, ai: fakeAi, cache },
+				{ db, generator: fakeGenerator, cache },
 				{
 					wordId: "ghost",
 					userId: "u1",
@@ -361,7 +380,7 @@ describe("completeWord", () => {
 
 		// u1 として w-other を補完しようとしても対象が見つからない
 		await completeWord(
-			{ db, ai: fakeAi, cache },
+			{ db, generator: fakeGenerator, cache },
 			{
 				wordId: "w-other",
 				userId: "u1",
@@ -388,7 +407,7 @@ describe("completeWord", () => {
 		);
 
 		await completeWord(
-			{ db, ai: fakeAi, cache },
+			{ db, generator: fakeGenerator, cache },
 			{
 				wordId: "w-cache",
 				userId: "u1",
@@ -420,7 +439,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, ai: fakeAi, cache },
+			{ db, generator: fakeGenerator, cache },
 			{
 				wordId: "w-miss",
 				userId: "u1",
@@ -454,7 +473,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, ai: fakeAi, cache },
+			{ db, generator: fakeGenerator, cache },
 			{
 				wordId: "w-ctx",
 				userId: "u1",
@@ -495,7 +514,7 @@ describe("completeWord", () => {
 		});
 
 		await completeWord(
-			{ db, ai: fakeAi, cache },
+			{ db, generator: fakeGenerator, cache },
 			{
 				wordId: "w-target",
 				userId: "u1",

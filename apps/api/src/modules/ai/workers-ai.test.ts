@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMBEDDING_DIM } from "../../db/word-schema";
+import { generateWordCompletion } from "./generate";
 import {
 	WORKERS_AI_COMPLETION_MODEL,
 	WORKERS_AI_EMBEDDING_MODEL,
+	createWorkersAiGenerator,
 	generateEmbedding,
-	generateWordCompletion,
 	type AiClient,
 } from "./workers-ai";
 
 // AI バインディングは注入なので vi.mock 不要。run をテストごとに差し替える。
 const run = vi.fn();
 const ai: AiClient = { run };
+const generator = createWorkersAiGenerator(ai);
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -34,7 +36,7 @@ describe("generateWordCompletion", () => {
 			}),
 		});
 
-		const result = await generateWordCompletion({ ai, word: "ephemeral" });
+		const result = await generateWordCompletion({ generator, word: "ephemeral" });
 
 		expect(result.meanings).toHaveLength(1);
 		expect(result.meanings[0].meaning).toBe("はかない、つかの間の");
@@ -54,7 +56,7 @@ describe("generateWordCompletion", () => {
 		run.mockResolvedValueOnce({
 			response: { meanings: [{ meaning: "意味" }] },
 		});
-		const result = await generateWordCompletion({ ai, word: "x" });
+		const result = await generateWordCompletion({ generator, word: "x" });
 		expect(result.meanings[0].meaning).toBe("意味");
 	});
 
@@ -73,7 +75,7 @@ describe("generateWordCompletion", () => {
 				},
 			],
 		});
-		const result = await generateWordCompletion({ ai, word: "x" });
+		const result = await generateWordCompletion({ generator, word: "x" });
 		expect(result.meanings[0].meaning).toBe("出力形の意味");
 	});
 
@@ -82,7 +84,7 @@ describe("generateWordCompletion", () => {
 			response: JSON.stringify({ meanings: [{ meaning: "意味" }] }),
 		});
 
-		await generateWordCompletion({ ai, word: "bank", prompt: "川辺の文脈で" });
+		await generateWordCompletion({ generator, word: "bank", prompt: "川辺の文脈で" });
 
 		const inputs = run.mock.calls[0][1] as { input: string };
 		expect(inputs.input).toContain("bank");
@@ -97,7 +99,7 @@ describe("generateWordCompletion", () => {
 			});
 
 		const result = await generateWordCompletion({
-			ai,
+			generator,
 			word: "resilient",
 			retry: { attempts: 3, baseDelayMs: 0 },
 		});
@@ -111,7 +113,7 @@ describe("generateWordCompletion", () => {
 
 		await expect(
 			generateWordCompletion({
-				ai,
+				generator,
 				word: "x",
 				retry: { attempts: 2, baseDelayMs: 0 },
 			}),
@@ -124,7 +126,7 @@ describe("generateWordCompletion", () => {
 		run.mockResolvedValue({ response: "not json" });
 		await expect(
 			generateWordCompletion({
-				ai,
+				generator,
 				word: "x",
 				retry: { attempts: 1, baseDelayMs: 0 },
 			}),
@@ -134,7 +136,7 @@ describe("generateWordCompletion", () => {
 		run.mockResolvedValue({ response: JSON.stringify({ meanings: [] }) });
 		await expect(
 			generateWordCompletion({
-				ai,
+				generator,
 				word: "x",
 				retry: { attempts: 1, baseDelayMs: 0 },
 			}),
@@ -187,5 +189,99 @@ describe("generateEmbedding", () => {
 				retry: { attempts: 1, baseDelayMs: 0 },
 			}),
 		).rejects.toThrow();
+	});
+});
+
+// 1イベントを1チャンクにした SSE。末尾の [DONE] は Workers AI の形に合わせる。
+const sseStream = (events: unknown[]) => {
+	const encoder = new TextEncoder();
+	return new ReadableStream<Uint8Array>({
+		start(controller) {
+			for (const event of events) {
+				controller.enqueue(
+					encoder.encode(`data: ${JSON.stringify(event)}\n\n`),
+				);
+			}
+			controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+			controller.close();
+		},
+	});
+};
+
+describe("Workers AI のストリーム", () => {
+	const output = JSON.stringify({ meanings: [{ meaning: "届いた意味" }] });
+	const halves = [output.slice(0, 15), output.slice(15)];
+	const generate = () =>
+		generateWordCompletion({
+			generator,
+			word: "x",
+			retry: { attempts: 1, baseDelayMs: 0 },
+		});
+
+	it.each<[string, unknown[]]>([
+		[
+			"Responses API",
+			[
+				{ type: "response.created" },
+				{ type: "response.reasoning_text.delta", delta: "考え中" },
+				...halves.map((delta) => ({
+					type: "response.output_text.delta",
+					delta,
+				})),
+				{ type: "response.output_text.done", text: output },
+				{ type: "response.completed" },
+			],
+		],
+		[
+			"{ response }",
+			[
+				...halves.map((response) => ({ response })),
+				{ response: "", usage: {} },
+			],
+		],
+		[
+			"Chat Completions",
+			[
+				{ choices: [{ delta: { role: "assistant" } }] },
+				{ choices: [{ delta: { reasoning_content: "考え中" } }] },
+				...halves.map((content) => ({ choices: [{ delta: { content } }] })),
+				{ choices: [{ delta: {}, finish_reason: "stop" }] },
+			],
+		],
+	])("%s 形の差分をつないで読む", async (_, events) => {
+		run.mockResolvedValueOnce(sseStream(events));
+
+		const result = await generate();
+
+		expect(result.meanings[0].meaning).toBe("届いた意味");
+		expect(run).toHaveBeenCalledTimes(1);
+		expect(run.mock.calls[0][1]).toMatchObject({
+			stream: true,
+			reasoning: { effort: "low" },
+		});
+	});
+
+	it("本文を読めない形なら、ストリームなしで1回だけ取り直す", async () => {
+		run
+			.mockResolvedValueOnce(sseStream([{ unknown: "shape" }]))
+			.mockResolvedValueOnce({ response: output });
+
+		const result = await generate();
+
+		expect(result.meanings[0].meaning).toBe("届いた意味");
+		expect(run).toHaveBeenCalledTimes(2);
+		expect(run.mock.calls[1][1]).not.toHaveProperty("stream");
+	});
+
+	it("打ち切られたストリームは失敗にする", async () => {
+		run.mockResolvedValueOnce(
+			sseStream([
+				{ type: "response.output_text.delta", delta: output },
+				{ type: "response.incomplete" },
+			]),
+		);
+
+		await expect(generate()).rejects.toThrow("response.incomplete");
+		expect(run).toHaveBeenCalledTimes(1);
 	});
 });

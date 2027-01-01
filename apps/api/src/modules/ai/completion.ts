@@ -3,6 +3,7 @@ import {
 	COMPLETABLE_FIELDS,
 	type CompletableField,
 	type GeneratedMeaning,
+	type PartialGeneratedMeaning,
 } from "@hudeato/schema";
 import { createDb } from "../../db";
 import type { Bindings } from "../../types";
@@ -13,10 +14,13 @@ import {
 	writeMeaningCache,
 	type MeaningCacheStore,
 } from "./cache";
+import { generateWordCompletion } from "./generate";
+import type { MeaningGenerator } from "./generator";
+import { createMeaningGenerator } from "./provider";
+import type { RetryOptions } from "./retry";
 import {
 	WORKERS_AI_EMBEDDING_MODEL,
 	generateEmbedding,
-	generateWordCompletion,
 	type AiClient,
 } from "./workers-ai";
 import {
@@ -133,19 +137,33 @@ export const mergeEmptyFields = (
 	return { updates, inserts };
 };
 
+// 上書き対象のうち、既存の語義を文脈としてプロンプトに渡すもの（slot順）。
+const describedTargets = (
+	existing: CompletionMeaningRow[],
+	targets: CompletionTarget[],
+): CompletionMeaningRow[] => {
+	const slots = new Set(targets.map((t) => t.slot));
+	return existing
+		.filter((m) => slots.has(m.slot) && !isEmpty(m.meaning))
+		.sort((a, b) => a.slot - b.slot);
+};
+
 // 明示指定された欄だけAI出力で上書きする（P1-6 編集画面のsend用）。
 // 指定外のフィールドには一切触らない。ユーザーの明示指示なので入力済みでも上書きする。
-// 既存の意味とAI出力は slot 順のインデックスで対応づける（mergeEmptyFields と同じ規約）。
+// 語義を文脈として渡した対象は、渡した順に生成されるのでその順で対応づける。
+// 意味が空の対象は、slot 順のインデックスで対応づける（mergeEmptyFields と同じ規約）。
 export const mergeTargetedFields = (
 	existing: CompletionMeaningRow[],
 	generated: GeneratedMeaning[],
 	targets: CompletionTarget[],
 ): MergeResult => {
 	const updates: MeaningPatch[] = [];
+	const described = describedTargets(existing, targets).map((m) => m.slot);
 	for (const target of targets) {
 		const index = existing.findIndex((m) => m.slot === target.slot);
 		if (index === -1) continue;
-		const gen = generated[index] ?? generated[0];
+		const position = described.indexOf(target.slot);
+		const gen = generated[position === -1 ? index : position] ?? generated[0];
 		if (!gen) continue;
 		const patch: Partial<Record<CompletableField, string>> = {};
 		for (const field of target.fields) {
@@ -164,18 +182,27 @@ export const mergeTargetedFields = (
 
 export interface CompleteWordDeps {
 	db: Db;
-	ai: AiClient;
+	generator: MeaningGenerator;
 	cache: MeaningCacheStore;
 }
 
+export interface CompleteWordOptions {
+	// 生成途中の意味を受け取る（キャッシュヒット時は呼ばれない）。
+	onPartial?: (meanings: PartialGeneratedMeaning[]) => void;
+	// 中断されたら、結果を反映せずに例外を投げる。
+	signal?: AbortSignal;
+	retry?: RetryOptions;
+}
+
 // 1件分の補完を実行する（基盤非依存のコア）。
-// 対象取得 → 共有キャッシュ確認(ヒットならAIスキップ) → Workers AI生成 → 空欄のみマージ → 反映(status=done)。
-// 例外は呼び出し側(consumer)でリトライ/failed判定する。
+// 対象取得 → 共有キャッシュ確認(ヒットならAIスキップ) → AI生成 → 空欄のみマージ → 反映(status=done)。
+// 例外は呼び出し側でリトライ/failed判定する。
 export const completeWord = async (
 	deps: CompleteWordDeps,
 	msg: WordCompletionMessage,
+	options: CompleteWordOptions = {},
 ): Promise<void> => {
-	const { db, ai, cache } = deps;
+	const { db, generator, cache } = deps;
 	const target = await findWordForCompletion(
 		db,
 		msg.userId,
@@ -195,12 +222,8 @@ export const completeWord = async (
 	// 生成される語義の並びが対象とずれる（別の語義で上書きする）のを防ぐ。
 	let effectivePrompt = msg.prompt;
 	if (msg.targets && msg.targets.length > 0) {
-		const targetContext = msg.targets
-			.map((t) => {
-				const m = target.meanings.find((x) => x.slot === t.slot);
-				return m && !isEmpty(m.meaning) ? `語義${t.slot}: ${m.meaning}` : null;
-			})
-			.filter((s): s is string => s != null)
+		const targetContext = describedTargets(target.meanings, msg.targets)
+			.map((m) => `語義${m.slot}: ${m.meaning}`)
 			.join("\n");
 		if (targetContext) {
 			effectivePrompt = [
@@ -212,7 +235,7 @@ export const completeWord = async (
 		}
 	}
 
-	// 共有キャッシュにヒットすれば Workers AI を呼ばずに完了させる。
+	// 共有キャッシュにヒットすれば AI を呼ばずに完了させる。
 	const cached = isContextual
 		? null
 		: await readMeaningCache(cache, target.text, msg.lang);
@@ -221,10 +244,11 @@ export const completeWord = async (
 		generated = cached;
 	} else {
 		const result = await generateWordCompletion({
-			ai,
+			generator,
 			word: target.text,
 			lang: msg.lang,
 			prompt: effectivePrompt,
+			...options,
 		});
 		generated = result.meanings;
 		if (!isContextual) {
@@ -232,6 +256,8 @@ export const completeWord = async (
 			await writeMeaningCache(cache, target.text, msg.lang, generated);
 		}
 	}
+
+	options.signal?.throwIfAborted();
 
 	// 明示指定があればその欄だけ上書き、なければ空欄のみ補完する。
 	// 空欄のみ補完は反映トランザクション内で空欄を再チェックし、
@@ -307,10 +333,18 @@ export const handleWordCompletionQueue = async (
 	env: Bindings,
 ): Promise<void> => {
 	const db = createDb(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN);
+	const generator = createMeaningGenerator(env);
 	for (const message of batch.messages) {
 		try {
+			// 再配信や別経路での完了で、すでに補完中でなければ生成しない。
+			const { userId, wordSetId, wordId } = message.body;
+			const target = await findWordForCompletion(db, userId, wordSetId, wordId);
+			if (target?.completionStatus !== "pending") {
+				message.ack();
+				continue;
+			}
 			await completeWord(
-				{ db, ai: env.AI, cache: env.MEANING_CACHE },
+				{ db, generator, cache: env.MEANING_CACHE },
 				message.body,
 			);
 			// 補完成功後に埋め込みを生成（best-effort、失敗してもackする）。

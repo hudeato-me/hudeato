@@ -1,22 +1,24 @@
 import { parseSSE } from "@hudeato/shared";
 import { describe, expect, it } from "vitest";
+import { generateWordCompletion } from "../modules/ai/generate";
 import {
 	WORKERS_AI_COMPLETION_MODEL,
+	createWorkersAiGenerator,
 	generateEmbedding,
-	generateWordCompletion,
 } from "../modules/ai/workers-ai";
 import { createFakeAi } from "./fake-ai";
 
 const ai = createFakeAi({ delayMs: 0 });
+const generator = createWorkersAiGenerator(ai);
 
 describe("ローカル開発用の AI", () => {
 	it("本番の生成処理で辞書の語義が読める", async () => {
-		const result = await generateWordCompletion({ ai, word: "木漏れ日" });
+		const result = await generateWordCompletion({ generator, word: "木漏れ日" });
 		expect(result.meanings[0].phonetic).toBe("こもれび");
 	});
 
 	it("辞書に無い言葉にも語義を返す", async () => {
-		const result = await generateWordCompletion({ ai, word: "zzyzx" });
+		const result = await generateWordCompletion({ generator, word: "zzyzx" });
 		expect(result.meanings[0].meaning).toContain("zzyzx");
 	});
 

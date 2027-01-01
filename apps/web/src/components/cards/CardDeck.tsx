@@ -24,6 +24,8 @@ const AUTO_SPEAK_DELAY_MS = 250
 interface Fling {
     side: Side
     velocity: number
+    /** 飛んでいく間は、払ったときの面を見せたままにする */
+    flipped: boolean
 }
 
 const without = (flings: Record<string, Fling>, wordId: string) =>
@@ -118,7 +120,7 @@ export function CardDeck({
         haptic('medium')
         setFlipped(false)
         setReturned(null)
-        setFlings((previous) => ({ ...previous, [current.wordId]: { side, velocity } }))
+        setFlings((previous) => ({ ...previous, [current.wordId]: { side, velocity, flipped } }))
         onRate(current, side === 1)
     }
     const send = (side: Side) => rate(side, side * BUTTON_VELOCITY)
@@ -196,74 +198,77 @@ export function CardDeck({
                 />
             </div>
 
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-                <div className="relative h-full max-h-[34rem] w-full lg:max-h-[28rem] lg:max-w-[34rem]">
-                    {onTable.map(({ item, position }) => (
-                        <SwipeCard
-                            key={item.wordId}
-                            role={position === index ? 'top' : position > index ? 'under' : 'leaving'}
-                            zIndex={total - position}
-                            pull={pull}
-                            fling={flings[item.wordId]}
-                            returnFrom={returned?.wordId === item.wordId ? returned.side : undefined}
-                            flipped={position === index && flipped}
-                            onFlip={flip}
-                            onCommit={rate}
-                            onExited={() => setFlings((previous) => without(previous, item.wordId))}
-                            front={
-                                <CardFace
-                                    card={item}
-                                    direction={direction}
-                                    side="front"
-                                    onSpeak={() => speak('front')}
-                                    onEdit={edit}
-                                    onReadAll={() => setReadingAll('front')}
-                                />
-                            }
-                            back={
-                                <CardFace
-                                    card={item}
-                                    direction={direction}
-                                    side="back"
-                                    onSpeak={() => speak('back')}
-                                    onEdit={edit}
-                                    onReadAll={() => setReadingAll('back')}
-                                />
-                            }
-                        />
-                    ))}
-                    {!card && index < total && (
-                        // 続きが届く前にめくり終えたとき
-                        <div className="absolute inset-0 flex flex-col">
-                            {loadError ? (
-                                <div className="m-auto flex flex-col items-center gap-3 text-center">
-                                    <p role="alert" className="text-sm text-ink">
-                                        続きのカードを読み込めませんでした
-                                    </p>
-                                    <Button onClick={onReload}>もう一度読み込む</Button>
-                                </div>
-                            ) : (
-                                <Skeleton className="h-full rounded-card" />
-                            )}
-                        </div>
-                    )}
-                    {card && (
-                        <p role="status" className="sr-only">
-                            {sideTexts(card, direction, flipped ? 'back' : 'front').join('、')}
-                        </p>
-                    )}
+            {/* 広い画面では紙と操作を離さず、ひとまとまりで中央に置く */}
+            <div className="flex min-h-0 flex-1 flex-col gap-4 lg:justify-center lg:gap-10">
+                <div className="flex min-h-0 flex-1 items-center justify-center lg:flex-[0_1_28rem]">
+                    <div className="relative h-full max-h-[34rem] w-full lg:max-h-[28rem] lg:max-w-[34rem]">
+                        {onTable.map(({ item, position }) => (
+                            <SwipeCard
+                                key={item.wordId}
+                                role={position === index ? 'top' : position > index ? 'under' : 'leaving'}
+                                zIndex={total - position}
+                                pull={pull}
+                                fling={flings[item.wordId]}
+                                returnFrom={returned?.wordId === item.wordId ? returned.side : undefined}
+                                flipped={position === index ? flipped : (flings[item.wordId]?.flipped ?? false)}
+                                onFlip={flip}
+                                onCommit={rate}
+                                onExited={() => setFlings((previous) => without(previous, item.wordId))}
+                                front={
+                                    <CardFace
+                                        card={item}
+                                        direction={direction}
+                                        side="front"
+                                        onSpeak={() => speak('front')}
+                                        onEdit={edit}
+                                        onReadAll={() => setReadingAll('front')}
+                                    />
+                                }
+                                back={
+                                    <CardFace
+                                        card={item}
+                                        direction={direction}
+                                        side="back"
+                                        onSpeak={() => speak('back')}
+                                        onEdit={edit}
+                                        onReadAll={() => setReadingAll('back')}
+                                    />
+                                }
+                            />
+                        ))}
+                        {!card && index < total && (
+                            // 続きが届く前にめくり終えたとき
+                            <div className="absolute inset-0 flex flex-col">
+                                {loadError ? (
+                                    <div className="m-auto flex flex-col items-center gap-3 text-center">
+                                        <p role="alert" className="text-sm text-ink">
+                                            続きのカードを読み込めませんでした
+                                        </p>
+                                        <Button onClick={onReload}>もう一度読み込む</Button>
+                                    </div>
+                                ) : (
+                                    <Skeleton className="h-full rounded-card" />
+                                )}
+                            </div>
+                        )}
+                        {card && (
+                            <p role="status" className="sr-only">
+                                {sideTexts(card, direction, flipped ? 'back' : 'front').join('、')}
+                            </p>
+                        )}
+                    </div>
                 </div>
-            </div>
 
-            <DeckControls
-                pull={pull}
-                knownCount={knownCount}
-                againCount={ratings.length - knownCount}
-                canRate={!!card}
-                canUndo={ratings.length > 0}
-                onSend={send}
-                onUndo={undo}
-            />
+                <DeckControls
+                    pull={pull}
+                    knownCount={knownCount}
+                    againCount={ratings.length - knownCount}
+                    canRate={!!card}
+                    canUndo={ratings.length > 0}
+                    onSend={send}
+                    onUndo={undo}
+                />
+            </div>
 
             <Sheet
                 open={readingAll !== null}

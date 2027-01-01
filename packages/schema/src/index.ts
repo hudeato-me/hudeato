@@ -299,9 +299,12 @@ export type CardsBatchResponse = z.infer<typeof CardsBatchResponseSchema>;
 
 // POST /cards/:setId/swipe のリクエスト。
 // remembered=true(右スワイプ:知っている) / false(左スワイプ:まだ知らない)。
+// clientReviewId はクライアントが1回のスワイプごとに作る ID。応答が届かず送り直しても、
+// 同じ人の同じ ID は二度記録せず、最初の応答を返す。別の言葉に使い回すと 409。
 export const CardSwipeRequestSchema = z.object({
 	wordId: z.string().min(1),
 	remembered: z.boolean(),
+	clientReviewId: z.string().uuid().optional(),
 });
 export type CardSwipeRequest = z.infer<typeof CardSwipeRequestSchema>;
 

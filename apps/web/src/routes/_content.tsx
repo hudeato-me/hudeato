@@ -26,6 +26,7 @@ import { usePendingCompletion } from '~/hooks/use-pending-completion'
 import { parseWordSearch } from '~/hooks/use-word-detail'
 import { useOwnedCache } from '~/hooks/use-owned-cache'
 import { useSelectedWordSet } from '~/hooks/use-selected-word-set'
+import { useStudySync } from '~/hooks/use-study'
 import { useWordSets } from '~/hooks/use-words'
 import { cn } from '~/lib/cn'
 import { ContentContext } from '~/lib/content-context'
@@ -80,6 +81,7 @@ function OwnedContentLayout() {
 function ContentLayout() {
     const { session } = Route.useRouteContext()
     const isDesktop = useIsDesktop()
+    useStudySync(session.user.id)
     const wordSetsQuery = useWordSets(true)
     const wordSets = wordSetsQuery.data ?? []
     const [selectedWordSetId, selectWordSet] = useSelectedWordSet(wordSets)

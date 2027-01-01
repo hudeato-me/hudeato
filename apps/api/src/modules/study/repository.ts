@@ -9,32 +9,35 @@ import { initialReviewSchedule, scheduleNextReview } from "./spaced-repetition";
 // ---------------------------------------------------------------------------
 // 出題順（間隔反復）。クイズ・カード・出題対象の取得が同じ規則を共有する。
 // 順番はテーブルに持たず、review_state の値から出題のたびに計算する。
-//   1. まだ一度も解いていない意味（次回出題日が無い）… 言葉の登録順
-//   2. 次回出題日がある意味 … 次回出題日が早い順（期限が来ているかどうかは問わない）
-//   3. 直近に「覚えていた」と答えた意味 … 次回出題日が早い順で、いちばん後ろ
-// 3 を分けるのは、覚えたての意味は正解しても次回出題日が翌日と近く、
-// そのままだと同じ日の次の回でもまた先頭に出てしまうため。
-// 忘れた意味は remembered_at が null なので 2 に残り、同じ日にもう一度出る。
+//   1. 次回出題日が来ている意味 … 次回出題日が早い順
+//   2. まだ一度も解いていない意味（次回出題日が無い）… 言葉の登録順
+//   3. 次回出題日がまだ先の意味 … 次回出題日が早い順
+//   4. 直近に「覚えていた」と答えた、まだ先の意味 … 次回出題日が早い順で、いちばん後ろ
+// 1 を先頭にするのは、画面に出す「復習の日を迎えた言葉」の数と中身をそろえるため。
+// 4 を分けるのは、覚えたての意味は正解しても次回出題日が翌日と近く、
+// そのままだと同じ日の次の回でもまた先に出てしまうため。
+// 忘れた意味は remembered_at が null なので 3 に残り、同じ日にもう一度出る。
 // ---------------------------------------------------------------------------
 
 // 「直近に覚えていた」とみなす時間。日付の境目ではなく経過時間で判定する
 // （サーバーは利用者のタイムゾーンを知らないため）。
 export const RECENTLY_REMEMBERED_MS = 12 * 60 * 60 * 1000;
 
-// 上の 1〜3 の段を分けるための下駄。ミリ秒の時刻（13桁）より十分大きい値にする。
+// 上の 1〜4 の段を分けるための下駄。ミリ秒の時刻（13桁）より十分大きい値にする。
 // バインド値にすると実数として扱われうるので、整数のまま SQL に埋め込む。
 const PRIORITY_TIER = sql.raw("10000000000000000");
 
 // 意味1件の出題優先度（小さいほど先に出す）。
 // word と review_state を結合したクエリの中で使う（review_state は LEFT JOIN）。
-// 意味を持たない言葉（word_meaning も LEFT JOIN の場合）は 1 の段に入る。
+// 意味を持たない言葉（word_meaning も LEFT JOIN の場合）は 2 の段に入る。
 export const studyPriority = (now: Date) => {
 	const recentlyRememberedSince = now.getTime() - RECENTLY_REMEMBERED_MS;
 	return sql<number>`CASE
-		WHEN ${reviewState.nextReviewAt} IS NULL THEN ${word.createdAt}
+		WHEN ${reviewState.nextReviewAt} IS NULL THEN ${PRIORITY_TIER} + ${word.createdAt}
+		WHEN ${reviewState.nextReviewAt} <= ${now.getTime()} THEN ${reviewState.nextReviewAt}
 		WHEN ${reviewState.rememberedAt} >= ${recentlyRememberedSince}
-			THEN 2 * ${PRIORITY_TIER} + ${reviewState.nextReviewAt}
-		ELSE ${PRIORITY_TIER} + ${reviewState.nextReviewAt}
+			THEN 3 * ${PRIORITY_TIER} + ${reviewState.nextReviewAt}
+		ELSE 2 * ${PRIORITY_TIER} + ${reviewState.nextReviewAt}
 	END`;
 };
 
@@ -82,14 +85,11 @@ export const findTargetWordIds = async (
 // 次に出す言葉として見せる数
 const SUMMARY_NEXT_WORDS = 8;
 
-// 学習を始める画面に出す数と、次に出る言葉。意味のある言葉だけを言葉単位で数える。
-export const findStudySummary = async (
-	db: Db,
-	userId: string,
-	wordSetId: string,
-	now: Date = new Date(),
-) => {
-	const perWord = db
+// 意味のある言葉1つにつき1行の、復習の状態。学習の画面とホームが同じ数え方を使う。
+//   is_due … 次回出題日が来ている意味がある
+//   is_new … 一度も解いていない
+const reviewStatusByWord = (db: Db, userId: string, wordSetId: string, now: Date) =>
+	db
 		.select({
 			id: word.id,
 			isMastered: word.isMastered,
@@ -107,6 +107,32 @@ export const findStudySummary = async (
 		.where(and(eq(word.userId, userId), eq(word.wordSetId, wordSetId)))
 		.groupBy(word.id)
 		.as("per_word");
+
+// セット内の、復習の日が来た言葉と、一度も解いていない言葉の数
+export const countSetReview = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+	now: Date = new Date(),
+) => {
+	const perWord = reviewStatusByWord(db, userId, wordSetId, now);
+	const [counts] = await db
+		.select({
+			dueWords: sql<number>`coalesce(sum(${perWord.isDue}), 0)`,
+			newWords: sql<number>`coalesce(sum(${perWord.isNew}), 0)`,
+		})
+		.from(perWord);
+	return counts;
+};
+
+// 学習を始める画面に出す数と、次に出る言葉。意味のある言葉だけを言葉単位で数える。
+export const findStudySummary = async (
+	db: Db,
+	userId: string,
+	wordSetId: string,
+	now: Date = new Date(),
+) => {
+	const perWord = reviewStatusByWord(db, userId, wordSetId, now);
 
 	const [counts, nextWords] = await Promise.all([
 		db

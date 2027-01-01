@@ -55,52 +55,107 @@ const widthInside = (block: HTMLElement) => {
     return block.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
 }
 
-/** 行の幅に合わせて、長い文節があれば字を詰め、入るまとまりは割らないようにする */
+interface FitJob {
+    span: HTMLElement
+    keepClauses: boolean
+    block?: HTMLElement
+    fittedWidth: number
+    observer?: ResizeObserver
+}
+
+const pendingJobs = new Set<FitJob>()
+
+// 同じ描き直しの分をまとめ、描く前に一度で測る
+function scheduleFit(job: FitJob) {
+    if (pendingJobs.size === 0) queueMicrotask(fitPending)
+    pendingJobs.add(job)
+}
+
+// 字の幅の見積もり（字の大きさを 1 とする）。どの字も全角より広くはならず、欧文でも半分強はある
+const upperWidth = (element: HTMLElement) => Array.from(element.textContent ?? '').length
+const lowerWidth = (element: HTMLElement) => upperWidth(element) * 0.55
+// 字間などの分を見込んで、測らずに決めるのは余裕があるまとまりだけにする
+const SURE_FIT_MARGIN = 0.95
+
+/**
+ * 行の幅に合わせて、長い文節があれば字を詰め、入るまとまりは割らないようにする。
+ * 字数だけで決まるものは測らず、残りは読むのと書くのを件数分まとめる。
+ * 言葉がいくつあっても、開くときのレイアウトの計算を増やさないため。
+ */
+function fitPending() {
+    const jobs = [...pendingJobs].flatMap((job) => {
+        const block = job.block ?? blockAround(job.span)
+        return block ? [Object.assign(job, { block })] : []
+    })
+    pendingJobs.clear()
+
+    const groups = jobs.map((job) => [...job.span.querySelectorAll<HTMLElement>('[data-clause]')])
+    jobs.forEach(({ block }, index) => {
+        groups[index]!.forEach((group) => group.removeAttribute('data-whole'))
+        block.style.removeProperty('font-size')
+    })
+
+    const measured = jobs.map(({ block }) => ({
+        available: widthInside(block),
+        size: parseFloat(getComputedStyle(block).fontSize),
+        width: block.clientWidth,
+    }))
+
+    const longPhrases = jobs.map(({ span }, index) => {
+        const { available, size } = measured[index]!
+        const phrases = [...span.querySelectorAll<HTMLElement>('[data-phrase]')]
+        const mayOverflow = available > 0 && phrases.some((phrase) => upperWidth(phrase) * size > available)
+        if (!mayOverflow) return []
+        span.setAttribute('data-measure', '')
+        return phrases
+    })
+    const widest = longPhrases.map((phrases) => Math.max(0, ...phrases.map((phrase) => phrase.offsetWidth)))
+
+    const unsure = jobs.flatMap(({ span, block, keepClauses }, index) => {
+        span.removeAttribute('data-measure')
+        const { available, size } = measured[index]!
+        if (available <= 0) return []
+        let fitted = size
+        if (widest[index]! > available && size > MIN_FONT_SIZE) {
+            fitted = Math.max(MIN_FONT_SIZE, Math.floor((size * available) / widest[index]!))
+            block.style.fontSize = `${fitted}px`
+        }
+        if (!keepClauses) return []
+        return groups[index]!.flatMap((group) => {
+            // 改行を含むまとまりは、ひと行にすると改行が消える
+            if (group.textContent?.includes('\n') || lowerWidth(group) * fitted > available) return []
+            group.setAttribute('data-whole', '')
+            return upperWidth(group) * fitted > available * SURE_FIT_MARGIN ? [{ group, block }] : []
+        })
+    })
+
+    unsure
+        .filter(({ group, block }) => group.offsetWidth > widthInside(block))
+        .forEach(({ group }) => group.removeAttribute('data-whole'))
+
+    jobs.forEach((job, index) => {
+        job.fittedWidth = measured[index]!.width
+        if (job.observer) return
+        job.observer = new ResizeObserver(() => {
+            if (job.block!.clientWidth !== job.fittedWidth) scheduleFit(job)
+        })
+        job.observer.observe(job.block)
+    })
+}
+
 function useFitPhrases(ref: RefObject<HTMLSpanElement | null>, clauses: string[][], keepClauses: boolean) {
     useLayoutEffect(() => {
         const span = ref.current
-        const block = span && blockAround(span)
-        if (!span || !block) return
-        let fittedWidth = 0
+        if (!span) return
+        const job: FitJob = { span, keepClauses, fittedWidth: 0 }
+        const refit = () => scheduleFit(job)
 
-        const fit = () => {
-            const groups = [...span.querySelectorAll<HTMLElement>('[data-clause]')]
-            groups.forEach((group) => group.removeAttribute('data-whole'))
-            block.style.removeProperty('font-size')
-
-            span.setAttribute('data-measure', '')
-            const available = widthInside(block)
-            const widest = Math.max(
-                ...[...span.querySelectorAll<HTMLElement>('[data-phrase]')].map((phrase) => phrase.offsetWidth),
-            )
-            span.removeAttribute('data-measure')
-            if (available <= 0) return
-
-            const size = parseFloat(getComputedStyle(block).fontSize)
-            if (widest > available && size > MIN_FONT_SIZE) {
-                block.style.fontSize = `${Math.max(MIN_FONT_SIZE, Math.floor((size * available) / widest))}px`
-            }
-            if (keepClauses) {
-                // 改行を含むまとまりは、ひと行にすると改行が消える
-                const candidates = groups.filter((group) => !group.textContent?.includes('\n'))
-                candidates.forEach((group) => group.setAttribute('data-whole', ''))
-                const width = widthInside(block)
-                candidates
-                    .filter((group) => group.offsetWidth > width)
-                    .forEach((group) => group.removeAttribute('data-whole'))
-            }
-            fittedWidth = block.clientWidth
-        }
-
-        fit()
-        const observer = new ResizeObserver(() => {
-            if (block.clientWidth !== fittedWidth) fit()
-        })
-        observer.observe(block)
-        document.fonts.addEventListener('loadingdone', fit)
+        refit()
+        document.fonts.addEventListener('loadingdone', refit)
         return () => {
-            observer.disconnect()
-            document.fonts.removeEventListener('loadingdone', fit)
+            pendingJobs.delete(job)
+            job.observer?.disconnect()
+            document.fonts.removeEventListener('loadingdone', refit)
         }
     }, [ref, clauses, keepClauses])
 }

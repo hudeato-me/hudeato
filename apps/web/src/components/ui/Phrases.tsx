@@ -71,6 +71,28 @@ function scheduleFit(job: FitJob) {
     pendingJobs.add(job)
 }
 
+// 最初の一回を待っている言葉
+const unfitted = new Map<Element, FitJob>()
+let firstLayout: ResizeObserver | undefined
+
+/**
+ * ブラウザがレイアウトを済ませた後（描く前）に、最初の一回を測る。
+ * 操作の処理の中で測ると、そこでレイアウトを計算させて画面の反応が遅れる。
+ */
+function fitAfterLayout(job: FitJob) {
+    firstLayout ??= new ResizeObserver((entries) => {
+        for (const { target } of entries) {
+            const waiting = unfitted.get(target)
+            if (!waiting) continue
+            unfitted.delete(target)
+            firstLayout!.unobserve(target)
+            scheduleFit(waiting)
+        }
+    })
+    unfitted.set(job.span, job)
+    firstLayout.observe(job.span)
+}
+
 // 字の幅の見積もり（字の大きさを 1 とする）。どの字も全角より広くはならず、欧文でも半分強はある
 const upperWidth = (element: HTMLElement) => Array.from(element.textContent ?? '').length
 const lowerWidth = (element: HTMLElement) => upperWidth(element) * 0.55
@@ -139,7 +161,10 @@ function fitPending() {
         job.observer = new ResizeObserver(() => {
             if (job.block!.clientWidth !== job.fittedWidth) scheduleFit(job)
         })
-        job.observer.observe(job.block)
+        // 見張り始めは次のコマにする（通知の中で親を見張ると、ブラウザが通知の繰り返しとして扱う）
+        requestAnimationFrame(() => {
+            if (job.span.isConnected) job.observer?.observe(job.block)
+        })
     })
 }
 
@@ -150,9 +175,11 @@ function useFitPhrases(ref: RefObject<HTMLSpanElement | null>, clauses: string[]
         const job: FitJob = { span, keepClauses, fittedWidth: 0 }
         const refit = () => scheduleFit(job)
 
-        refit()
+        fitAfterLayout(job)
         document.fonts.addEventListener('loadingdone', refit)
         return () => {
+            unfitted.delete(span)
+            firstLayout?.unobserve(span)
             pendingJobs.delete(job)
             job.observer?.disconnect()
             document.fonts.removeEventListener('loadingdone', refit)

@@ -19,7 +19,20 @@ const UNDER_CONTENT_SHOWN_AT = 0.3
 // 飛んでいく紙。画面の外では小さな揺れを待たない
 const FLING = { ...SPRING_SURFACE, restDelta: 2, restSpeed: 40 }
 
-const offscreen = (side: Side) => side * (window.innerWidth / 2 + 360)
+// 画面の幅は、読むとその場でレイアウトを計算させる。送る操作の中で待たせないよう、先に読んで持っておく
+let viewportWidth = 0
+function watchViewportWidth() {
+    if (viewportWidth) return
+    const read = () => {
+        viewportWidth = window.innerWidth
+    }
+    read()
+    window.addEventListener('resize', read)
+}
+const offscreen = (side: Side) => {
+    watchViewportWidth()
+    return side * (viewportWidth / 2 + 360)
+}
 
 /**
  * めくる紙1枚。指に1:1で付いてきて、離した速さのまま飛んでいく。
@@ -96,6 +109,9 @@ export function SwipeCard({
             unsubscribe()
         }
     }, [role, pull, rise])
+
+    // 最初の紙を置いたときに読んでおく
+    useEffect(watchViewportWidth, [])
 
     useEffect(() => {
         if (role !== 'top') return

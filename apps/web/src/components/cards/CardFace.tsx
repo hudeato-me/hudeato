@@ -1,5 +1,6 @@
 import type { Card, QuizDirection } from '@hudeato/schema'
 import { useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { LuPencil, LuVolume2 } from 'react-icons/lu'
 import { Button } from '~/components/ui/Button'
 import { IconButton } from '~/components/ui/IconButton'
@@ -42,9 +43,10 @@ export function CardFace({
     useLayoutEffect(() => {
         const body = bodyRef.current
         if (!body) return
-        const check = () => setOverflowing(body.scrollHeight > body.clientHeight + 1)
-        check()
-        const observer = new ResizeObserver(check)
+        // 観測の最初の通知（レイアウトの後・描く前）で測る。ここで直接読むと、めくる操作の中で計算させる
+        const observer = new ResizeObserver(() =>
+            flushSync(() => setOverflowing(body.scrollHeight > body.clientHeight + 1)),
+        )
         observer.observe(body)
         return () => observer.disconnect()
     }, [texts])

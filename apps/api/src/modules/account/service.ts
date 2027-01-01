@@ -1,4 +1,7 @@
 import type { R2Bucket } from "@cloudflare/workers-types";
+import { eq } from "drizzle-orm";
+import { user } from "../../db";
+import { logError } from "../../lib/log";
 import type { Bindings } from "../../types/bindings";
 import type { Db } from "../../types/words-route-type";
 import { cancelSubscriptionForUser } from "../billing/service";
@@ -45,10 +48,23 @@ export const deleteUserImages = async (
 	}
 };
 
-// DB の行はユーザーの削除に連動して消える。ここでは連動しないものを先に片付ける。
-export const prepareAccountDeletion = async (
+// 契約と画像を片付けてから、利用者の行を消す（ほかの行は連動して消える）。
+// 行をここで消すのは、better-auth がパスワードの行を先に別々に消すため。
+// 利用者の行を消せなかったときにパスワードだけが無くなると、もう一度削除することも
+// ログインすることもできなくなる。1文で消せば、失敗したときは何も消えていない。
+export const deleteAccount = async (
 	context: BeforeDeleteUserContext,
 ): Promise<void> => {
-	await runBeforeDeleteHooks(context);
-	await deleteUserImages(context.env.IMAGES_BUCKET, context.userId);
+	// どこで止まったかを残す（解約だけ済んで残る場合がある）
+	let step = "subscription";
+	try {
+		await runBeforeDeleteHooks(context);
+		step = "images";
+		await deleteUserImages(context.env.IMAGES_BUCKET, context.userId);
+		step = "records";
+		await context.db.delete(user).where(eq(user.id, context.userId));
+	} catch (error) {
+		logError("account.delete_failed", error, { step });
+		throw error;
+	}
 };

@@ -6,12 +6,13 @@ import { client, errorStatus, parseResponse } from '~/lib/api-client'
 import { createOutbox, type OutboxEntry } from '~/lib/outbox'
 import { studyOutboxKey } from '~/lib/query-client'
 import type { useToast } from '~/ui/Toast'
-import { withClientReviewId } from './client-review-id'
 
+// clientReviewId と clientSessionId は、送るときに記録の id を付ける。
+// 同じ id は何度送っても、サーバーが1回だけ記録する
 type StudyRecord =
-  | { kind: 'swipe'; setId: string; body: CardSwipeRequest }
-  | { kind: 'answer'; setId: string; body: QuizAnswerRequest }
-  | { kind: 'session'; setId: string; body: QuizSessionCreateRequest }
+  | { kind: 'swipe'; setId: string; body: Omit<CardSwipeRequest, 'clientReviewId'> }
+  | { kind: 'answer'; setId: string; body: Omit<QuizAnswerRequest, 'clientReviewId'> }
+  | { kind: 'session'; setId: string; body: Omit<QuizSessionCreateRequest, 'clientSessionId'> }
   | { kind: 'undo'; setId: string; swipeId: string; reviewLogIds?: string[] }
 
 const send = ({ id, payload }: OutboxEntry<StudyRecord>): Promise<unknown> => {
@@ -21,18 +22,23 @@ const send = ({ id, payload }: OutboxEntry<StudyRecord>): Promise<unknown> => {
       return parseResponse(
         client.api.v1.cards[':setId'].swipe.$post({
           param,
-          json: withClientReviewId(payload.body, id),
+          json: { ...payload.body, clientReviewId: id },
         }),
       )
     case 'answer':
       return parseResponse(
         client.api.v1.quiz[':setId'].answer.$post({
           param,
-          json: withClientReviewId(payload.body, id),
+          json: { ...payload.body, clientReviewId: id },
         }),
       )
     case 'session':
-      return parseResponse(client.api.v1.quiz[':setId'].sessions.$post({ param, json: payload.body }))
+      return parseResponse(
+        client.api.v1.quiz[':setId'].sessions.$post({
+          param,
+          json: { ...payload.body, clientSessionId: id },
+        }),
+      )
     case 'undo':
       // 元の仕分けが届かなかったなら、戻すものも無い
       if (!payload.reviewLogIds?.length) return Promise.resolve(null)

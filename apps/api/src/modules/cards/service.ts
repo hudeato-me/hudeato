@@ -12,8 +12,8 @@ import {
 	findCardWordsByIds,
 	saveCardSwipe,
 	undoCardSwipe,
-	type ClientReviewKey,
 } from "./repository";
+import type { ClientReviewKey } from "../study/client-review";
 
 // フラッシュカード(P3)のビジネスロジック層。
 

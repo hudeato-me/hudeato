@@ -5,7 +5,8 @@ import {
 	type GeneratedMeaning,
 	type PartialGeneratedMeaning,
 } from "@hudeato/schema";
-import { createDb } from "../../db";
+import { createDb, LEGACY_EMPTY_MEANING } from "../../db";
+import { logError } from "../../lib/log";
 import { createAiQuota, PlanLimitError } from "../billing/limits";
 import type { Bindings } from "../../types";
 import type { Db } from "../../types/words-route-type";
@@ -56,8 +57,9 @@ export interface WordCompletionMessage {
 	targets?: CompletionTarget[] | null;
 }
 
+// 以前の画面が送っていた「意味なし」も、空欄として扱う
 const isEmpty = (v: string | null | undefined): boolean =>
-	v == null || v.trim() === "";
+	v == null || v.trim() === "" || v.trim() === LEGACY_EMPTY_MEANING;
 
 // 登録リクエストの意味配列に、補完すべき空欄があるか判定する。
 // 意味が0件（全てAI任せ）、またはいずれかの補完対象フィールドが空なら true。
@@ -211,6 +213,18 @@ export interface CompleteWordOptions {
 	retry?: RetryOptions;
 }
 
+// 中断されたら、処理の終わりを待たずに失敗にする。
+// 生成元は次の文字が届くまで中断に気づけないことがあり、待っていると Worker が打ち切られる。
+const settleOnAbort = <T>(work: Promise<T>, signal?: AbortSignal) =>
+	new Promise<T>((resolve, reject) => {
+		const abort = () => reject(signal?.reason);
+		signal?.addEventListener("abort", abort, { once: true });
+		work
+			.then(resolve, reject)
+			.finally(() => signal?.removeEventListener("abort", abort));
+		if (signal?.aborted) abort();
+	});
+
 // 1件分の補完を実行する（基盤非依存のコア）。
 // 対象取得 → 共有キャッシュ確認(ヒットならAIスキップ) → AI生成 → 空欄のみマージ → 反映(status=done)。
 // 例外は呼び出し側でリトライ/failed判定する。
@@ -260,15 +274,19 @@ export const completeWord = async (
 		// キャッシュで足りないときだけ、AI を呼ぶ直前に利用回数を確保する
 		release = await quota.reserve(msg.userId);
 		try {
-			const result = await generateWordCompletion({
-				generator,
-				word: target.text,
-				lang: msg.lang,
-				prompt: effectivePrompt,
-				...options,
-			});
+			const result = await settleOnAbort(
+				generateWordCompletion({
+					generator,
+					word: target.text,
+					lang: msg.lang,
+					prompt: effectivePrompt,
+					...options,
+				}),
+				options.signal,
+			);
 			generated = result.meanings;
 		} catch (error) {
+			// 失敗でも中断でも、何も得られなかった分は数えない
 			await release();
 			throw error;
 		}
@@ -336,7 +354,7 @@ export const generateWordEmbedding = async (
 		const vector = await generateEmbedding({ ai, text: input });
 		await upsertWordEmbedding(db, target.wordId, vector, WORKERS_AI_EMBEDDING_MODEL);
 	} catch (error) {
-		console.error("failed to generate word embedding", target.wordId, error);
+		logError("ai.embedding.failed", error);
 	}
 };
 
@@ -362,6 +380,7 @@ export const handleWordCompletionQueue = async (
 	const db = createDb(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN);
 	const generator = createMeaningGenerator(env);
 	for (const message of batch.messages) {
+		const context = { messageId: message.id, attempts: message.attempts };
 		try {
 			// 再配信や別経路での完了で、すでに補完中でなければ生成しない。
 			const { userId, wordSetId, wordId } = message.body;
@@ -383,28 +402,25 @@ export const handleWordCompletionQueue = async (
 			await generateWordEmbedding({ db, ai: env.AI }, message.body);
 			message.ack();
 		} catch (error) {
-			// 利用上限は再試行しても変わらないので、補完せずに終える
-			if (error instanceof PlanLimitError) {
-				await skipWordCompletion(db, message.body.wordId, "done");
-				message.ack();
-				continue;
-			}
-			console.error("word completion failed", message.body.wordId, error);
-			if (message.attempts >= MAX_COMPLETION_DELIVERIES) {
-				// failed の記録に失敗した場合は ack せず再配信に賭ける
-				// （記録できないまま ack すると単語が pending のまま取り残されるため）。
-				try {
+			try {
+				// 利用上限は再試行しても変わらないので、補完せずに終える
+				if (error instanceof PlanLimitError) {
+					await skipWordCompletion(db, message.body.wordId, "done");
+					message.ack();
+					continue;
+				}
+				logError("queue.completion.failed", error, context);
+				if (message.attempts >= MAX_COMPLETION_DELIVERIES) {
+					logError("queue.completion.gave_up", undefined, context);
 					await markWordCompletionFailed(db, message.body.wordId);
 					message.ack();
-				} catch (markError) {
-					console.error(
-						"failed to mark word completion as failed",
-						message.body.wordId,
-						markError,
-					);
+				} else {
 					message.retry();
 				}
-			} else {
+			} catch (recordError) {
+				// 結果を記録できないまま ack すると言葉が pending のまま取り残されるので、再配信に賭ける。
+				// ここから投げると、実行環境が例外を値ごとログに出す
+				logError("queue.completion.record_failed", recordError, context);
 				message.retry();
 			}
 		}

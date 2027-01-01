@@ -12,4 +12,10 @@ export default [
 			"migrations",
 		],
 	},
+	// ログは利用者の値を落とす lib/log を通す
+	{
+		files: ["src/**/*.ts"],
+		ignores: ["src/lib/log.ts", "src/dev/**", "src/test/**", "src/**/*.test.ts"],
+		rules: { "no-console": "error" },
+	},
 ];

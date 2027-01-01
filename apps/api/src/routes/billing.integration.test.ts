@@ -461,14 +461,68 @@ describe("GET /api/v1/billing/plans", () => {
 		expect((await request("/api/v1/billing/me", {}, env)).status).toBe(401);
 	});
 
-	it("取得に失敗したら null を返し、失敗はキャッシュしない", async () => {
+	it("取得に失敗したら null を返し、1分だけ覚えて Polar に問い合わせ直さない", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
+		vi.useFakeTimers({ toFake: ["Date"] });
 		polar.products.get.mockRejectedValueOnce(new Error("down"));
 		polar.products.get.mockResolvedValue(product);
+		const plans = async () => (await call("GET", "/api/v1/billing/plans")).json() as Promise<Json>;
 
-		expect(await (await call("GET", "/api/v1/billing/plans")).json()).toEqual({ pro: null });
-		const retried: Json = await (await call("GET", "/api/v1/billing/plans")).json();
-		expect(retried.pro.priceAmount).toBe(500);
+		expect(await plans()).toEqual({ pro: null });
+		expect(await plans()).toEqual({ pro: null });
+		expect(polar.products.get).toHaveBeenCalledTimes(1);
+
+		vi.advanceTimersByTime(61_000);
+		expect((await plans()).pro.priceAmount).toBe(500);
+		vi.useRealTimers();
+	});
+
+	it("Polar が落ちている間に同時に呼ばれても、問い合わせは1回だけ", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		polar.products.get.mockImplementation(
+			() => new Promise((_, reject) => setTimeout(() => reject(new Error("down")), 50)),
+		);
+
+		const responses = await Promise.all(
+			Array.from({ length: 20 }, () => call("GET", "/api/v1/billing/plans")),
+		);
+
+		expect(responses.map((res) => res.status)).toEqual(Array(20).fill(200));
+		expect(polar.products.get).toHaveBeenCalledTimes(1);
+	});
+
+	it("KV が使えなくても、価格は返す", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		polar.products.get.mockResolvedValue(product);
+		const broken = {
+			...env,
+			MEANING_CACHE: {
+				get: () => Promise.reject(new Error("kv down")),
+				put: () => Promise.reject(new Error("kv down")),
+			} as unknown as Bindings["MEANING_CACHE"],
+		};
+
+		const res = await request("/api/v1/billing/plans", {}, broken);
+
+		expect(((await res.json()) as Json).pro.priceAmount).toBe(500);
+	});
+
+	it("同じ IP から呼べるのは1分に60回まで", async () => {
+		vi.useFakeTimers({
+			toFake: ["Date"],
+			now: Math.floor(Date.now() / 60_000) * 60_000 + 5_000,
+		});
+		polar.products.get.mockResolvedValue(product);
+		const from = (ip: string) =>
+			request("/api/v1/billing/plans", { headers: { "cf-connecting-ip": ip } }, env);
+
+		for (let i = 0; i < 60; i++) expect((await from("198.51.100.7")).status).toBe(200);
+		const limited = await from("198.51.100.7");
+
+		expect(limited.status).toBe(429);
+		expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+		expect((await from("198.51.100.8")).status).toBe(200);
+		vi.useRealTimers();
 	});
 });
 

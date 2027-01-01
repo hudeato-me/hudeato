@@ -6,6 +6,7 @@ import {
 	type PlanLimits,
 } from "@hudeato/schema";
 import { HTTPException } from "hono/http-exception";
+import { logError } from "../../lib/log";
 import type { AiQuota } from "../ai/completion";
 import { getBillingConfig, type BillingContext } from "./config";
 import { effectivePlan, loadSubscriptionState, redisFor } from "./entitlement";
@@ -79,12 +80,12 @@ const reserveSlot = async (
 			try {
 				await redis.decr(key);
 			} catch (error) {
-				console.error("failed to release creation slot", error);
+				logError("redis.creation_slot.release_failed", error);
 			}
 		};
 	} catch (error) {
 		// Redis が使えないときは、保存済みの件数だけで判定する
-		console.error("failed to reserve creation slot", error);
+		logError("redis.creation_slot.reserve_failed", error);
 	}
 
 	try {
@@ -174,7 +175,7 @@ export const releaseAiCompletion = async (
 	try {
 		await decrementAiUsage(billing.db, reservation.userId, reservation.month);
 	} catch (error) {
-		console.error("failed to release ai completion", error);
+		logError("billing.ai_usage.release_failed", error);
 	}
 };
 

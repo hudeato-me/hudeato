@@ -1,5 +1,6 @@
 import type { Queue } from "@cloudflare/workers-types";
 import type { CompletionStatus } from "@hudeato/schema";
+import { logError } from "../../lib/log";
 import { PlanLimitError } from "../billing/limits";
 import {
 	completeWord,
@@ -37,17 +38,6 @@ export const createDetachedDeadline = () => {
 	};
 };
 
-// 中断されたら、処理の終わりを待たずに失敗にする。
-const untilAborted = (work: Promise<void>, signal?: AbortSignal) =>
-	new Promise<void>((resolve, reject) => {
-		const abort = () => reject(signal?.reason);
-		signal?.addEventListener("abort", abort, { once: true });
-		work
-			.then(resolve, reject)
-			.finally(() => signal?.removeEventListener("abort", abort));
-		if (signal?.aborted) abort();
-	});
-
 // done=反映済み / retrying=キューで再試行 / failed=再試行にも載せられなかった
 // limited=AI の利用上限で補完しなかった
 export type CompletionOutcome = "done" | "retrying" | "failed" | "limited";
@@ -67,14 +57,11 @@ export const runCompletionJob = async (
 ): Promise<CompletionOutcome> => {
 	const { statusWhenLimited = "done", ...completeOptions } = options;
 	try {
-		await untilAborted(
-			completeWord(deps, message, {
-				...completeOptions,
-				// 作り直しはキューに任せ、失敗をすぐ画面に伝える
-				retry: { attempts: 1 },
-			}),
-			options.signal,
-		);
+		await completeWord(deps, message, {
+			...completeOptions,
+			// 作り直しはキューに任せ、失敗をすぐ画面に伝える
+			retry: { attempts: 1 },
+		});
 		return "done";
 	} catch (error) {
 		// 利用上限は再試行しても変わらないので、キューに載せない
@@ -82,20 +69,20 @@ export const runCompletionJob = async (
 			await skipWordCompletion(deps.db, message.wordId, statusWhenLimited);
 			return "limited";
 		}
-		console.error("inline word completion failed", message.wordId, error);
+		logError("ai.completion.failed", error);
 	}
 
 	try {
 		await deps.queue.send(message);
 		return "retrying";
 	} catch (error) {
-		console.error("failed to enqueue word completion", message.wordId, error);
+		logError("ai.completion.enqueue_failed", error);
 	}
 
 	try {
 		await failWordCompletion(deps.db, message.wordId);
 	} catch (error) {
-		console.error("failed to mark word completion as failed", message.wordId, error);
+		logError("ai.completion.mark_failed_failed", error);
 	}
 	return "failed";
 };

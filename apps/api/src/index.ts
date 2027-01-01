@@ -2,11 +2,13 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
+import { routePath } from "hono/route";
 import { createDb } from "./db";
 import getAuth from "./lib/auth/auth";
 import { forwardRefreshedSessionCookie } from "./lib/auth/forward-refreshed-session-cookie";
 import { originGuard } from "./lib/auth/origin-guard";
 import { isAllowedWebOrigin } from "./lib/auth/origins";
+import { logError, redactConsole, requestIdOf } from "./lib/log";
 import { RedisParams } from "./lib/redis/redis";
 import { handleWordCompletionQueue } from "./modules/ai/completion";
 import { handlePolarWebhook } from "./polar";
@@ -24,9 +26,22 @@ import authConfig from "./routes/auth-config";
 import onboarding from "./routes/onboarding";
 import billing from "./routes/billing";
 import billingPlans from "./routes/billing-plans";
+import health from "./routes/health";
 import { rateLimiter } from "./utils/rate-limiter";
 
+// ライブラリが直接書くログにも、利用者の値を残さない
+redactConsole(console);
+
 const app = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>();
+
+const internalError = (requestId: string) =>
+	new Response("Internal Server Error", {
+		status: 500,
+		headers: {
+			"Content-Type": "text/plain; charset=UTF-8",
+			"X-Request-Id": requestId,
+		},
+	});
 
 // ログインしているか検証し、その後の処理で使う DB やユーザー情報をまとめて次に渡す
 const protectedMiddleware = createMiddleware<{
@@ -65,7 +80,7 @@ app.use(
 		origin: (origin, c) => (isAllowedWebOrigin(origin, c.env) ? origin : null),
 		allowHeaders: ["Content-Type", "Authorization"],
 		allowMethods: ["POST", "GET", "OPTIONS", "PUT", "DELETE", "PATCH"],
-		exposeHeaders: ["Content-Length"],
+		exposeHeaders: ["Content-Length", "Retry-After", "X-Request-Id"],
 		maxAge: 600,
 		credentials: true,
 	}),
@@ -77,20 +92,30 @@ app.onError((err, c) => {
 		const res = err.getResponse();
 		return c.newResponse(res.body, res);
 	}
-	console.error("Global Error Handler:", err);
+	const requestId = requestIdOf(c.req.raw);
+	// URL には ID や入力した言葉が含まれうるので、登録したルートの形で残す
+	logError("request.failed", err, {
+		requestId,
+		method: c.req.method,
+		route: routePath(c),
+	});
+	c.header("X-Request-Id", requestId);
 	return c.text("Internal Server Error", 500);
 });
 
-app.on(["POST", "GET"], "/api/auth/*", (c) => {
-	try {
-		const auth = getAuth(c);
-		// 受け取ったままのリクエストはヘッダーを書き換えられず、モバイル向けの
-		// expo プラグインが Origin を足すところで失敗するので、作り直して渡す。
-		return auth.handler(new Request(c.req.raw));
-	} catch (e) {
-		console.error("Error in auth handler:", e);
-		throw e;
+app.on(["POST", "GET"], "/api/auth/*", async (c) => {
+	const auth = getAuth(c);
+	// 受け取ったままのリクエストはヘッダーを書き換えられず、モバイル向けの
+	// expo プラグインが Origin を足すところで失敗するので、作り直して渡す。
+	const response = await auth.handler(new Request(c.req.raw));
+	// better-auth が応答にしてしまう 500 は、ここでしか気づけない
+	if (response.status >= 500) {
+		logError("auth.error_response", undefined, {
+			requestId: requestIdOf(c.req.raw),
+			status: response.status,
+		});
 	}
+	return response;
 });
 
 app.post("/api/webhooks/polar", handlePolarWebhook);
@@ -124,15 +149,22 @@ app.get("/", (c) => {
 	return c.text("Hello Hono on Cloudflare Workers!");
 });
 
-app.get("/health", (c) => {
-	return c.json({ status: "ok" });
-});
+app.route("/health", health);
 
 // fetch(HTTP) と queue(AI補完 consumer) を1つのWorkerでエクスポートする。
 // AppType は typeof routes を維持するので RPC 型は壊れない。
 // （Hono と workers-types の Request/Response 型差を避けるため satisfies は付けない）
 export default {
-	fetch: app.fetch,
+	fetch: async (...args: Parameters<typeof app.fetch>) => {
+		try {
+			return await app.fetch(...args);
+		} catch (error) {
+			// Error でない値が投げられると onError を素通りし、実行環境が値ごとログに出す
+			const requestId = requestIdOf(args[0] as Request);
+			logError("request.failed", error, { requestId });
+			return internalError(requestId);
+		}
+	},
 	queue: handleWordCompletionQueue,
 };
 export type AppType = typeof routes;

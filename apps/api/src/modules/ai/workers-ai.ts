@@ -1,5 +1,6 @@
 import { parseSSE } from "@hudeato/shared";
 import { EMBEDDING_DIM } from "../../db/word-schema";
+import { logError, logWarn } from "../../lib/log";
 import {
 	MEANING_INSTRUCTIONS,
 	MEANING_JSON_SCHEMA,
@@ -139,12 +140,12 @@ export const createWorkersAiGenerator = (ai: AiClient): MeaningGenerator => ({
 		} catch (error) {
 			// 本文が出たあとの失敗は、書きかけを捨てて失敗にする
 			if (hasText || options?.signal?.aborted) throw error;
-			console.error("failed to read Workers AI stream", error);
+			logError("ai.stream_read_failed", error);
 		}
 		if (hasText) return;
 
 		// ストリームから本文を読めない形なら、一括の応答で取り直す
-		console.warn("no text in Workers AI stream, falling back to non-streaming");
+		logWarn("ai.stream_without_text");
 		yield extractResponseText(
 			await ai.run(WORKERS_AI_COMPLETION_MODEL, inputs),
 		);

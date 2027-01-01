@@ -5,6 +5,11 @@ import { TTS_TEXT_MAX_LENGTH } from "@hudeato/schema";
 import { Bindings, WordsRouteVariables } from "../types";
 import { synthesizeSpeech } from "../modules/tts/service";
 import { handleZodError } from "../utils/error-validator";
+import {
+	consumeRateLimit,
+	retryAfterSeconds,
+	TTS_SYNTHESIS_BUCKET,
+} from "../utils/rate-limiter";
 
 // GET /api/v1/tts のクエリ（読み上げるテキストと言語）。
 const TtsQuerySchema = z.object({
@@ -24,6 +29,17 @@ const tts = new Hono<{ Bindings: Bindings; Variables: WordsRouteVariables }>().g
 			apiKey: c.env.GOOGLE_TTS_API_KEY,
 			text,
 			lang,
+			allowSynthesis: async () => {
+				const { redisParams } = c.var;
+				if (!redisParams) return true;
+				const { success, reset } = await consumeRateLimit(
+					redisParams,
+					TTS_SYNTHESIS_BUCKET,
+					c.get("userId"),
+				);
+				if (!success) c.header("Retry-After", retryAfterSeconds(reset));
+				return success;
+			},
 		});
 
 		if (!result.ok) {

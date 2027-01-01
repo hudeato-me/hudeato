@@ -3,6 +3,7 @@ import {
 	WordSetPresetSchema,
 	type WordSetPreset,
 } from "@hudeato/schema";
+import { logError } from "../../lib/log";
 import { Db } from "../../types/words-route-type";
 import { findPublishedPresetFields, findPublishedPresets } from "./repository";
 
@@ -14,10 +15,11 @@ export const getPresets = async (db: Db): Promise<WordSetPreset[]> => {
 	return rows.flatMap((row) => {
 		const parsed = WordSetPresetSchema.safeParse(row);
 		if (parsed.success) return [parsed.data];
-		console.error(
-			`プリセット ${row.id} の内容が正しくないため、一覧から除きました`,
-			parsed.error.issues,
-		);
+		// 中身は載せず、どの項目が合わないかだけを残す
+		logError("preset.invalid", parsed.error, {
+			presetId: row.id,
+			fields: parsed.error.issues.map((issue) => issue.path.join(".")).join(","),
+		});
 		return [];
 	});
 };
@@ -28,10 +30,10 @@ export const getPublishedPreset = async (db: Db, presetId: string) => {
 	if (!row) return null;
 	const visibleFields = PresetVisibleFieldsSchema.safeParse(row.visibleFields);
 	if (!visibleFields.success) {
-		console.error(
-			`プリセット ${row.id} の項目が正しくありません`,
-			visibleFields.error.issues,
-		);
+		logError("preset.invalid", visibleFields.error, {
+			presetId: row.id,
+			fields: "visibleFields",
+		});
 		return null;
 	}
 	return { id: row.id, visibleFields: visibleFields.data };

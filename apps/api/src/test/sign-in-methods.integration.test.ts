@@ -175,8 +175,9 @@ describe("パスワードの再設定", () => {
 		await Promise.all(failing.background);
 
 		expect(response.status).toBe(200);
-		expect(consoleError.mock.calls.flat().join(" ")).toContain("E_DELIVERY_FAILED");
-		expect(consoleError.mock.calls.flat().join(" ")).not.toContain("secret@");
+		const logged = JSON.stringify(consoleError.mock.calls);
+		expect(logged).toContain("E_DELIVERY_FAILED");
+		expect(logged).not.toContain("secret@");
 		consoleError.mockRestore();
 		await failing.cleanup();
 	});

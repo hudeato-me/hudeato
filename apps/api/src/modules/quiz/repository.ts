@@ -1,6 +1,11 @@
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import type { QuizDirection, QuizScope } from "@hudeato/schema";
+import {
+	QuizAnswerResponseSchema,
+	type QuizDirection,
+	type QuizScope,
+} from "@hudeato/schema";
+import type { z } from "zod";
 import {
 	quizSession,
 	reviewState,
@@ -11,6 +16,13 @@ import {
 } from "../../db";
 import { Db } from "../../types/words-route-type";
 import {
+	clientReviewConflict,
+	findClientReview,
+	saveClientReview,
+	type ClientReviewKey,
+} from "../study/client-review";
+import {
+	answerableMeaning,
 	recalcMasteredInTx,
 	saveReviewInTx,
 	studyPriority,
@@ -43,7 +55,8 @@ export const findQuizCandidates = async (
 	const conditions = [
 		eq(word.userId, userId),
 		eq(word.wordSetId, wordSetId),
-		ne(wordMeaning.meaning, ""),
+		// 意味が空の行（以前の「意味なし」を含む）は、問題にも選択肢にも使わない
+		answerableMeaning,
 	];
 	if (scope === "unanswered") {
 		conditions.push(eq(wordMeaning.isRemembered, false));
@@ -116,12 +129,20 @@ export const findNearestWordIdsForWord = async (
 // クイズの回答記録・解説取得。
 // ---------------------------------------------------------------------------
 
+const RecordedAnswerSchema = QuizAnswerResponseSchema.omit({ success: true });
+type RecordedAnswer = z.infer<typeof RecordedAnswerSchema>;
+
+// 同じ clientReviewId で記録済みなら、そのときの言葉と応答を返す
+export const findRecordedAnswer = (db: Pick<Db, "select">, key: ClientReviewKey) =>
+	findClientReview(db, key, RecordedAnswerSchema);
+
 // 回答結果を1トランザクションで記録する。
 // (a) study.saveReviewInTx で review_log 追記 + review_state 更新
 // (b) 回答した meaning の isRemembered を正誤に応じて更新
 // (c) その単語の全 meaning の isRemembered を集計し、word.isMastered を再計算
 //     （全て true かつ meaning が1件以上 → true、それ以外 → false）
 // 呼び出し元で対象 word/meaning の所有・整合性確認を済ませている前提。
+// key を渡すと、同じ ID の2回目以降は何も変えず最初の応答を返す。
 export const saveQuizAnswer = async (
 	db: Db,
 	params: {
@@ -130,9 +151,19 @@ export const saveQuizAnswer = async (
 		meaningId: string;
 		correct: boolean;
 	},
-) => {
+	key?: ClientReviewKey,
+): Promise<RecordedAnswer> => {
 	return db.transaction(async (tx) => {
-		const reviewState = await saveReviewInTx(tx, {
+		if (key) {
+			// 送り直しが重なっても、書き込みは順に進むのでここで気づける
+			const recorded = await findRecordedAnswer(tx, key);
+			if (recorded) {
+				if (!recorded.response) throw clientReviewConflict();
+				return recorded.response;
+			}
+		}
+
+		const saved = await saveReviewInTx(tx, {
 			logId: params.logId,
 			wordId: params.wordId,
 			meaningId: params.meaningId,
@@ -147,7 +178,18 @@ export const saveQuizAnswer = async (
 
 		const isMastered = await recalcMasteredInTx(tx, params.wordId);
 
-		return { reviewState, isRemembered: params.correct, isMastered };
+		const response: RecordedAnswer = {
+			reviewState: {
+				meaningId: saved.meaningId,
+				intervalDays: saved.intervalDays,
+				easeFactor: saved.easeFactor,
+				nextReviewAt: saved.nextReviewAt ? saved.nextReviewAt.getTime() : null,
+			},
+			isRemembered: params.correct,
+			isMastered,
+		};
+		if (key) await saveClientReview(tx, key, params.wordId, response);
+		return response;
 	});
 };
 
@@ -207,9 +249,8 @@ export const findWordSetForUser = async (
 };
 
 // クイズセッションを1件挿入する。
-// createdAt はレスポンスと一致させるため呼び出し元(service)で採番した値をそのまま保存する
-// （このリポジトリでは .returning() を使わない既存流儀のため、DB default 任せだと
-// 挿入直後の正確な値をレスポンスに使えない）。
+// createdAt はレスポンスと一致させるため呼び出し元(service)で採番した値をそのまま保存する。
+// 同じ clientSessionId の記録があれば何もせず false を返す。
 export const insertQuizSession = async (
 	db: Db,
 	params: {
@@ -223,9 +264,44 @@ export const insertQuizSession = async (
 		totalCount: number;
 		itemsJson: string;
 		createdAt: Date;
+		clientSessionId?: string;
 	},
 ) => {
-	await db.insert(quizSession).values(params);
+	const inserted = await db
+		.insert(quizSession)
+		.values(params)
+		.onConflictDoNothing({
+			target: [quizSession.userId, quizSession.clientSessionId],
+		})
+		.returning({ id: quizSession.id });
+	return inserted.length > 0;
+};
+
+// 送り直された挑戦の、記録済みの行を引く
+export const findQuizSessionByClientId = async (
+	db: Db,
+	userId: string,
+	clientSessionId: string,
+) => {
+	const [recorded] = await db
+		.select({
+			id: quizSession.id,
+			wordSetId: quizSession.wordSetId,
+			scope: quizSession.scope,
+			direction: quizSession.direction,
+			timeLimitSeconds: quizSession.timeLimitSeconds,
+			correctCount: quizSession.correctCount,
+			totalCount: quizSession.totalCount,
+			createdAt: quizSession.createdAt,
+		})
+		.from(quizSession)
+		.where(
+			and(
+				eq(quizSession.userId, userId),
+				eq(quizSession.clientSessionId, clientSessionId),
+			),
+		);
+	return recorded;
 };
 
 // クイズセッション履歴一覧をサマリ列のみで取得する(itemsJsonは含めない・作成日時降順・limit件)。

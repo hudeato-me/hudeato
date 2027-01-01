@@ -62,7 +62,8 @@ describe("runCompletionJob", () => {
 				yield JSON.stringify({ meanings: [{ meaning: "遅れて届いた意味" }] });
 			},
 		};
-		const send = vi.fn(async () => {});
+		const order: string[] = [];
+		const send = vi.fn(async () => void order.push("send"));
 		const controller = new AbortController();
 
 		const job = runCompletionJob(
@@ -70,7 +71,12 @@ describe("runCompletionJob", () => {
 				db,
 				generator,
 				cache,
-				quota: { reserve: async () => async () => {} },
+				quota: {
+					reserve: async () => async () => {
+						await new Promise((resolve) => setTimeout(resolve, 5));
+						order.push("release");
+					},
+				},
 				queue: { send } as unknown as Queue<WordCompletionMessage>,
 			},
 			message,
@@ -80,6 +86,8 @@ describe("runCompletionJob", () => {
 
 		await expect(job).resolves.toBe("retrying");
 		expect(send).toHaveBeenCalledWith(message);
+		// 何も得られなかった分は、引き継ぐ前に返し終える（Worker が打ち切られても数えたままにしない）
+		expect(order).toEqual(["release", "send"]);
 		// 打ち切ったあとに生成が届いても書き込まない
 		finish();
 		await new Promise((resolve) => setTimeout(resolve, 30));

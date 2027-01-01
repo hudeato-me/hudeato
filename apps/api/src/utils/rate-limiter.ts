@@ -1,10 +1,10 @@
 import { createMiddleware } from "hono/factory";
 import { Ratelimit } from "@upstash/ratelimit";
-import { getRedis } from "../lib/redis/redis";
+import { getRedis, type RedisParams } from "../lib/redis/redis";
 import { Bindings, WordsRouteVariables } from "../types";
 
 // レート制限の枠。枠ごとに別々に数える。
-type RateLimitBucket = {
+export type RateLimitBucket = {
     // Redis のキーの接頭辞（枠どうしが同じカウンタを使わないようにする）
     prefix: string;
     requestsPerMinute: number;
@@ -36,12 +36,61 @@ const WORD_LOOKUP_BUCKET: RateLimitBucket = {
 
 const WORD_LOOKUP_PATH_PATTERN = /\/v1\/sets\/[^/]+\/words\/lookup$/;
 
+// 学習（出題・回答・解説・単語帳）の枠。
+// 速く解き続けると1問で2〜3回呼ぶので、読み取りと軽い記録だけのこれらは別に数える。
+// 学習で使った分が、言葉の登録や AI 生成の枠を減らすこともない。
+const STUDY_BUCKET: RateLimitBucket = {
+    prefix: "ratelimit:study",
+    requestsPerMinute: 600,
+};
+
+const STUDY_PATH_PATTERN = /\/v1\/(quiz|cards|study)\//;
+
+// 読み上げの枠。単語帳は1枚で表と裏の2回呼ぶ。
+const TTS_BUCKET: RateLimitBucket = {
+    prefix: "ratelimit:tts",
+    requestsPerMinute: 300,
+};
+
+const TTS_PATH_PATTERN = /\/v1\/tts$/;
+
+// 読み上げのうち、キャッシュに無くて Google の有料 API を呼ぶ分の枠。
+export const TTS_SYNTHESIS_BUCKET: RateLimitBucket = {
+    prefix: "ratelimit:tts-synthesis",
+    requestsPerMinute: 120,
+};
+
+// ログインなしで読める料金の枠（IP ごと）。紹介ページを開くたびに1回呼ばれる。
+export const PUBLIC_PLANS_BUCKET: RateLimitBucket = {
+    prefix: "ratelimit:public-plans",
+    requestsPerMinute: 60,
+};
+
 // リクエストがどの枠で数えられるかを決める。
 export const rateLimitBucketFor = (method: string, path: string): RateLimitBucket => {
     if (method === "POST" && CARD_SWIPE_PATH_PATTERN.test(path)) return CARD_SWIPE_BUCKET;
     if (method === "GET" && WORD_LOOKUP_PATH_PATTERN.test(path)) return WORD_LOOKUP_BUCKET;
+    if (method === "GET" && TTS_PATH_PATTERN.test(path)) return TTS_BUCKET;
+    if (STUDY_PATH_PATTERN.test(path)) return STUDY_BUCKET;
     return DEFAULT_BUCKET;
 };
+
+// 枠を1回分使う。success が false なら上限を超えている。
+export const consumeRateLimit = (
+    redisParams: RedisParams,
+    bucket: RateLimitBucket,
+    identifier: string,
+) =>
+    new Ratelimit({
+        redis: getRedis(redisParams),
+        prefix: bucket.prefix,
+        limiter: Ratelimit.slidingWindow(bucket.requestsPerMinute, "1 m"),
+        ephemeralCache: new Map(),
+    }).limit(identifier);
+
+// Retry-After に入れる秒数（枠が空くまで）
+export const retryAfterSeconds = (reset: number) =>
+    Math.max(1, Math.ceil((reset - Date.now()) / 1000)).toString();
 
 export const rateLimiter = createMiddleware<{
     Bindings: Bindings;
@@ -52,28 +101,25 @@ export const rateLimiter = createMiddleware<{
         return next();
     }
 
-    const redis = getRedis(redisParams);
     const bucket = rateLimitBucketFor(c.req.method, c.req.path);
-    // レイトリミットを設ける関数を定義
-    const ratelimit = new Ratelimit({
-        redis: redis,
-        prefix: bucket.prefix,
-        limiter: Ratelimit.slidingWindow(bucket.requestsPerMinute, "1 m"),
-        ephemeralCache: new Map(),
-    });
     // ユーザーIDを取得
     const identifier = c.get("userId");
     if (!identifier) {
         return c.json({ error: "Unauthorized" }, 401);
     }
     // 取得したユーザーIDに対してレイトリミットを適用
-    const { success, limit, remaining, reset } = await ratelimit.limit(identifier);
+    const { success, limit, remaining, reset } = await consumeRateLimit(
+        redisParams,
+        bucket,
+        identifier,
+    );
     // レイトリミットのヘッダーを設定
     c.header("X-RateLimit-Limit", limit.toString());
     c.header("X-RateLimit-Remaining", remaining.toString());
     c.header("X-RateLimit-Reset", reset.toString());
     // レイトリミットを超えていたらエラーを返す
     if (!success) {
+        c.header("Retry-After", retryAfterSeconds(reset));
         return c.json({ error: "Too Many Requests" }, 429);
     }
 

@@ -153,14 +153,18 @@ export const QuizResponseSchema = z.object({
 });
 export type QuizResponse = z.infer<typeof QuizResponseSchema>;
 
+// 学習の記録1件ごとにクライアントが作る ID（冪等キー）。応答が届かず送り直しても、
+// 同じ人の同じ ID は記録を増やさず、最初の応答を返す。別の記録に使い回すと 409。
+export const ClientRecordIdSchema = z.string().uuid();
+export type ClientRecordId = z.infer<typeof ClientRecordIdSchema>;
+
 // POST /quiz/:setId/answer のリクエスト。正誤判定はクライアント側で行い、結果だけを記録する。
-// clientReviewId はクライアントが1回の回答ごとに作る ID。応答が届かず送り直しても、
-// 同じ ID の2回目以降は記録を増やさず、最初の応答を返す。
+// clientReviewId は回答1回ごとの ID。
 export const QuizAnswerRequestSchema = z.object({
 	wordId: z.string().min(1),
 	meaningId: z.string().min(1),
 	correct: z.boolean(),
-	clientReviewId: z.string().uuid().optional(),
+	clientReviewId: ClientRecordIdSchema.optional(),
 });
 export type QuizAnswerRequest = z.infer<typeof QuizAnswerRequestSchema>;
 
@@ -219,8 +223,8 @@ export const QuizSessionCreateRequestSchema = z.object({
 	direction: QuizDirectionSchema,
 	timeLimitSeconds: QuizTimeLimitSchema,
 	items: z.array(QuizSessionItemSchema).min(1).max(20),
-	// 1回の挑戦ごとにクライアントが作る ID。clientReviewId と同じ考え方で、送り直しを重ねない
-	clientSessionId: z.string().uuid().optional(),
+	// 挑戦1回ごとの ID
+	clientSessionId: ClientRecordIdSchema.optional(),
 });
 export type QuizSessionCreateRequest = z.infer<typeof QuizSessionCreateRequestSchema>;
 
@@ -304,12 +308,11 @@ export type CardsBatchResponse = z.infer<typeof CardsBatchResponseSchema>;
 
 // POST /cards/:setId/swipe のリクエスト。
 // remembered=true(右スワイプ:知っている) / false(左スワイプ:まだ知らない)。
-// clientReviewId はクライアントが1回のスワイプごとに作る ID。応答が届かず送り直しても、
-// 同じ人の同じ ID は二度記録せず、最初の応答を返す。別の言葉に使い回すと 409。
+// clientReviewId はスワイプ1回ごとの ID。
 export const CardSwipeRequestSchema = z.object({
 	wordId: z.string().min(1),
 	remembered: z.boolean(),
-	clientReviewId: z.string().uuid().optional(),
+	clientReviewId: ClientRecordIdSchema.optional(),
 });
 export type CardSwipeRequest = z.infer<typeof CardSwipeRequestSchema>;
 

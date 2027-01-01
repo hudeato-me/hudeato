@@ -1,5 +1,10 @@
 // 学習の記録（単語帳の仕分け・取り消し、クイズの回答と結果）の送信。
-import type { CardSwipeRequest, QuizAnswerRequest, QuizSessionCreateRequest } from '@hudeato/schema'
+import type {
+  CardSwipeRequest,
+  ClientRecordId,
+  QuizAnswerRequest,
+  QuizSessionCreateRequest,
+} from '@hudeato/schema'
 import type { QueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { client, errorStatus, parseResponse } from '~/lib/api-client'
@@ -7,12 +12,15 @@ import { createOutbox, type OutboxEntry } from '~/lib/outbox'
 import { studyOutboxKey } from '~/lib/query-client'
 import type { useToast } from '~/ui/Toast'
 
-// clientReviewId と clientSessionId は、送るときに記録の id を付ける。
-// 同じ id は何度送っても、サーバーが1回だけ記録する
+// 冪等キーは送るときに記録の id（ClientRecordId）を付けるので、積む側は持たない
+type SwipeBody = Omit<CardSwipeRequest, 'clientReviewId'>
+type AnswerBody = Omit<QuizAnswerRequest, 'clientReviewId'>
+type SessionBody = Omit<QuizSessionCreateRequest, 'clientSessionId'>
+
 type StudyRecord =
-  | { kind: 'swipe'; setId: string; body: Omit<CardSwipeRequest, 'clientReviewId'> }
-  | { kind: 'answer'; setId: string; body: Omit<QuizAnswerRequest, 'clientReviewId'> }
-  | { kind: 'session'; setId: string; body: Omit<QuizSessionCreateRequest, 'clientSessionId'> }
+  | { kind: 'swipe'; setId: string; body: SwipeBody }
+  | { kind: 'answer'; setId: string; body: AnswerBody }
+  | { kind: 'session'; setId: string; body: SessionBody }
   | { kind: 'undo'; setId: string; swipeId: string; reviewLogIds?: string[] }
 
 const send = ({ id, payload }: OutboxEntry<StudyRecord>): Promise<unknown> => {
@@ -113,15 +121,15 @@ export function createStudyRecords(
   })
 
   const push = (payload: StudyRecord) => {
-    const id = randomUUID()
+    const id: ClientRecordId = randomUUID()
     outbox.push({ id, payload })
     return id
   }
 
   return {
-    swipe: (setId: string, body: CardSwipeRequest) => push({ kind: 'swipe', setId, body }),
-    answer: (setId: string, body: QuizAnswerRequest) => push({ kind: 'answer', setId, body }),
-    session: (setId: string, body: QuizSessionCreateRequest) =>
+    swipe: (setId: string, body: SwipeBody) => push({ kind: 'swipe', setId, body }),
+    answer: (setId: string, body: AnswerBody) => push({ kind: 'answer', setId, body }),
+    session: (setId: string, body: SessionBody) =>
       push({ kind: 'session', setId, body }),
     undo(setId: string, swipeId: string) {
       // まだ送り出していなければ、無かったことにできる

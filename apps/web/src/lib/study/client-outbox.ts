@@ -1,6 +1,7 @@
 import type {
     CardSwipeRequest,
     CardSwipeResponse,
+    ClientRecordId,
     QuizAnswerRequest,
     QuizSessionCreateRequest,
 } from '@hudeato/schema'
@@ -15,7 +16,7 @@ import { dropQuizDecks } from './quiz-deck'
 import { createEntryStore } from './outbox-store'
 
 export type StudyRecord =
-    // clientReviewId と clientSessionId は、送るときに記録の id を付ける。
+    // clientReviewId と clientSessionId は、送るときに記録の id（ClientRecordId）を付ける。
     // 同じ id は何度送っても1回だけ記録されるので、送り直しや他のタブと重なっても増えない
     | { kind: 'answer'; setId: string; body: Omit<QuizAnswerRequest, 'clientReviewId'> }
     | { kind: 'swipe'; setId: string; body: Omit<CardSwipeRequest, 'clientReviewId'> }
@@ -157,7 +158,10 @@ export function discardStudyOutbox(userId: string) {
 
 /** 記録を積む。返した id（records と同じ並び）で取り下げ・取り消し・行き先の確認ができる */
 export function recordStudy(outbox: Outbox<StudyRecord>, records: StudyRecord[]): string[] {
-    const entries = records.map((payload) => ({ id: crypto.randomUUID(), payload }))
+    const entries = records.map((payload) => {
+        const id: ClientRecordId = crypto.randomUUID()
+        return { id, payload }
+    })
     // 出題の順番が変わるので、先読みしておいた問題は捨てる
     dropQuizDecks()
     outbox.push(...entries)

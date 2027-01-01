@@ -37,7 +37,7 @@ export function AnywhereSection() {
             <div>
               <h3 className="font-lp text-lg font-bold text-slate-800">どの Web ページでも</h3>
               <p className="mt-2 mb-3 leading-loose">
-                ブラウザ拡張機能を入れると、ページの言葉を選ぶだけで集められます。出会った文と、ページのタイトル・URL もいっしょに残ります。
+                パソコンの Chrome と Edge に拡張機能を入れると、言葉を選んで右クリックし、「集める」を押すだけで残せます。選んだそばに「集める」ボタンを出すこともできます。出会った文と、ページのタイトル・URL もいっしょに残ります。
               </p>
               <StoreLink href={STORE_LINKS.extension} label="拡張機能を追加する" />
             </div>

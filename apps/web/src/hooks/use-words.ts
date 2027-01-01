@@ -1,5 +1,6 @@
 import {
 	keepPreviousData,
+	queryOptions,
 	useInfiniteQuery,
 	useMutation,
 	useQuery,
@@ -194,17 +195,18 @@ export const useDashboard = (wordSetId: string, enabled = true) =>
 	})
 
 // wordSet一覧の取得
-export const useWordSets = (enabled = true) =>
-	useQuery({
-		queryKey: wordSetKeys.all,
-		queryFn: async () => {
+export const wordSetsQuery = queryOptions({
+	queryKey: wordSetKeys.all,
+	queryFn: async () => {
 
-			const res = await client.api.v1.sets.$get();
-			return readJson<InferResponseType<typeof client.api.v1.sets.$get, 200>>(res)
-		},
-		staleTime: 1000 * 60 * 5, // 5分キャッシュ
-		enabled,
-	});
+		const res = await client.api.v1.sets.$get();
+		return readJson<InferResponseType<typeof client.api.v1.sets.$get, 200>>(res)
+	},
+	staleTime: 1000 * 60 * 5, // 5分キャッシュ
+});
+
+export const useWordSets = (enabled = true) =>
+	useQuery({ ...wordSetsQuery, enabled });
 
 // 単語の検索
 export const useSearchWords = (wordSetId: string, q: string, enabled = true) =>

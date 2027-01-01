@@ -11,13 +11,13 @@ export function RecentWordItem({ word, meaning, onClick }: RecentWordItemProps) 
   return (
     <HapticButton
       onClick={() => {
-        haptic('medium')
+        haptic('light')
         onClick?.()
       }}
-      className="block w-full rounded-card border border-line bg-paper-raised px-5 py-4 text-left shadow-paper transition-[transform,background-color] hover:bg-paper-sunken active:scale-[0.99] motion-reduce:active:scale-100"
+      className="flex min-h-14 w-full flex-col justify-center gap-0.5 px-4 py-2 text-left transition-colors hover:bg-wash active:bg-wash-strong focus-visible:-outline-offset-2"
     >
-      <div className="font-word text-xl leading-snug break-words">{word}</div>
-      <p className="mt-1 truncate text-sm text-ink-muted">{meaning}</p>
+      <span className="w-full truncate font-word text-[17px] leading-6">{word}</span>
+      <span className="w-full truncate text-[13px] leading-5 text-ink-muted">{meaning}</span>
     </HapticButton>
   )
 }

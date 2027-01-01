@@ -1,7 +1,9 @@
 interface ActivityDotProps {
   seed: number
   level: number
-  dateStr?: string
+  /** 指したときに出す日付と数 */
+  label?: string
+  isToday?: boolean
 }
 
 function seededRandom(seed: number) {
@@ -29,7 +31,7 @@ function createBrushBlobPath(seed: number, cx: number, cy: number, radius: numbe
   }, '') + ' Z'
 }
 
-export function ActivityDot({ seed, level, dateStr }: ActivityDotProps) {
+export function ActivityDot({ seed, level, label, isToday }: ActivityDotProps) {
   const opacityMap = [0.08, 0.22, 0.38, 0.55, 0.72]
   const normalizedLevel = Math.min(Math.max(level, 0), opacityMap.length - 1)
   const opacity = opacityMap[normalizedLevel]
@@ -58,12 +60,17 @@ export function ActivityDot({ seed, level, dateStr }: ActivityDotProps) {
 
   return (
     <div className="relative group flex items-center justify-center h-[var(--cell-size)] w-[var(--cell-size)]">
-      <svg viewBox="0 0 20 20" className="w-full h-full text-black">
+      <svg aria-hidden="true" viewBox="0 0 20 20" className="w-full h-full text-ink">
         <defs>
           <filter id={blurId} x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="0.45" />
           </filter>
         </defs>
+
+        {/* 今日の升は細い輪で示す */}
+        {isToday && (
+          <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1" opacity="0.55" />
+        )}
 
         <g filter={`url(#${blurId})`}>
           <path d={corePath} fill="currentColor" opacity={Math.max(opacity - 0.1, 0.08)} />
@@ -71,9 +78,9 @@ export function ActivityDot({ seed, level, dateStr }: ActivityDotProps) {
           <path d={washPathB} fill="currentColor" opacity={Math.max(opacity - 0.24, 0.05)} />
         </g>
       </svg>
-      {dateStr && (
-        <div className="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-neutral-800 text-white text-[10px] px-2 py-1 rounded-md z-50 whitespace-nowrap shadow-md">
-          {dateStr}
+      {label && (
+        <div className="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-ink text-paper text-[10px] px-2 py-1 rounded-md z-50 whitespace-nowrap shadow-md">
+          {label}
         </div>
       )}
     </div>

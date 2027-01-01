@@ -113,10 +113,15 @@ const boxOf = (element: Element, cover: Element | null) => {
   return box
 }
 
+// 同じ言葉の場所がいくつもあるときは、画面の上にある方（ホームなら言葉の紙）を採る。
+// 描かれた順にすると、あとから置かれる側に着地できない
+const inDocumentOrder = ([a]: [Element, unknown], [b]: [Element, unknown]) =>
+  a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+
 const findTarget = (ids: string[], cover: Element | null) =>
   pickTarget(
     ids.map((id) =>
-      [...(targets.get(id) ?? [])].map(([element, kind]) => ({
+      [...(targets.get(id) ?? [])].sort(inDocumentOrder).map(([element, kind]) => ({
         value: { element: element as HTMLElement, kind },
         box: boxOf(element, cover),
       })),
@@ -334,7 +339,10 @@ function launch({ text, from, to, cover = null }: FlightRequest) {
     frames++
     const found = findTarget([ids[0]], cover)
     const fallback = !found?.onScreen && frames >= TARGET_WAIT_FRAMES ? findTarget(ids, cover) : null
-    const isReady = found?.onScreen || (fallback?.onScreen && fallback.value.kind === 'slot')
+    // 言葉を置き途中の紙があれば、そこへ着地できるように待つ
+    const isReady =
+      !document.querySelector('[data-placing]') &&
+      (found?.onScreen || (fallback?.onScreen && fallback.value.kind === 'slot'))
     if (!isReady && performance.now() - startedAt < TARGET_WAIT_MS) {
       frame = requestAnimationFrame(waitForTarget)
       return

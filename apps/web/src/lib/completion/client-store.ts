@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { onUserCacheClear } from '~/lib/query-client'
 import { lookupWord, postCompleteStream, postWordStream } from '~/lib/words/api'
 import { createCompletionStore, type CompletionStore } from './store'
 
@@ -18,5 +19,5 @@ export function completionStoreFor(queryClient: QueryClient): CompletionStore {
   return store
 }
 
-/** 持ち主が変わるとき、読んでいるストリームを止めて忘れる */
-export const resetCompletionStore = (queryClient: QueryClient) => stores.get(queryClient)?.reset()
+// 持ち主が変わるとき、読んでいるストリームを止めて忘れる
+onUserCacheClear((queryClient) => stores.get(queryClient)?.reset())

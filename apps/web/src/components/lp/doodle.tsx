@@ -1,5 +1,7 @@
 import { createContext, useContext, useId, type CSSProperties, type ReactNode } from 'react'
 import { motion, useReducedMotion, type Variants } from 'motion/react'
+import { cn } from '~/lib/cn'
+import { DURATION, EASE_BRUSH, TRANSITION } from '~/lib/motion'
 
 // LP のイラストは「インクの線 + 1〜2色のベタ塗り」で統一する。
 // 線はスクロールで画面に入ったときに一筆ずつ描かれる（= 筆跡）。
@@ -20,40 +22,31 @@ export const DOODLE = {
   muted: '#94a3b8',
 } as const
 
-const EASE_DRAW = [0.65, 0, 0.35, 1] as const
-const EASE_POP = [0.34, 1.56, 0.64, 1] as const
+/** 挿絵の線1本を引く時間(秒)。UI の線より長くして、筆の運びを見せる */
+const DRAW_SECONDS = DURATION.brush * 2
 
 type Timing = { delay: number; instant: boolean; duration?: number }
 
 const drawVariants: Variants = {
   hidden: { pathLength: 0, opacity: 0 },
-  visible: ({ delay, instant, duration = 0.7 }: Timing) => ({
+  visible: ({ delay, instant, duration = DRAW_SECONDS }: Timing) => ({
     pathLength: 1,
     opacity: 1,
     transition: instant
-      ? { duration: 0 }
+      ? TRANSITION.instant
       : {
-          pathLength: { delay, duration, ease: EASE_DRAW },
+          pathLength: { delay, duration, ease: EASE_BRUSH },
           opacity: { delay, duration: 0.01 },
         },
   }),
 }
 
-const popVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.6 },
+/** 塗りと文字は、その場で墨が乗るように現れる */
+const inkVariants: Variants = {
+  hidden: { opacity: 0 },
   visible: ({ delay, instant }: Timing) => ({
     opacity: 1,
-    scale: 1,
-    transition: instant ? { duration: 0 } : { delay, duration: 0.55, ease: EASE_POP },
-  }),
-}
-
-const fadeVariants: Variants = {
-  hidden: { opacity: 0, y: 4 },
-  visible: ({ delay, instant }: Timing) => ({
-    opacity: 1,
-    y: 0,
-    transition: instant ? { duration: 0 } : { delay, duration: 0.45, ease: 'easeOut' },
+    transition: instant ? TRANSITION.instant : { ...TRANSITION.enter, delay },
   }),
 }
 
@@ -89,7 +82,7 @@ export function Doodle({
         viewBox={viewBox}
         role="img"
         aria-label={label}
-        className={className}
+        className={cn('font-lp', className)}
         initial="hidden"
         // 動きを減らす設定では、画面に入るのを待たず描き終えた状態をすぐに見せる
         {...(instant
@@ -150,7 +143,7 @@ export function Ink({
   )
 }
 
-/** ベタ塗り。ぽんっと弾むように現れる */
+/** ベタ塗り */
 export function Paint({
   d,
   delay = 0,
@@ -178,7 +171,7 @@ export function Paint({
       strokeWidth={stroke ? width : undefined}
       strokeDasharray={dash}
       strokeLinecap="round"
-      variants={popVariants}
+      variants={inkVariants}
       className="lp-reveal"
       custom={useTiming(delay)}
     />
@@ -223,7 +216,7 @@ export function Label({
       fill={color}
       textAnchor={anchor}
       style={style}
-      variants={fadeVariants}
+      variants={inkVariants}
       className="lp-reveal"
       custom={useTiming(delay)}
     >
@@ -239,24 +232,20 @@ export function Sparkle({
   size,
   color,
   delay = 0,
-  twinkleDelay = 0,
 }: {
   x: number
   y: number
   size: number
   color: string
   delay?: number
-  twinkleDelay?: number
 }) {
   const s = size
   const k = s * 0.18
   const d = `M0 ${-s} C${k} ${-k} ${k} ${-k} ${s} 0 C${k} ${k} ${k} ${k} 0 ${s} C${-k} ${k} ${-k} ${k} ${-s} 0 C${-k} ${-k} ${-k} ${-k} 0 ${-s} Z`
   return (
     <g transform={`translate(${x} ${y})`}>
-      <g className="doodle-twinkle" style={{ animationDelay: `${twinkleDelay}s` }}>
-        <Paint d={d} color={color} delay={delay} />
-        <Ink d={d} delay={delay} width={2} />
-      </g>
+      <Paint d={d} color={color} delay={delay} />
+      <Ink d={d} delay={delay} width={2} />
     </g>
   )
 }

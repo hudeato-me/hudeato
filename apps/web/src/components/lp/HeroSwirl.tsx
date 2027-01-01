@@ -15,7 +15,7 @@ export function HeroSwirl({ className }: { className?: string }) {
         <Paint d={circle(22, 128, 1.8)} color={C.pink} delay={1.3} />
       </Wobble>
       <Sparkle x={116} y={38} size={8} color={C.yellow} delay={1.5} />
-      <Sparkle x={52} y={60} size={5} color={C.sky} delay={1.6} twinkleDelay={0.9} />
+      <Sparkle x={52} y={60} size={5} color={C.sky} delay={1.6} />
     </Doodle>
   )
 }

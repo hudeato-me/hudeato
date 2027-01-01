@@ -46,8 +46,8 @@ export function OneWordIllustration() {
         </Label>
       ))}
       <Sparkle x={132} y={72} size={9} color={C.yellow} delay={0.9} />
-      <Sparkle x={40} y={56} size={7} color={C.pink} delay={1} twinkleDelay={0.7} />
-      <Sparkle x={70} y={152} size={6} color={C.sky} delay={1.1} twinkleDelay={1.3} />
+      <Sparkle x={40} y={56} size={7} color={C.pink} delay={1} />
+      <Sparkle x={70} y={152} size={6} color={C.sky} delay={1.1} />
     </Doodle>
   )
 }
@@ -84,7 +84,7 @@ export function ForgettingCurveIllustration() {
           <Ink key={curve} d={curve} delay={0.3 + index * 0.45} width={3} />
         ))}
         {reviews.map((review, index) => (
-          <g key={review.x} className="doodle-float" style={{ animationDelay: `${index * 0.4}s` }}>
+          <g key={review.x}>
             <Paint d={circle(review.x, review.top, 7)} color={C.pink} delay={0.8 + index * 0.45} />
             <Ink d={circle(review.x, review.top, 7)} delay={0.8 + index * 0.45} width={2.2} />
           </g>

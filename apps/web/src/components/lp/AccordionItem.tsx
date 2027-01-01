@@ -1,37 +1,51 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { ChevronDownIcon } from './icons'
 
 export function AccordionItem({ question, answer }: { question: string; answer: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
+  const id = useId()
 
   return (
-    <div className="pointer-events-auto w-full overflow-hidden rounded-2xl border border-white/40 bg-white/30 shadow-sm backdrop-blur-md transition-all hover:bg-white/40">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex w-full items-center justify-between px-6 py-5 text-left transition-colors focus:outline-none"
-      >
-        <span className="flex items-start text-sm font-bold leading-relaxed text-slate-800">
-          <span className="mr-3 text-slate-400">Q.</span>
-          {question}
-        </span>
-        <ChevronDownIcon
-          className={`ml-4 h-5 w-5 flex-shrink-0 text-slate-400 transition-transform duration-300 ${
-            isOpen ? 'rotate-180' : ''
-          }`}
-        />
-      </button>
+    <div className="w-full rounded-2xl border border-slate-900/8 bg-white/70">
+      <h3>
+        <button
+          type="button"
+          id={`${id}-question`}
+          aria-expanded={isOpen}
+          aria-controls={`${id}-answer`}
+          onClick={() => setIsOpen(!isOpen)}
+          className="flex w-full items-center justify-between rounded-2xl px-5 py-4 text-left transition-colors hover:bg-white sm:px-6 sm:py-5"
+        >
+          <span className="flex items-start text-sm leading-relaxed font-bold text-slate-800">
+            <span aria-hidden className="mr-3 text-slate-500">
+              Q.
+            </span>
+            {question}
+          </span>
+          <ChevronDownIcon
+            aria-hidden
+            className={`ml-4 h-5 w-5 flex-shrink-0 text-slate-500 transition-transform duration-(--motion-enter) ${
+              isOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+      </h3>
 
       <div
-        className={`grid transition-[grid-template-rows] duration-300 ease-out ${
+        id={`${id}-answer`}
+        role="region"
+        aria-labelledby={`${id}-question`}
+        inert={!isOpen}
+        className={`grid transition-[grid-template-rows] duration-(--motion-enter) ${
           isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
         }`}
       >
         <div className="overflow-hidden">
-          <div className="border-t border-white/20 px-6 pb-6 pt-2 text-sm leading-loose text-slate-600">
-            <div className="flex">
-              <span className="mr-3 font-bold text-slate-400">A.</span>
-              <div>{answer}</div>
-            </div>
+          <div className="flex border-t border-slate-900/6 px-5 pt-3 pb-5 text-sm leading-loose text-slate-600 sm:px-6">
+            <span aria-hidden className="mr-3 font-bold text-slate-500">
+              A.
+            </span>
+            <div>{answer}</div>
           </div>
         </div>
       </div>

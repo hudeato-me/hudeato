@@ -27,7 +27,7 @@ export function Switch({
         >
             <span
                 className={cn(
-                    'flex h-7 w-12 rounded-full p-0.5 transition-colors duration-150',
+                    'flex h-7 w-12 rounded-full p-0.5 transition-colors',
                     // 切の状態も紙と見分けられる濃さにする
                     checked ? 'justify-end bg-ink' : 'justify-start bg-ink-faint',
                 )}

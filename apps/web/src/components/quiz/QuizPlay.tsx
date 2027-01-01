@@ -13,7 +13,7 @@ import { useQuizExplanation } from '~/hooks/use-quiz'
 import { useTtsPlayer, useVoiceEnabled } from '~/hooks/use-tts'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
-import { EASE_IN, isKeyboardInput, SPRING_UI, TRANSITION, useReducedMotion } from '~/lib/motion'
+import { isKeyboardInput, SPRING_UI, TRANSITION, useReducedMotion } from '~/lib/motion'
 import { playQuizAnswerSound, primeQuizSound } from '~/lib/quiz-sound'
 import type { QuizQuestion, QuizSessionItem, QuizTimeLimit } from '~/types'
 import { QuizChoices, type QuizAnswer } from './QuizChoices'
@@ -35,7 +35,7 @@ const PAPER = {
     sent: ({ instant, isReduced }: { instant: boolean; isReduced: boolean }) =>
         instant || isReduced
             ? { opacity: 0, transition: instant ? TRANSITION.instant : TRANSITION.fade }
-            : { x: '-112%', rotate: -4, transition: { duration: 0.16, ease: EASE_IN } },
+            : { x: '-112%', rotate: -4, transition: TRANSITION.paperOut },
 }
 
 export function QuizPlay({

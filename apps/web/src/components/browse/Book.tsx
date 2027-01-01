@@ -14,7 +14,7 @@ import {
 import { grab, positionWhileDragging, settleTarget, type Grab } from '~/lib/browse/turn'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
-import { chromeTransition, prefersReducedMotion, SPRING_SURFACE, useReducedMotion } from '~/lib/motion'
+import { chromeTransition, prefersReducedMotion, SPRING_SURFACE, useReducedMotion, TRANSITION } from '~/lib/motion'
 
 export type PageSide = 'left' | 'right' | 'single'
 
@@ -238,7 +238,7 @@ export function Book({
         <motion.div
           key={index}
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: { duration: 0.12 } }}
+          animate={{ opacity: 1, transition: TRANSITION.fade }}
           className="absolute inset-0 flex"
         >
           {spread ? (

@@ -5,7 +5,7 @@ import { SHELF_FLIGHT_ID, useFlightTarget } from '~/components/motion/flight'
 import { HapticOverlay } from '~/components/ui/haptic'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
-import { chromeTransition, SPRING_SNAP, TRANSITION } from '~/lib/motion'
+import { OFFSET, chromeTransition, SPRING_SNAP, TRANSITION } from '~/lib/motion'
 import { useCapture } from './capture-context'
 import { isActivePath, NAV_ITEMS, type NavItem } from './nav-items'
 
@@ -52,9 +52,9 @@ export function Footer({ onOpenSearch }: { onOpenSearch: () => void }) {
   return (
     <motion.nav
       aria-label="主な画面"
-      initial={{ opacity: 0, y: 24 }}
+      initial={{ opacity: 0, y: OFFSET.nav }}
       animate={{ opacity: 1, y: 0, transition: TRANSITION.enter }}
-      exit={{ opacity: 0, y: 24, transition: TRANSITION.exit }}
+      exit={{ opacity: 0, y: OFFSET.nav, transition: TRANSITION.exit }}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
     >
       <div

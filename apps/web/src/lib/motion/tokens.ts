@@ -31,6 +31,8 @@ export const DURATION = {
   paletteEnter: 0.18,
   toastEnter: 0.22,
   toastExit: 0.16,
+  /** 紙を画面の外へ送り出す。遠くまで動くぶん、退出より少し長い */
+  paperOut: 0.16,
   /** 一筆の線が引ききるまで */
   brush: 0.3,
   /** チェックの線描き */
@@ -53,6 +55,8 @@ export const OFFSET = {
   menuExit: 3,
   palette: 8,
   toast: 8,
+  /** 下部ナビが隠れる・戻る */
+  nav: 24,
   dialog: 8,
   dialogExit: 4,
 } as const
@@ -78,6 +82,8 @@ export const TRANSITION = {
   exit: { duration: DURATION.exit, ease: EASE_OUT },
   /** 紙が去る */
   leave: { duration: DURATION.exit, ease: EASE_IN },
+  /** 紙を画面の外まで送り出す */
+  paperOut: { duration: DURATION.paperOut, ease: EASE_IN },
   fade: { duration: DURATION.fade, ease: EASE_OUT },
   brush: { duration: DURATION.brush, ease: EASE_BRUSH },
 } as const

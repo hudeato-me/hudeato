@@ -4,7 +4,7 @@ import { LuCheck, LuRotateCcw } from 'react-icons/lu'
 import { PaperCard } from '~/components/motion/PaperCard'
 import { cn } from '~/lib/cn'
 import { haptic } from '~/lib/haptic'
-import { prefersReducedMotion, SPRING_PAPER, SPRING_UI, TRANSITION } from '~/lib/motion'
+import { prefersReducedMotion, SPRING_PAPER, SPRING_SURFACE, SPRING_UI, TRANSITION } from '~/lib/motion'
 import { committedSide, dragProgress, resistLift, tiltFor, type Side } from './swipe'
 
 export type CardRole = 'under' | 'top' | 'leaving'
@@ -15,7 +15,7 @@ const UNDER_OFFSET = 26
 // これより動いたら、めくる(タップ)ではなく引いている
 const DRAG_SLOP = 6
 // 飛んでいく紙。画面の外では小さな揺れを待たない
-const FLING = { type: 'spring', stiffness: 300, damping: 34, restDelta: 2, restSpeed: 40 } as const
+const FLING = { ...SPRING_SURFACE, restDelta: 2, restSpeed: 40 }
 
 const offscreen = (side: Side) => side * (window.innerWidth / 2 + 360)
 
